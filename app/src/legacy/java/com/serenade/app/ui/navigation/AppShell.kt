@@ -89,6 +89,7 @@ import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
+import com.serenade.app.ui.features.importer.ImportPlaylistScreen
 import com.serenade.app.ui.features.home.HomeScreen
 import com.serenade.app.ui.features.home.HomeViewModel
 import com.serenade.app.ui.features.library.LibraryScreen
@@ -124,6 +125,7 @@ private sealed interface Overlay {
     data object Settings : Overlay
     data object Recap : Overlay
     data object History : Overlay
+    data object Import : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -374,6 +376,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onCreatePlaylist = { createPlaylistMode = true },
                                         onOpenRecap = { overlay = Overlay.Recap },
                                         onOpenHistory = { overlay = Overlay.History },
+                                        onOpenImport = { overlay = Overlay.Import },
                                         onMore = { addSongTarget = it },
                                     )
                                 }
@@ -634,6 +637,19 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 onBack = { overlay = null },
                 onPlay = playSongs,
                 onClear = { library.clearEvents() },
+            )
+        }
+
+        // ── Overlay: impor playlist ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.Import,
+            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
+            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
+        ) {
+            ImportPlaylistScreen(
+                library = library,
+                onBack = { overlay = null },
+                onOpenPlaylist = { overlay = Overlay.LocalPlaylist(it) },
             )
         }
 
