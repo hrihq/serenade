@@ -254,7 +254,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(androidx.compose.runtime.LocalContentColor provides MiuixTheme.colorScheme.onSurface) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MiuixTheme.colorScheme.onSurface) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
