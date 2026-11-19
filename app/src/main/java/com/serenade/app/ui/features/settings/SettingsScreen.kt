@@ -157,7 +157,7 @@ fun SettingsScreen(
                                 .weight(1f)
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(if (selected) MiuixTheme.colorScheme.surfaceContainer else Color.Transparent)
-                                .pressClickable { themeState.selectDark(value) }
+                                .pressClickable(onClick = { themeState.selectDark(value) })
                                 .padding(vertical = 9.dp),
                             contentAlignment = Alignment.Center,
                         ) {
@@ -201,7 +201,7 @@ fun SettingsScreen(
                                     if (selected) Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape)
                                     else Modifier,
                                 )
-                                .pressClickable { themeState.selectAccent(accent) },
+                                .pressClickable(onClick = { themeState.selectAccent(accent) }),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (selected) {

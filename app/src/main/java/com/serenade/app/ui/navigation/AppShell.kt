@@ -56,7 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackConstants
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -378,7 +378,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                 ),
                                 selectedIndex = tab,
                                 onSelect = {
-                                    haptics.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     tab = it
                                 },
                                 modifier = Modifier.matchParentSize(),
