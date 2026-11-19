@@ -126,7 +126,7 @@ fun RecapScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(primary.copy(alpha = bg * 0.16f))
-                        .pressClickable { period = p }
+                        .pressClickable(onClick = { period = p })
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                 ) {
                     Text(
@@ -355,7 +355,7 @@ fun RecapScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .pressClickable { onPlay(topSongs.map { it.first }, i) }
+                                        .pressClickable(onClick = { onPlay(topSongs.map { it.first }, i) })
                                         .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
