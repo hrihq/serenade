@@ -1,7 +1,5 @@
 package com.serenade.app.ui.features.onboarding
 
-import android.accounts.Account
-import android.accounts.AccountManager
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -57,23 +55,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.google.android.gms.auth.GoogleAuthUtil
-import com.google.android.gms.auth.UserRecoverableAuthException
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
 import com.serenade.app.data.TvAuth
 import com.serenade.app.data.YouTubeSession
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Login Google dua jalur:
- * 1. UTAMA: account picker native Android (dialog "Pilih akun" sistem) →
- *    GoogleAuthUtil.getToken dengan scope YouTube → access token asli.
- *    Persis seperti pilih akun di app Google lain, tanpa WebView.
- * 2. CADANGAN: device-flow TV (kode di youtube.com/activate) bila jalur
- *    native tidak tersedia di perangkat.
+ * Login Google RESMI via Authorization API (Play Services):
+ * tombol "Lanjut dengan Google" memunculkan bottom sheet pilih akun +
+ * persetujuan scope YouTube milik Android/Google sendiri — bukan UI tiruan.
+ * Access token yang diterima langsung dipakai InnerTube (Bearer).
+ *
+ * Syarat: aplikasi terdaftar di Google Cloud Console (OAuth client Android
+ * dengan packageName com.serenade.app + SHA-1 keystore). Bila belum, error
+ * dijelaskan apa adanya dan jalur kode TV tetap tersedia sebagai cadangan.
  */
 @Composable
 fun GoogleLoginScreen(
@@ -82,93 +83,86 @@ fun GoogleLoginScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val authClient = remember { Identity.getAuthorizationClient(context) }
+    val authRequest = remember {
+        AuthorizationRequest.builder()
+            .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/youtube")))
+            .build()
+    }
 
-    var mode by remember { mutableStateOf("picker") } // picker | tv
+    var mode by remember { mutableStateOf("google") } // google | tv
     var phase by remember { mutableStateOf("idle") } // idle | loading | code | success | error
     var errorMsg by remember { mutableStateOf("") }
-    var pendingAccount by remember { mutableStateOf<Account?>(null) }
-    var consentIntent by remember { mutableStateOf<Intent?>(null) }
 
-    // Holder dua arah: launcher dideklarasikan dulu, fetchToken menyusul.
-    var fetchTokenFn: ((Account) -> Unit)? = null
-    var launchConsentFn: ((Intent) -> Unit)? = null
+    var handleResultFn: ((AuthorizationResult) -> Unit)? = null
 
-    val pickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
+    // Bottom sheet Google (pilih akun / persetujuan) dirender oleh sistem.
+    val resolutionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
     ) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            val email = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-            val type = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) ?: "com.google"
-            if (email != null) {
-                val acc = Account(email, type)
-                pendingAccount = acc
-                fetchTokenFn?.invoke(acc)
-            }
-        }
-    }
-
-    val consentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            pendingAccount?.let { fetchTokenFn?.invoke(it) }
-        } else {
-            errorMsg = "Izin akses YouTube ditolak"
-            phase = "error"
-        }
-    }
-
-    fun fetchToken(account: Account) {
-        scope.launch {
-            phase = "loading"
-            consentIntent = null
-            val token = withContext(Dispatchers.IO) {
+        when (res.resultCode) {
+            Activity.RESULT_OK -> {
                 try {
-                    GoogleAuthUtil.getToken(
-                        context,
-                        account,
-                        "oauth2:https://www.googleapis.com/auth/youtube",
-                    )
-                } catch (e: UserRecoverableAuthException) {
-                    consentIntent = e.intent
-                    null
+                    val result = authClient.getAuthorizationResultFromIntent(res.data)
+                    handleResultFn?.invoke(result)
                 } catch (e: Exception) {
-                    errorMsg = e.message ?: "Tidak bisa mengambil token"
-                    null
+                    errorMsg = friendlyError(e)
+                    phase = "error"
                 }
             }
-            when {
-                token != null -> {
-                    YouTubeSession.saveTokens(context, token, null)
-                    val (name, photo) = runCatching { TvAuth.accountInfo(token) }.getOrDefault("" to "")
-                    YouTubeSession.saveAccount(
-                        context,
-                        name.ifBlank { account.name.substringBefore("@") },
-                        photo,
-                        account.name,
-                    )
-                    phase = "success"
-                    delay(1100)
-                    onSuccess()
-                }
-                consentIntent != null -> {
-                    // Google minta persetujuan scope sekali; setelah itu token.
-                    launchConsentFn?.invoke(consentIntent!!)
-                }
-                else -> phase = "error"
-            }
+            else -> phase = "idle" // dibatalkan pengguna — kembali tenang
         }
     }
 
-    fetchTokenFn = { fetchToken(it) }
-    launchConsentFn = { consentLauncher.launch(it) }
+    fun handleResult(result: AuthorizationResult) {
+        if (result.hasResolution()) {
+            resolutionLauncher.launch(result.pendingIntent.intentSender)
+            return
+        }
+        val token = result.accessToken
+        if (token.isNullOrBlank()) {
+            errorMsg = "Google tidak memberikan token akses."
+            phase = "error"
+            return
+        }
+        scope.launch {
+            YouTubeSession.saveTokens(context, token, null)
+            val acc = runCatching { result.toGoogleSignInAccount() }.getOrNull()
+            val email = acc?.email.orEmpty()
+            val (name, photo) = runCatching { TvAuth.accountInfo(token) }.getOrDefault("" to "")
+            YouTubeSession.saveAccount(
+                context,
+                name.ifBlank { acc?.displayName ?: email.substringBefore("@") },
+                photo,
+                email,
+            )
+            phase = "success"
+            delay(1100)
+            onSuccess()
+        }
+    }
 
-    // ── Jalur TV (cadangan) ──
+    fun startGoogle() {
+        phase = "loading"
+        authClient.authorize(authRequest)
+            .addOnSuccessListener { handleResult(it) }
+            .addOnFailureListener { e ->
+                if (e is ApiException && e.status.hasResolution()) {
+                    resolutionLauncher.launch(e.status.resolution!!.intentSender)
+                } else {
+                    errorMsg = friendlyError(e)
+                    phase = "error"
+                }
+            }
+    }
+
+    handleResultFn = { handleResult(it) }
+
+    // ── Jalur TV (cadangan, tanpa perlu setup Cloud Console) ──
     var code by remember { mutableStateOf<TvAuth.DeviceCode?>(null) }
     var remainingSec by remember { mutableLongStateOf(0L) }
     var attempt by remember { mutableStateOf(0) }
 
-    // Jalur TV: minta kode.
     LaunchedEffect(attempt, mode) {
         if (mode != "tv") return@LaunchedEffect
         phase = "loading"
@@ -183,7 +177,6 @@ fun GoogleLoginScreen(
         }
     }
 
-    // Jalur TV: poll token.
     LaunchedEffect(code) {
         val c = code ?: return@LaunchedEffect
         val deadline = System.currentTimeMillis() + c.expiresInSec * 1000L
@@ -215,7 +208,6 @@ fun GoogleLoginScreen(
         }
     }
 
-    // Animasi masuk kartu.
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val cardScale by animateFloatAsState(
@@ -240,7 +232,7 @@ fun GoogleLoginScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { if (mode == "tv") mode = "picker" else onBack() }) {
+            IconButton(onClick = { if (mode == "tv") mode = "google" else onBack() }) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Kembali",
@@ -274,10 +266,7 @@ fun GoogleLoginScreen(
                         Box(
                             Modifier
                                 .size(72.dp)
-                                .graphicsLayer {
-                                    scaleX = successScale
-                                    scaleY = successScale
-                                }
+                                .graphicsLayer { scaleX = successScale; scaleY = successScale }
                                 .clip(CircleShape)
                                 .background(MiuixTheme.colorScheme.primary),
                             contentAlignment = Alignment.Center,
@@ -290,12 +279,7 @@ fun GoogleLoginScreen(
                             )
                         }
                         Spacer(Modifier.height(18.dp))
-                        Text(
-                            "Terhubung",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
+                        Text("Terhubung", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             YouTubeSession.state.value.accountName.ifBlank { "Akun Google aktif" },
@@ -303,35 +287,24 @@ fun GoogleLoginScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
-                    phase == "loading" && mode == "picker" -> {
+                    phase == "loading" && mode == "google" -> {
                         CircularProgressIndicator(color = MiuixTheme.colorScheme.primary)
                         Spacer(Modifier.height(16.dp))
-                        Text("Menghubungkan akun…", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        Text("Menghubungkan…", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
                     phase == "error" -> {
-                        Text(
-                            "Tidak bisa masuk",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
+                        Text("Tidak bisa masuk", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(8.dp))
                         Text(
                             errorMsg,
-                            fontSize = 13.5.sp,
-                            lineHeight = 20.sp,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
                             textAlign = TextAlign.Center,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                         Spacer(Modifier.height(20.dp))
                         Button(
-                            onClick = {
-                                if (mode == "tv") attempt++ else pickerLauncher.launch(
-                                    AccountManager.newChooseAccountIntent(
-                                        null, null, arrayOf("com.google"), null, null, null, null,
-                                    ),
-                                )
-                            },
+                            onClick = { if (mode == "tv") attempt++ else startGoogle() },
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MiuixTheme.colorScheme.primary,
@@ -341,21 +314,14 @@ fun GoogleLoginScreen(
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text("Coba lagi", modifier = Modifier.padding(start = 6.dp), fontSize = 14.sp)
                         }
-                        if (mode == "picker") {
-                            TextButton(onClick = { mode = "tv"; attempt++ }) {
-                                Text("Gunakan kode TV", color = MiuixTheme.colorScheme.primary, fontSize = 13.sp)
-                            }
+                        TextButton(onClick = { mode = "tv"; attempt++ }) {
+                            Text("Gunakan kode TV", color = MiuixTheme.colorScheme.primary, fontSize = 13.sp)
                         }
                     }
                     mode == "tv" && phase == "code" -> {
                         val c = code
                         if (c != null) {
-                            Text(
-                                "Kode perangkat",
-                                fontSize = 13.sp,
-                                letterSpacing = 0.5.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
+                            Text("Kode perangkat", fontSize = 13.sp, letterSpacing = 0.5.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                             Spacer(Modifier.height(10.dp))
                             Text(
                                 text = c.userCode,
@@ -375,9 +341,7 @@ fun GoogleLoginScreen(
                             Button(
                                 onClick = {
                                     runCatching {
-                                        context.startActivity(
-                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/activate")),
-                                        )
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/activate")))
                                     }
                                 },
                                 modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -406,7 +370,7 @@ fun GoogleLoginScreen(
                         }
                     }
                     else -> {
-                        // Picker native: dialog "Pilih akun" sistem.
+                        // Satu tombol jelas; bottom sheet akun dirender Google.
                         Box(
                             Modifier
                                 .size(64.dp)
@@ -422,15 +386,10 @@ fun GoogleLoginScreen(
                             )
                         }
                         Spacer(Modifier.height(18.dp))
-                        Text(
-                            "Pilih akun Google",
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
+                        Text("Masuk dengan Google", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Untuk melanjutkan ke Serenade.\nRekomendasi mengikuti selera Anda.",
+                            "Pilih akun Anda untuk melanjutkan ke Serenade.\nRekomendasi mengikuti selera Anda.",
                             fontSize = 13.5.sp,
                             lineHeight = 20.sp,
                             textAlign = TextAlign.Center,
@@ -438,13 +397,7 @@ fun GoogleLoginScreen(
                         )
                         Spacer(Modifier.height(24.dp))
                         Button(
-                            onClick = {
-                                pickerLauncher.launch(
-                                    AccountManager.newChooseAccountIntent(
-                                        null, null, arrayOf("com.google"), null, null, null, null,
-                                    ),
-                                )
-                            },
+                            onClick = { startGoogle() },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
@@ -462,6 +415,22 @@ fun GoogleLoginScreen(
                 }
             }
         }
+    }
+}
+
+private fun friendlyError(e: Exception): String {
+    val msg = e.message.orEmpty()
+    val unregistered = msg.contains("UnregisteredOnApiConsole", ignoreCase = true) ||
+        (e is ApiException && e.status.statusCode == 10)
+    return if (unregistered) {
+        "Aplikasi belum terdaftar di Google Cloud Console (error UnregisteredOnApiConsole).\n\n" +
+            "Yang perlu dikonfigurasi: OAuth client Android dengan packageName com.serenade.app " +
+            "dan SHA-1 keystore aplikasi, di project yang sama dengan consent screen YouTube. " +
+            "Detail di README repo.\n\nSementara: gunakan kode TV."
+    } else if (e is ApiException) {
+        "Google menolak (${e.status.statusCode}): ${msg.ifBlank { "coba lagi" }}"
+    } else {
+        msg.ifBlank { "Terjadi kesalahan. Coba lagi." }
     }
 }
 
@@ -483,11 +452,6 @@ private fun StepRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text:
                 modifier = Modifier.size(17.dp),
             )
         }
-        Text(
-            text,
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            color = MiuixTheme.colorScheme.onSurface,
-        )
+        Text(text, fontSize = 13.5.sp, lineHeight = 19.sp, color = MiuixTheme.colorScheme.onSurface)
     }
 }

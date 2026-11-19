@@ -30,6 +30,43 @@ Serenade memakai pipeline yang sama, diverifikasi live:
 - Buka playlist/album dari beranda, putar semua / acak
 - Tema miuix: Monet (ikut wallpaper) atau aksen tetap, mode gelap/terang
 - Favorit & riwayat persisten (JSON lokal)
+- **Widget home screen 5 varian** (Small 2×2, Medium 4×1, Wide 4×2,
+  Compact pill 4×1, Now Playing 5×2): monochrome gelap, artwork sebagai
+  aksen, progress + waktu, kontrol prev/play/next/shuffle/repeat/cast —
+  tersambung langsung ke playback engine (RemoteViews, update 1 detik
+  saat memutar, hanya bila widget terpasang).
+- Login Google native (Authorization API → bottom sheet pilih akun asli),
+  cadangan kode TV tanpa setup.
+
+## Setup login Google (Google Cloud Console)
+
+Login native butuh aplikasi terdaftar di Google Cloud Console. Tanpa ini
+muncul error `UnregisteredOnApiConsole` — jalur **kode TV** tetap bisa dipakai.
+
+Yang harus dikonfigurasi (sekali):
+
+1. Buat project di https://console.cloud.google.com (atau pakai yang ada).
+2. **OAuth consent screen**: External; isi nama app + email; tambahkan akun
+   Google Anda sebagai **test user**; scope `https://www.googleapis.com/auth/youtube`.
+3. **Credentials → Create credentials → OAuth client ID → Android**:
+   - Package name: `com.serenade.app`
+   - SHA-1 certificate fingerprint (keystore tetap repo ini):
+     `F0:DE:CB:4C:72:FE:A5:E3:03:34:4B:6D:7A:33:14:46:C5:F3:A2:9D`
+4. **APIs & Services → Enable**: YouTube Data API v3.
+5. Tunggu beberapa menit propagasi, lalu coba "Lanjut dengan Google".
+
+Tidak ada client ID yang di-hardcode di kode: Authorization API mengenali
+aplikasi dari packageName + signature APK. Debug & release memakai keystore
+yang sama (`keystore/serenade.keystore`, alias `serenade`), jadi SHA-1 di atas
+berlaku untuk semua build.
+
+## Signing & update
+
+Semua build (debug/release, CI/lokal) ditandatangani **keystore tetap** di
+`keystore/serenade.keystore`. Akibatnya update bisa langsung install tanpa
+uninstall. (Build lama memakai debug key CI yang acak per build — signature
+tidak cocok, makanya dulu harus uninstall.) Instalasi pertama versi bertanda
+tangan baru masih perlu uninstall sekali dari build lama.
 
 ## Build
 

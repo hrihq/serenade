@@ -5,43 +5,67 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.support.v4.media.session.PlaybackStateCompat
-import android.view.KeyEvent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.media.session.MediaButtonReceiver
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.MediaStyleNotificationHelper
 import coil.Coil
 import coil.request.ImageRequest
+import com.serenade.app.MainActivity
 import com.serenade.app.R
 import com.serenade.app.SerenadeApp
-import com.serenade.app.MainActivity
 
 /**
- * Service media playback: membungkus ExoPlayer milik [PlaybackEngine] dengan
- * MediaSession → notifikasi media + kontrol lockscreen / Bluetooth otomatis.
+ * Service media playback + notifikasi media.
  *
- * Di-start dengan startService() biasa dari foreground (lihat PlaybackEngine).
- * MediaSessionService memanggil startForeground() sendiri saat notifikasi
- * media diposting — yaitu ketika playback benar-benar aktif.
+ * Notifikasi dikelola SATU jalur (ID & channel tunggal → tidak dobel):
+ * listener player sendiri + hook onUpdateNotification media3 sama-sama
+ * memanggil [refreshNotification]. Tidak ada placeholder "Menyiapkan musik":
+ * begitu ada media item, judul/artis/artwork langsung tampil; saat idle tanpa
+ * media, notifikasi dibersihkan dan service berhenti — tidak ada yang nyangkut.
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private lateinit var engine: PlaybackEngine
+    private val notifId = DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+    private val channelId = DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID
+
+    private var artKey: String? = null
+    private var artBitmap: Bitmap? = null
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) = refreshNotification()
+        override fun onIsPlayingChanged(isPlaying: Boolean) = refreshNotification()
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            artKey = null
+            refreshNotification()
+        }
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refreshNotification()
+    }
 
     override fun onCreate() {
         super.onCreate()
-        val engine = (application as SerenadeApp).engine
+        engine = (application as SerenadeApp).engine
+
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel(channelId, "Pemutaran media", NotificationManager.IMPORTANCE_LOW),
+        )
+
         val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
             ?: Intent(this, MainActivity::class.java)
         val pending = PendingIntent.getActivity(
-            this,
-            0,
-            launchIntent,
+            this, 0, launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         session = MediaSession.Builder(this, engine.player)
@@ -49,65 +73,41 @@ class PlaybackService : MediaSessionService() {
             .setBitmapLoader(CoilBitmapLoader(this))
             .build()
 
-        // Promosikan ke foreground SEKARANG dengan notifikasi placeholder di
-        // ID/channel yang sama dengan media3 (1001 / default_channel_id).
-        // Tanpa ini, saat app ditinggal ketika stream masih buffering, service
-        // belum foreground → bisa dibunuh sistem → lagu berhenti sendiri.
-        // media3 mengganti notifikasi ini dengan notifikasi media asli saat
-        // playback aktif (ID sama, jadi tidak dobel).
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(
-            NotificationChannel(
-                DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID,
-                "Pemutaran media",
-                NotificationManager.IMPORTANCE_LOW,
-            ),
-        )
-        val placeholder = NotificationCompat.Builder(this, DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Serenade")
-            .setContentText("Menyiapkan musik…")
-            .setOngoing(true)
-            .setSilent(true)
-            .build()
-        runCatching {
-            ServiceCompat.startForeground(
-                this,
-                DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID,
-                placeholder,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-            )
-        }
+        engine.player.addListener(playerListener)
+        refreshNotification()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /**
-     * Notifikasi media dibangun sendiri (judul/artis/artwork + tombol
-     * prev/play-pause/next). Default media3 ternyata tidak mengganti
-     * notifikasi placeholder di perangkat tertentu — dengan override ini
-     * notifikasi SELALU mengikuti lagu yang sedang diputar.
-     */
     override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
-        val player = session.player
+        refreshNotification()
+    }
+
+    private fun refreshNotification() {
+        val s = session ?: return
+        val player = s.player
         val nm = NotificationManagerCompat.from(this)
-        val notifId = DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID
+
+        // Idle tanpa media: bersihkan total, jangan tinggalkan notifikasi nyangkut.
         if (player.mediaItemCount == 0) {
             nm.cancel(notifId)
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+            stopSelf()
             return
         }
+
         val md = player.mediaMetadata
-        val style = MediaStyleNotificationHelper.MediaStyle(session)
-            .setShowActionsInCompactView(0, 1, 2)
-        val builder = NotificationCompat.Builder(this, DefaultMediaNotificationProvider.DEFAULT_CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(md.title ?: "Serenade")
             .setContentText(md.artist ?: "")
-            .setStyle(style)
+            .setStyle(
+                MediaStyleNotificationHelper.MediaStyle(s).setShowActionsInCompactView(0, 1, 2),
+            )
             .setOngoing(player.playWhenReady)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(session.sessionActivity)
+            .setContentIntent(s.sessionActivity)
             .addAction(
                 R.drawable.ic_notif_prev, "Sebelumnya",
                 MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS),
@@ -122,32 +122,41 @@ class PlaybackService : MediaSessionService() {
                 MediaButtonReceiver.buildMediaButtonPendingIntent(this, PlaybackStateCompat.ACTION_SKIP_TO_NEXT),
             )
 
-        fun post(b: NotificationCompat.Builder) {
-            val n = b.build()
-            runCatching { nm.notify(notifId, n) }
-            if (startInForegroundRequired) {
-                runCatching {
-                    ServiceCompat.startForeground(
-                        this, notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
-                    )
-                }
+        val key = md.artworkUri?.toString()
+        when {
+            key != null && key == artKey && artBitmap != null ->
+                post(builder.setLargeIcon(artBitmap))
+            key != null -> {
+                post(builder)
+                Coil.imageLoader(this).enqueue(
+                    ImageRequest.Builder(this)
+                        .data(key)
+                        .allowHardware(false)
+                        .size(256)
+                        .target(
+                            onSuccess = { d ->
+                                artKey = key
+                                artBitmap = d.toBitmap()
+                                post(builder.setLargeIcon(artBitmap))
+                            },
+                        )
+                        .build(),
+                )
             }
+            else -> post(builder)
         }
+    }
 
-        val uri = md.artworkUri
-        if (uri != null) {
-            Coil.imageLoader(this).enqueue(
-                ImageRequest.Builder(this)
-                    .data(uri)
-                    .allowHardware(false)
-                    .target(
-                        onSuccess = { post(builder.setLargeIcon(it.toBitmap())) },
-                        onError = { post(builder) },
-                    )
-                    .build(),
-            )
-        } else {
-            post(builder)
+    private fun post(b: NotificationCompat.Builder) {
+        val n = b.build()
+        runCatching { NotificationManagerCompat.from(this).notify(notifId, n) }
+        val player = session?.player ?: return
+        if (player.playWhenReady || player.isPlaying) {
+            runCatching {
+                ServiceCompat.startForeground(
+                    this, notifId, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            }
         }
     }
 
@@ -159,6 +168,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        if (::engine.isInitialized) engine.player.removeListener(playerListener)
+        NotificationManagerCompat.from(this).cancel(notifId)
         session?.release()
         session = null
         super.onDestroy()

@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Serenade</string>
+    <string name="widget_small_desc">Kotak kecil: sampul, judul, kontrol</string>
+    <string name="widget_medium_desc">Bar sedang: progress + kontrol lengkap</string>
+    <string name="widget_wide_desc">Lebar: sampul besar + kontrol lengkap</string>
+    <string name="widget_compact_desc">Pil ringkas: judul + putar/next</string>
+    <string name="widget_nowplaying_desc">Now playing: sampul besar + vinyl</string>
 </resources>

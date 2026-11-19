@@ -9,6 +9,7 @@ import com.serenade.app.playback.PlaybackEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class SerenadeApp : Application() {
@@ -25,6 +26,18 @@ class SerenadeApp : Application() {
         YouTubeSession.load(this)
         library = LibraryStore(this)
         engine = PlaybackEngine(this, library)
+
+        // Sinkronisasi widget home screen: tick 1 detik saat memutar,
+        // 5 detik saat idle — dan hanya bila ada widget terpasang.
+        appScope.launch {
+            while (true) {
+                if (com.serenade.app.widget.WidgetUpdater.hasWidgets(this@SerenadeApp)) {
+                    com.serenade.app.widget.WidgetUpdater.updateAll(this@SerenadeApp)
+                }
+                delay(if (engine.isPlaying.value) 1000 else 5000)
+            }
+        }
+
         // Refresh token Google diam-diam saat buka app (access token ~1 jam).
         appScope.launch {
             val st = YouTubeSession.state.value
@@ -35,14 +48,19 @@ class SerenadeApp : Application() {
                     YouTubeSession.saveTokens(this@SerenadeApp, t.accessToken, t.refreshToken)
                 }
             } else if (st.accountEmail.isNotBlank()) {
-                // Login via account picker native: Play Services me-refresh token.
+                // Login via Authorization API: refresh diam-diam bila sudah izin.
                 runCatching {
-                    val token = com.google.android.gms.auth.GoogleAuthUtil.getToken(
-                        this@SerenadeApp,
-                        android.accounts.Account(st.accountEmail, "com.google"),
-                        "oauth2:https://www.googleapis.com/auth/youtube",
-                    )
-                    YouTubeSession.saveTokens(this@SerenadeApp, token, null)
+                    val client = com.google.android.gms.auth.api.identity.Identity
+                        .getAuthorizationClient(this@SerenadeApp)
+                    val req = com.google.android.gms.auth.api.identity.AuthorizationRequest.builder()
+                        .setRequestedScopes(
+                            listOf(com.google.android.gms.common.api.Scope("https://www.googleapis.com/auth/youtube")),
+                        )
+                        .build()
+                    val result = com.google.android.gms.tasks.Tasks.await(client.authorize(req))
+                    if (!result.hasResolution() && !result.accessToken.isNullOrBlank()) {
+                        YouTubeSession.saveTokens(this@SerenadeApp, result.accessToken, null)
+                    }
                 }
             }
         }
