@@ -59,7 +59,7 @@ class SerenadeApp : Application() {
                         .build()
                     val result = com.google.android.gms.tasks.Tasks.await(client.authorize(req))
                     if (!result.hasResolution() && !result.accessToken.isNullOrBlank()) {
-                        YouTubeSession.saveTokens(this@SerenadeApp, result.accessToken, null)
+                        YouTubeSession.saveTokens(this@SerenadeApp, result.accessToken!!, null)
                     }
                 }
             }

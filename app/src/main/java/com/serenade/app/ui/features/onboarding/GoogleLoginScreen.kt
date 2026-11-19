@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -116,7 +117,9 @@ fun GoogleLoginScreen(
 
     fun handleResult(result: AuthorizationResult) {
         if (result.hasResolution()) {
-            resolutionLauncher.launch(result.pendingIntent.intentSender)
+            resolutionLauncher.launch(
+                IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build(),
+            )
             return
         }
         val token = result.accessToken
@@ -148,7 +151,9 @@ fun GoogleLoginScreen(
             .addOnSuccessListener { handleResult(it) }
             .addOnFailureListener { e ->
                 if (e is ApiException && e.status.hasResolution()) {
-                    resolutionLauncher.launch(e.status.resolution!!.intentSender)
+                    resolutionLauncher.launch(
+                        IntentSenderRequest.Builder(e.status.resolution!!.intentSender).build(),
+                    )
                 } else {
                     errorMsg = friendlyError(e)
                     phase = "error"
