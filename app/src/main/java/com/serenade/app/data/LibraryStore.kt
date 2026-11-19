@@ -129,6 +129,12 @@ class LibraryStore(context: Context) {
         persist()
     }
 
+    /** Hapus seluruh log pemutaran (riwayat bertimestamp + statistik). */
+    fun clearEvents() {
+        _events.value = emptyList()
+        runCatching { logFile.delete() }
+    }
+
     fun addSearch(query: String) {
         val q = query.trim()
         if (q.isBlank()) return

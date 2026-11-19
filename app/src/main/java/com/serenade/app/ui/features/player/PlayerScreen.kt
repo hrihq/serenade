@@ -118,6 +118,7 @@ fun PlayerScreen(
     onJumpTo: (Int) -> Unit,
     slideDir: Int = 1,
     onAddToPlaylist: () -> Unit = {},
+    onShareSong: () -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(PlayerMode.Artwork) }
     val primary = MiuixTheme.colorScheme.primary
@@ -402,6 +403,13 @@ fun PlayerScreen(
                     Icon(
                         Icons.Rounded.PlaylistAdd,
                         contentDescription = "Tambah ke playlist",
+                        tint = variant,
+                    )
+                }
+                IconButton(onClick = onShareSong) {
+                    Icon(
+                        Icons.Rounded.Share,
+                        contentDescription = "Bagikan lagu",
                         tint = variant,
                     )
                 }

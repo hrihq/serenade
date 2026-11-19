@@ -42,14 +42,10 @@ import com.serenade.app.ui.theme.LiquidAccentColor
 import com.serenade.app.ui.theme.ThemeState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Pengaturan bergaya kartu berkelompok: akun, tampilan, tentang. */
+/** Pengaturan bergaya kartu berkelompok: tampilan, tentang. */
 @Composable
 fun SettingsScreen(
     themeState: ThemeState,
-    loggedIn: Boolean,
-    accountName: String = "",
-    onLogin: () -> Unit,
-    onLogout: () -> Unit,
     onClose: () -> Unit,
 ) {
     Column(
@@ -76,57 +72,6 @@ fun SettingsScreen(
                 fontWeight = FontWeight.Bold,
                 color = MiuixTheme.colorScheme.onSurface,
             )
-        }
-
-        // ── Akun ──
-        SettingsSection(title = "Akun", icon = { Icon(Icons.Rounded.AccountCircle, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
-            Row(
-                Modifier.fillMaxWidth().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(MiuixTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Rounded.AccountCircle,
-                        contentDescription = null,
-                        tint = MiuixTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (loggedIn) (accountName.ifBlank { "Terhubung dengan Google" }) else "Tanpa akun",
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        if (loggedIn) "Rekomendasi mengikuti selera Anda" else "Katalog penuh, tanpa sinkronisasi",
-                        fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            if (loggedIn) MiuixTheme.colorScheme.surfaceContainerHigh
-                            else MiuixTheme.colorScheme.primary,
-                        )
-                        .pressClickable(if (loggedIn) onLogout else onLogin)
-                        .padding(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Text(
-                        if (loggedIn) "Keluar" else "Masuk",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (loggedIn) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
-            }
         }
 
         // ── Tampilan ──

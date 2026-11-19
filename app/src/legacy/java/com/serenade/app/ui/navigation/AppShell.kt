@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -20,6 +21,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -68,6 +71,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -80,20 +84,14 @@ import com.serenade.app.SerenadeApp
 import com.serenade.app.data.LocalPlaylist
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
-import com.serenade.app.data.YouTubeSession
-import com.serenade.app.glass.GlassNavBarContent
-import com.serenade.app.glass.LocalGlassBackdrop
-import com.serenade.app.glass.glassNavBar
-import com.serenade.app.glass.liquidGlass
-import com.serenade.app.glass.rememberGlassBackdrop
 import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.PlayPauseIcon
+import com.serenade.app.ui.features.history.HistoryScreen
 import com.serenade.app.ui.features.home.HomeScreen
 import com.serenade.app.ui.features.home.HomeViewModel
 import com.serenade.app.ui.features.library.LibraryScreen
-import com.serenade.app.ui.features.onboarding.GoogleLoginScreen
 import com.serenade.app.ui.features.player.PlayerScreen
 import com.serenade.app.ui.features.playlist.LocalPlaylistScreen
 import com.serenade.app.ui.features.playlist.PlaylistScreen
@@ -103,12 +101,12 @@ import com.serenade.app.ui.features.playlist.ConfirmDialog
 import com.serenade.app.ui.features.playlist.NameInputDialog
 import com.serenade.app.ui.features.recap.RecapScreen
 import com.serenade.app.ui.features.recap.RecapStoryScreen
+import com.serenade.app.ui.features.recap.SongShareImage
 import com.serenade.app.ui.features.search.SearchScreen
 import com.serenade.app.ui.features.search.SearchViewModel
 import com.serenade.app.ui.features.settings.SettingsScreen
 import com.serenade.app.ui.theme.LiquidMotion
 import com.serenade.app.ui.theme.ThemeState
-import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -124,8 +122,8 @@ private enum class Tab(val title: String) {
 private sealed interface Overlay {
     data object Player : Overlay
     data object Settings : Overlay
-    data object Login : Overlay
     data object Recap : Overlay
+    data object History : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -165,7 +163,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val recentSearches by library.recentSearches.collectAsState()
     val playlists by library.playlists.collectAsState()
     val events by library.events.collectAsState()
-    val session by YouTubeSession.state.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
 
@@ -193,7 +190,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     LaunchedEffect(currentSong != null) {
         if (currentSong != null && !notifAsked) {
             notifAsked = true
-            notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            // Android 12L ke bawah: notifikasi tanpa izin runtime.
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
@@ -207,7 +207,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         if (tab == 0) homeViewModel.refreshIfStale()
     }
 
-    val backdrop = rememberGlassBackdrop()
+    val shareAccent = MiuixTheme.colorScheme.primary.toArgb()
     var barPressed by remember { mutableStateOf(false) }
     val barScale by animateFloatAsState(
         targetValue = if (barPressed) BarPressedScale else 1f,
@@ -252,7 +252,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
+        CompositionLocalProvider(androidx.compose.runtime.LocalContentColor provides MiuixTheme.colorScheme.onSurface) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
@@ -308,7 +308,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     // ── Layer pengambilan: latar + konten halaman ──
                     // PENUH sampai belakang top bar: window transparan, jadi
                     // kalau layer ini dipadding-top, area atas tampak hitam.
-                    Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                    Box(Modifier.fillMaxSize()) {
                         AnimatedBackdrop(tabIndex = tab)
                         AnimatedContent(
                             targetState = tab,
@@ -337,6 +337,12 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onPlayFavorites = { if (favorites.isNotEmpty()) engine.playQueue(favorites, 0) },
                                         onOpenPlaylist = { overlay = Overlay.Playlist(it) },
                                         onRetry = homeViewModel::load,
+                                        onMood = { query ->
+                                            uiScope.launch {
+                                                val mix = homeViewModel.moodMix(query)
+                                                if (mix.isNotEmpty()) playSongs(mix, 0)
+                                            }
+                                        },
                                         bottomPadding = bottomPad,
                                     )
                                     Tab.SEARCH -> SearchScreen(
@@ -367,6 +373,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onOpenLocalPlaylist = { overlay = Overlay.LocalPlaylist(it) },
                                         onCreatePlaylist = { createPlaylistMode = true },
                                         onOpenRecap = { overlay = Overlay.Recap },
+                                        onOpenHistory = { overlay = Overlay.History },
                                         onMore = { addSongTarget = it },
                                     )
                                 }
@@ -398,12 +405,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Box(
                                         Modifier
                                             .matchParentSize()
-                                            .liquidGlass(
-                                                backdrop = backdrop,
-                                                shape = RoundedCornerShape(20.dp),
-                                                refractionHeight = 16.dp,
-                                                refractionAmount = 24.dp,
-                                            ),
+                                            .clip(RoundedCornerShape(20.dp))
+                                            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
                                     )
                                     Row(
                                         modifier = Modifier.matchParentSize().padding(horizontal = 10.dp),
@@ -485,9 +488,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             Box(
                                 Modifier
                                     .matchParentSize()
-                                    .glassNavBar(backdrop = backdrop, shape = RoundedCornerShape(50)),
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
                             )
-                            GlassNavBarContent(
+                            LegacyNavBar(
                                 items = listOf(
                                     Icons.Rounded.Home to Tab.HOME.title,
                                     Icons.Rounded.Search to Tab.SEARCH.title,
@@ -499,8 +503,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     tab = it
                                 },
                                 modifier = Modifier.matchParentSize(),
-                                backdrop = backdrop,
-                                contentHeight = BarHeight,
                                 onBarPressedChange = { barPressed = it },
                             )
                         }
@@ -540,6 +542,13 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onJumpTo = engine::jumpTo,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
+                    onShareSong = {
+                        val accent = shareAccent
+                        uiScope.launch {
+                            val bmp = runCatching { SongShareImage.render(context, song, accent) }.getOrNull()
+                            if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null)
+                        }
+                    },
                 )
             }
         }
@@ -579,10 +588,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         ) {
             SettingsScreen(
                 themeState = themeState,
-                loggedIn = !session.accessToken.isNullOrBlank(),
-                accountName = session.accountName,
-                onLogin = { overlay = Overlay.Login },
-                onLogout = { YouTubeSession.clear(context) },
                 onClose = { overlay = null },
             )
         }
@@ -613,19 +618,22 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     events = events,
                     period = current.period,
                     onClose = { overlay = null },
+                    onPlaySong = { song -> engine.playQueue(listOf(song), 0) },
                 )
             }
         }
 
-        // ── Overlay: login Google (dari pengaturan) ──
+        // ── Overlay: riwayat putar lengkap ──
         AnimatedVisibility(
-            visible = overlay is Overlay.Login,
+            visible = overlay is Overlay.History,
             enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
             exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
         ) {
-            GoogleLoginScreen(
-                onBack = { overlay = Overlay.Settings },
-                onSuccess = { overlay = Overlay.Settings },
+            HistoryScreen(
+                events = events,
+                onBack = { overlay = null },
+                onPlay = playSongs,
+                onClear = { library.clearEvents() },
             )
         }
 
@@ -742,6 +750,58 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 },
                 onDismiss = { removeAllTarget = null },
             )
+        }
+    }
+}
+
+/** Nav bar pill solid untuk Android 10–12 (tanpa efek kaca). */
+@Composable
+private fun LegacyNavBar(
+    items: List<Pair<androidx.compose.ui.graphics.vector.ImageVector, String>>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    onBarPressedChange: (Boolean) -> Unit = {},
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    LaunchedEffect(pressed) { onBarPressedChange(pressed) }
+    val primary = MiuixTheme.colorScheme.primary
+    val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Row(
+        modifier = modifier.padding(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEachIndexed { i, (icon, title) ->
+            val selected = i == selectedIndex
+            val bg by animateColorAsState(
+                if (selected) primary.copy(alpha = 0.16f) else Color.Transparent,
+                tween(240), label = "navBg$i",
+            )
+            val tint by animateColorAsState(if (selected) primary else variant, tween(240), label = "navTint$i")
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(50))
+                    .background(bg)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = androidx.compose.material3.ripple(),
+                    ) { onSelect(i) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(icon, contentDescription = title, tint = tint, modifier = Modifier.size(21.dp))
+                    AnimatedVisibility(visible = selected) {
+                        Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = primary)
+                    }
+                }
+            }
         }
     }
 }

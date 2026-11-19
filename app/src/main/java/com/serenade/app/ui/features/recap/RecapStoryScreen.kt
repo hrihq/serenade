@@ -92,6 +92,7 @@ fun RecapStoryScreen(
     events: List<PlayEvent>,
     period: RecapPeriod,
     onClose: () -> Unit,
+    onPlaySong: (Song) -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,6 +120,12 @@ fun RecapStoryScreen(
         progress.snapTo(0f)
         progress.animateTo(1f, tween(SLIDE_MS, easing = LinearEasing))
         if (index < slides.lastIndex) index++
+    }
+
+    // Recap DIDENGAR: tiap slide lagu memutar lagunya.
+    LaunchedEffect(index) {
+        val slide = slides[index]
+        if (slide is Slide.Track) onPlaySong(slide.song)
     }
 
     var sharing by remember { mutableStateOf(false) }
@@ -180,7 +187,7 @@ fun RecapStoryScreen(
             modifier = Modifier.matchParentSize(),
         ) { i ->
             when (val slide = slides[i]) {
-                Slide.Intro -> IntroSlide(plays, RecapShareImage.periodLabel(period), accent)
+                Slide.Intro -> IntroSlide(plays, period, accent)
                 Slide.Artists -> ArtistsSlide(topArtists, accent)
                 is Slide.Track -> TrackSlide(slide.rank, slide.song, slide.count, accent)
                 Slide.Outro -> OutroSlide(
@@ -249,9 +256,17 @@ fun RecapStoryScreen(
 }
 
 @Composable
-private fun IntroSlide(plays: Int, label: String, accent: Color) {
-    // Teks muncul kata per kata.
-    val words = listOf("Recap", label)
+private fun IntroSlide(plays: Int, period: RecapPeriod, accent: Color) {
+    // Teks muncul kata per kata; tahun/semua = "Serenade Wrapped".
+    val specs = if (period == RecapPeriod.MONTH) {
+        listOf(Triple("Recap", 58, Color.White), Triple("Bulan ini", 26, accent))
+    } else {
+        listOf(
+            Triple("Serenade", 38, StoryGray),
+            Triple("Wrapped", 76, Color.White),
+            Triple("${Stats.currentYear()}", 26, accent),
+        )
+    }
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120); shown = true }
     val count = remember { Animatable(0f) }
@@ -264,7 +279,7 @@ private fun IntroSlide(plays: Int, label: String, accent: Color) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        words.forEachIndexed { i, word ->
+        specs.forEachIndexed { i, (word, size, color) ->
             val a by animateFloatAsState(
                 if (shown) 1f else 0f,
                 tween(550, delayMillis = i * 220),
@@ -272,9 +287,9 @@ private fun IntroSlide(plays: Int, label: String, accent: Color) {
             )
             Text(
                 word,
-                fontSize = if (i == 0) 58.sp else 26.sp,
-                fontWeight = if (i == 0) FontWeight.Black else FontWeight.SemiBold,
-                color = if (i == 0) Color.White else accent,
+                fontSize = size.sp,
+                fontWeight = if (size >= 58) FontWeight.Black else FontWeight.SemiBold,
+                color = color,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.graphicsLayer {
                     alpha = a

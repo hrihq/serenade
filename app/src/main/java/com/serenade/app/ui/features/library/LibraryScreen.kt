@@ -55,6 +55,7 @@ fun LibraryScreen(
     onOpenLocalPlaylist: (String) -> Unit,
     onCreatePlaylist: () -> Unit,
     onOpenRecap: () -> Unit,
+    onOpenHistory: () -> Unit,
     onMore: (Song) -> Unit,
 ) {
     LazyColumn(
@@ -227,6 +228,15 @@ fun LibraryScreen(
             ) {
                 SectionTitle("Terakhir diputar", modifier = Modifier.weight(1f))
                 if (history.isNotEmpty()) {
+                    Text(
+                        "Lihat semua",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .pressClickable(onClick = onOpenHistory)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                    )
                     IconButton(onClick = onClearHistory) {
                         Icon(
                             Icons.Rounded.DeleteSweep,

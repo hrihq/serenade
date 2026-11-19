@@ -44,23 +44,26 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+      - name: Build debug APK (modern)
+        run: ./gradlew :app:assembleModernDebug --stacktrace
 
-      - name: Build release APK (R8)
-        run: ./gradlew :app:assembleRelease --stacktrace
+      - name: Build release APK modern (Android 13+, R8)
+        run: ./gradlew :app:assembleModernRelease --stacktrace
+
+      - name: Build release APK legacy (Android 10-12, R8)
+        run: ./gradlew :app:assembleLegacyRelease --stacktrace
 
       - name: Show APK sizes
-        run: ls -lh app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk
+        run: ls -lh app/build/outputs/apk/modern/release/*.apk app/build/outputs/apk/legacy/release/*.apk
 
-      - name: Upload debug APK
+      - name: Upload modern APK
         uses: actions/upload-artifact@v4
         with:
-          name: serenade-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: serenade-modern-apk
+          path: app/build/outputs/apk/modern/release/app-modern-release.apk
 
-      - name: Upload release APK
+      - name: Upload legacy APK
         uses: actions/upload-artifact@v4
         with:
-          name: serenade-release-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          name: serenade-legacy-apk
+          path: app/build/outputs/apk/legacy/release/app-legacy-release.apk

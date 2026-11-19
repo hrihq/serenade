@@ -102,6 +102,26 @@ class HomeViewModel(private val context: Context) : ViewModel() {
         }
         val shelves = ArrayList<HomeShelf>()
         shelves.addAll(personal)
+
+        // ── Daily Mix: deterministik per tanggal, dari artis favorit ──
+        val cal = java.util.Calendar.getInstance()
+        val daySeed = cal.get(java.util.Calendar.YEAR) * 1000L + cal.get(java.util.Calendar.DAY_OF_YEAR)
+        val mixArtists = if (events.size >= 3) {
+            com.serenade.app.data.Stats.topArtists(events, 2).map { it.first }
+        } else {
+            listOf("pop indonesia", "indie indonesia")
+        }
+        val mixJobs = mixArtists.mapIndexed { i, artist ->
+            async { (i to artist) to runCatching { InnerTube.searchSongs(artist) }.getOrDefault(emptyList()) }
+        }
+        mixJobs.awaitAll().forEach { (pair, songs) ->
+            val (i, artist) = pair
+            if (songs.isNotEmpty()) {
+                val mixed = songs.shuffled(java.util.Random(daySeed + i)).take(12)
+                shelves.add(HomeShelf("Daily Mix ${i + 1} • $artist", songs = mixed))
+            }
+        }
+
         browse.await()?.shelves?.forEach { s ->
             if (s.songs.isNotEmpty()) shelves.add(HomeShelf(s.title, songs = s.songs))
         }
@@ -112,6 +132,10 @@ class HomeViewModel(private val context: Context) : ViewModel() {
     }
 
     private var loadedEventCount = -1
+
+    /** Mood discovery: mix lagu dari query mood, diacak. */
+    suspend fun moodMix(query: String): List<Song> =
+        runCatching { InnerTube.searchSongs(query) }.getOrDefault(emptyList()).shuffled().take(25)
 
     /** Dipanggil saat tab Beranda dibuka lagi: muat ulang bila ada putar baru. */
     fun refreshIfStale() {

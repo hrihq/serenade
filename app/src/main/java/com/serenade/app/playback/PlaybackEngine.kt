@@ -266,11 +266,30 @@ class PlaybackEngine(
         radioAppending = true
         scope.launch {
             try {
-                val radio = InnerTube.radio(last.videoId)
+                // SMART QUEUE: radio lagu terakhir + selipan lagu dari artis
+                // yang paling sering didengar pengguna (2 radio : 1 personal).
+                val radio = runCatching { InnerTube.radio(last.videoId) }.getOrDefault(emptyList())
+                val events = library.events.value
+                val personal = if (events.size >= 3) {
+                    com.serenade.app.data.Stats.topArtists(events, 2).flatMap { (artist, _) ->
+                        runCatching { InnerTube.searchSongs(artist) }.getOrDefault(emptyList()).take(6)
+                    }
+                } else {
+                    emptyList()
+                }
                 val cur = _queue.value
-                val fresh = radio.filter { s -> cur.none { it.videoId == s.videoId } }
-                if (fresh.isNotEmpty()) {
-                    _queue.value = cur + fresh
+                val seen = cur.map { it.videoId }.toHashSet()
+                val radioFresh = radio.filter { seen.add(it.videoId) }
+                val personalFresh = personal.filter { seen.add(it.videoId) }
+                val merged = ArrayList<Song>()
+                var ri = 0
+                var pi = 0
+                while (ri < radioFresh.size || pi < personalFresh.size) {
+                    repeat(2) { if (ri < radioFresh.size) merged.add(radioFresh[ri++]) }
+                    if (pi < personalFresh.size) merged.add(personalFresh[pi++])
+                }
+                if (merged.isNotEmpty()) {
+                    _queue.value = cur + merged
                     rebuildOrder(keepCurrent = true)
                     // Lanjut ke lagu baru tepat setelah yang sekarang.
                     val nxt = peekNextIndex()

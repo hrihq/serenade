@@ -52,7 +52,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun OnboardingScreen(
     onContinue: () -> Unit,
-    onGoogle: () -> Unit,
 ) {
     var stage by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
@@ -159,28 +158,10 @@ fun OnboardingScreen(
                         contentColor = MiuixTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Text("Lanjut tanpa akun", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(
-                    onClick = onGoogle,
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = RoundedCornerShape(50),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AccountCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        "Masuk dengan Google",
-                        modifier = Modifier.padding(start = 8.dp),
-                        fontSize = 15.sp,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
+                    Text("Mulai mendengarkan", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Text(
-                    text = "Tanpa akun pun katalog penuh bisa diputar.\nDengan Google, rekomendasi mengikuti selera Anda.",
+                    text = "Tanpa akun, tanpa iklan.\nKatalog penuh langsung bisa diputar.",
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
                     textAlign = TextAlign.Center,

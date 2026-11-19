@@ -46,6 +46,15 @@ import com.serenade.app.ui.components.pressClickable
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Calendar
 
+private val MOODS = listOf(
+    "Santai" to "lagu santai akustik indonesia",
+    "Semangat" to "lagu semangat pop rock indonesia",
+    "Sedih" to "lagu sedih galau indonesia",
+    "Fokus" to "lofi study beats instrumental",
+    "Pesta" to "lagu pesta remix indonesia",
+    "Romantis" to "lagu romantis indonesia",
+)
+
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -54,6 +63,7 @@ fun HomeScreen(
     onPlayFavorites: () -> Unit,
     onOpenPlaylist: (PlaylistRef) -> Unit,
     onRetry: () -> Unit,
+    onMood: (String) -> Unit,
     bottomPadding: Dp,
 ) {
     when {
@@ -93,6 +103,34 @@ fun HomeScreen(
             contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
         ) {
             item(key = "greeting") { GreetingHeader() }
+
+            // ── Mood discovery: chip mood → langsung putar mix ──
+            item(key = "moods") {
+                Column {
+                    SectionTitle("Mood discovery")
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        itemsIndexed(MOODS, key = { i, m -> "mood-$i" }) { _, (label, query) ->
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                                    .pressClickable(onClick = { onMood(query) })
+                                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                            ) {
+                                Text(
+                                    label,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             if (favoritesCount > 0) {
                 item(key = "fav-quick") {

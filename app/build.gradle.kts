@@ -9,11 +9,26 @@ android {
 
     defaultConfig {
         applicationId = "com.serenade.app"
-        minSdk = 33
+        minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.6"
+        versionCode = 10
+        versionName = "1.7"
         vectorDrawables { useSupportLibrary = true }
+    }
+
+    // Dua APK terpisah (jangan digabung):
+    // - modern: Android 13+ (minSdk 33), liquid glass penuh.
+    // - legacy: Android 10–12 (minSdk 29), UI solid tanpa efek kaca.
+    flavorDimensions += "era"
+    productFlavors {
+        create("modern") {
+            dimension = "era"
+            minSdk = 33
+        }
+        create("legacy") {
+            dimension = "era"
+            minSdk = 29
+        }
     }
 
     // Keystore TETAP di repo: semua build (debug & release, CI maupun lokal)
@@ -68,7 +83,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
 
     // ── Liquid Glass asli (blur + lens refraction) ──
-    implementation("io.github.kyant0:backdrop-android:2.0.1")
+    modernImplementation("io.github.kyant0:backdrop-android:2.0.1")
 
     // ── Compose / Material3 (versi sejalan dengan miuix 0.9.4) ──
     implementation("androidx.compose.material3:material3:1.5.0-alpha22")
@@ -98,8 +113,7 @@ dependencies {
     // ── Artwork ──
     implementation("io.coil-kt:coil-compose:2.7.0")
 
-    // ── Google account picker native (login tanpa WebView) ──
-    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    // ── MediaStyle notification + MediaButtonReceiver (legacy media compat) ──
     implementation("androidx.media:media:1.7.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
