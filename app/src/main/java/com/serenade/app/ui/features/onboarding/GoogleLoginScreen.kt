@@ -101,21 +101,35 @@ fun GoogleLoginScreen(
     val resolutionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { res ->
-        when (res.resultCode) {
-            Activity.RESULT_OK -> {
-                try {
-                    val result = authClient.getAuthorizationResultFromIntent(res.data)
-                    handleResultFn?.invoke(result)
-                } catch (e: Exception) {
-                    errorMsg = friendlyError(e)
-                    phase = "error"
-                }
+        android.util.Log.i("SerenadeAuth", "resolution resultCode=${res.resultCode} hasData=${res.data != null}")
+        // Proses hasil bila ada data — apa pun resultCode-nya (sebagian
+        // versi Play Services mengirim hasil dengan resultCode non-OK).
+        val data = res.data
+        if (data != null) {
+            try {
+                val result = authClient.getAuthorizationResultFromIntent(data)
+                handleResultFn?.invoke(result)
+                return@rememberLauncherForActivityResult
+            } catch (e: Exception) {
+                android.util.Log.w("SerenadeAuth", "Gagal parse hasil authorization", e)
             }
-            else -> phase = "idle" // dibatalkan pengguna — kembali tenang
+        }
+        if (res.resultCode == Activity.RESULT_CANCELED) {
+            errorMsg = "Login dibatalkan.\n\nJika setelah pilih akun muncul layar " +
+                "\"Access blocked\": tambahkan akun Google Anda sebagai test user " +
+                "di OAuth consent screen (Google Cloud Console), lalu coba lagi.\n\n" +
+                "Alternatif tanpa setup: gunakan kode TV."
+            phase = "error"
+        } else {
+            phase = "idle"
         }
     }
 
     fun handleResult(result: AuthorizationResult) {
+        android.util.Log.i(
+            "SerenadeAuth",
+            "result hasResolution=${result.hasResolution()} token=${!result.accessToken.isNullOrBlank()}",
+        )
         if (result.hasResolution()) {
             resolutionLauncher.launch(
                 IntentSenderRequest.Builder(result.pendingIntent!!.intentSender).build(),

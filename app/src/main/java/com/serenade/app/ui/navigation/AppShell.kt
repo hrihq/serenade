@@ -101,6 +101,7 @@ import com.serenade.app.ui.features.playlist.PlaylistViewModel
 import com.serenade.app.ui.features.playlist.AddToPlaylistDialog
 import com.serenade.app.ui.features.playlist.ConfirmDialog
 import com.serenade.app.ui.features.playlist.NameInputDialog
+import com.serenade.app.ui.features.recap.RecapScreen
 import com.serenade.app.ui.features.search.SearchScreen
 import com.serenade.app.ui.features.search.SearchViewModel
 import com.serenade.app.ui.features.settings.SettingsScreen
@@ -123,6 +124,7 @@ private sealed interface Overlay {
     data object Player : Overlay
     data object Settings : Overlay
     data object Login : Overlay
+    data object Recap : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
 }
@@ -160,6 +162,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val history by library.history.collectAsState()
     val recentSearches by library.recentSearches.collectAsState()
     val playlists by library.playlists.collectAsState()
+    val events by library.events.collectAsState()
     val session by YouTubeSession.state.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
@@ -196,6 +199,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val searchViewModel: SearchViewModel = viewModel(factory = VmFactory { SearchViewModel(library::addSearch) })
     val home by homeViewModel.state.collectAsState()
     val search by searchViewModel.state.collectAsState()
+
+    // Kembali ke Beranda → segarkan rekomendasi personal bila ada putar baru.
+    LaunchedEffect(tab) {
+        if (tab == 0) homeViewModel.refreshIfStale()
+    }
 
     val backdrop = rememberGlassBackdrop()
     var barPressed by remember { mutableStateOf(false) }
@@ -356,6 +364,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onClearHistory = library::clearHistory,
                                         onOpenLocalPlaylist = { overlay = Overlay.LocalPlaylist(it) },
                                         onCreatePlaylist = { createPlaylistMode = true },
+                                        onOpenRecap = { overlay = Overlay.Recap },
                                         onMore = { addSongTarget = it },
                                     )
                                 }
@@ -573,6 +582,19 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 onLogin = { overlay = Overlay.Login },
                 onLogout = { YouTubeSession.clear(context) },
                 onClose = { overlay = null },
+            )
+        }
+
+        // ── Overlay: recap pendengaran ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.Recap,
+            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
+            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
+        ) {
+            RecapScreen(
+                events = events,
+                onBack = { overlay = null },
+                onPlay = playSongs,
             )
         }
 

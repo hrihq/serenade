@@ -51,6 +51,14 @@
                     android:maxLines="1"
                     android:ellipsize="end" />
                 <ImageView
+                    android:id="@+id/w_eq"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_w_eq_f1"
+                    android:alpha="0.85"
+                    android:contentDescription="Sedang diputar" />
+                <ImageView
                     android:id="@+id/w_cast"
                     android:layout_width="18dp"
                     android:layout_height="18dp"

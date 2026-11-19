@@ -3,7 +3,10 @@ package com.serenade.app.ui.features.player
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,10 +65,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,9 +84,12 @@ import coil.compose.AsyncImage
 import com.serenade.app.data.Lyrics
 import com.serenade.app.data.LyricsApi
 import com.serenade.app.data.Song
+import com.serenade.app.ui.components.AnimatedLikeButton
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.components.formatDuration
+import com.serenade.app.ui.components.pressClickable
 import com.serenade.app.ui.theme.LiquidMotion
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class PlayerMode { Artwork, Lyrics, Queue }
@@ -291,14 +303,10 @@ fun PlayerScreen(
                         }
                     }
                 }
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = "Favorit",
-                        tint = if (isFavorite) primary else variant,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
+                AnimatedLikeButton(
+                    isFavorite = isFavorite,
+                    onClick = onToggleFavorite,
+                )
             }
 
             if (error != null) {
@@ -336,6 +344,8 @@ fun PlayerScreen(
             }
 
             // ── Kontrol utama ──
+            val shuffleTint by animateColorAsState(if (shuffle) primary else variant, tween(250), label = "shuffleTint")
+            val repeatTint by animateColorAsState(if (repeat > 0) primary else variant, tween(250), label = "repeatTint")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -345,7 +355,7 @@ fun PlayerScreen(
                     Icon(
                         Icons.Rounded.Shuffle,
                         contentDescription = "Acak",
-                        tint = if (shuffle) primary else variant,
+                        tint = shuffleTint,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -357,7 +367,7 @@ fun PlayerScreen(
                         .size(72.dp)
                         .clip(CircleShape)
                         .background(primary)
-                        .clickable(onClick = onTogglePlay),
+                        .pressClickable(onTogglePlay),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (resolving) {
@@ -377,7 +387,7 @@ fun PlayerScreen(
                     Icon(
                         imageVector = if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                         contentDescription = "Ulangi",
-                        tint = if (repeat > 0) primary else variant,
+                        tint = repeatTint,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -432,67 +442,107 @@ private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
             val active = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
             val listState = rememberLazyListState()
             val onSurface = MiuixTheme.colorScheme.onSurface
+            val haptic = LocalHapticFeedback.current
             LaunchedEffect(active) {
-                listState.animateScrollToItem(active.coerceIn(0, lines.lastIndex), scrollOffset = -320)
+                listState.animateScrollToItem(active.coerceIn(0, lines.lastIndex), scrollOffset = -300)
             }
-            Box(Modifier.fillMaxSize()) {
+            // Fade tepi ASLI: alpha konten dihapus gradual (DstOut),
+            // bukan kotak gradasi warna surface yang terlihat kaku.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.Black,
+                                0.14f to Color.Transparent,
+                                0.86f to Color.Transparent,
+                                1f to Color.Black,
+                            ),
+                            blendMode = BlendMode.DstOut,
+                        )
+                    },
+            ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(vertical = 140.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 160.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     itemsIndexed(lines, key = { i, l -> "$i-${l.timeMs}" }) { index, line ->
-                        // Gaya berdasar jarak dari baris aktif: aktif besar &
-                        // tebal, makin jauh makin kecil & pudar — terasa hidup.
                         val dist = kotlin.math.abs(index - active)
-                        val lineAlpha = if (dist == 0) 1f else (0.8f - dist * 0.09f).coerceAtLeast(0.3f)
-                        val lineScale by animateFloatAsState(
-                            targetValue = if (dist == 0) 1f else 0.97f,
-                            animationSpec = LiquidMotion.snappy(),
+                        val isActive = dist == 0
+                        // Entrance stagger saat lirik dimuat.
+                        var shown by remember(song.videoId) { mutableStateOf(false) }
+                        LaunchedEffect(song.videoId) {
+                            shown = false
+                            delay(index.coerceAtMost(12) * 45L)
+                            shown = true
+                        }
+                        val enter by animateFloatAsState(if (shown) 1f else 0f, tween(380), label = "enter")
+                        val scale by animateFloatAsState(
+                            targetValue = if (isActive) 1f else 0.94f,
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow,
+                            ),
                             label = "lineScale",
                         )
-                        Text(
-                            text = line.text,
+                        val sizeSp by animateFloatAsState(
+                            targetValue = if (isActive) 23f else if (dist == 1) 17f else 15.5f,
+                            animationSpec = tween(320),
+                            label = "lineSize",
+                        )
+                        val color by animateColorAsState(
+                            targetValue = if (isActive) primary
+                            else onSurface.copy(alpha = (0.75f - dist * 0.12f).coerceAtLeast(0.22f)),
+                            animationSpec = tween(320),
+                            label = "lineColor",
+                        )
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .graphicsLayer {
-                                    scaleX = lineScale
-                                    scaleY = lineScale
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = enter
+                                    translationY = (1f - enter) * 24f
                                 }
-                                .clickable { onSeek(line.timeMs) }
-                                .padding(horizontal = 12.dp, vertical = 2.dp),
-                            color = if (dist == 0) primary else onSurface.copy(alpha = lineAlpha),
-                            fontSize = if (dist == 0) 22.sp else if (dist == 1) 17.sp else 15.5.sp,
-                            fontWeight = if (dist == 0) FontWeight.Bold else if (dist == 1) FontWeight.Medium else FontWeight.Normal,
-                            lineHeight = if (dist == 0) 30.sp else 23.sp,
-                            textAlign = TextAlign.Center,
-                        )
+                                .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSeek(line.timeMs)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 2.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            // Glow radial lembut di belakang baris aktif.
+                            if (isActive) {
+                                Box(
+                                    Modifier
+                                        .matchParentSize()
+                                        .drawBehind {
+                                            drawCircle(
+                                                brush = Brush.radialGradient(
+                                                    listOf(primary.copy(alpha = 0.16f), Color.Transparent),
+                                                ),
+                                                radius = size.minDimension / 1.6f,
+                                            )
+                                        },
+                                )
+                            }
+                            Text(
+                                text = line.text,
+                                color = color,
+                                fontSize = sizeSp.sp,
+                                fontWeight = if (isActive) FontWeight.Bold else if (dist == 1) FontWeight.Medium else FontWeight.Normal,
+                                lineHeight = (sizeSp * 1.35f).sp,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
-                // Fade atas & bawah supaya lirik tidak terpotong kasar.
-                Box(
-                    Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(MiuixTheme.colorScheme.surface.copy(alpha = 0.92f), Color.Transparent),
-                            ),
-                        ),
-                )
-                Box(
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, MiuixTheme.colorScheme.surface.copy(alpha = 0.92f)),
-                            ),
-                        ),
-                )
             }
         }
         else -> LazyColumn(

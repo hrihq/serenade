@@ -39,6 +39,7 @@ class HomeViewModel(private val context: Context) : ViewModel() {
     }
 
     fun load() {
+        loadedEventCount = (context.applicationContext as com.serenade.app.SerenadeApp).library.events.value.size
         viewModelScope.launch {
             val cached = readCache()
             _state.value = if (cached != null) {
@@ -74,11 +75,33 @@ class HomeViewModel(private val context: Context) : ViewModel() {
      * pencarian paralel, semuanya LAGU (tanpa playlist), memanjang ke bawah.
      */
     private suspend fun fetchFeed(): HomeFeed = coroutineScope {
+        // ── Rak personal dari riwayat putar (algortima sederhana:
+        //    lagu paling sering diputar + artis favorit dicari lagi) ──
+        val library = (context.applicationContext as com.serenade.app.SerenadeApp).library
+        val events = library.events.value
+        val personal = ArrayList<HomeShelf>()
+        if (events.size >= 3) {
+            val top = com.serenade.app.data.Stats.topSongs(events, 12)
+            if (top.isNotEmpty()) {
+                personal.add(HomeShelf("Sering Anda putar", songs = top.map { it.first }))
+            }
+            val artists = com.serenade.app.data.Stats.topArtists(events, 2)
+            val artistJobs = artists.map { (artist, _) ->
+                async { artist to runCatching { InnerTube.searchSongs(artist) }.getOrDefault(emptyList()) }
+            }
+            artistJobs.awaitAll().forEach { (artist, songs) ->
+                if (songs.isNotEmpty()) {
+                    personal.add(HomeShelf("Karena suka $artist", songs = songs.take(12)))
+                }
+            }
+        }
+
         val browse = async { runCatching { InnerTube.home() }.getOrNull() }
         val cats = Categories.map { (q, title) ->
             async { title to runCatching { InnerTube.searchSongs(q) }.getOrDefault(emptyList()) }
         }
         val shelves = ArrayList<HomeShelf>()
+        shelves.addAll(personal)
         browse.await()?.shelves?.forEach { s ->
             if (s.songs.isNotEmpty()) shelves.add(HomeShelf(s.title, songs = s.songs))
         }
@@ -86,6 +109,18 @@ class HomeViewModel(private val context: Context) : ViewModel() {
             if (songs.isNotEmpty()) shelves.add(HomeShelf(title, songs = songs.take(12)))
         }
         HomeFeed(shelves)
+    }
+
+    private var loadedEventCount = -1
+
+    /** Dipanggil saat tab Beranda dibuka lagi: muat ulang bila ada putar baru. */
+    fun refreshIfStale() {
+        val library = (context.applicationContext as com.serenade.app.SerenadeApp).library
+        val n = library.events.value.size
+        if (n != loadedEventCount) {
+            loadedEventCount = n
+            load()
+        }
     }
 
     private val Categories = listOf(

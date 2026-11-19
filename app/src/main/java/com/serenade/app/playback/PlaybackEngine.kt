@@ -154,6 +154,7 @@ class PlaybackEngine(
         _positionMs.value = 0
         _durationMs.value = if (song.durationSec > 0) song.durationSec * 1000L else 0L
         library.addHistory(song)
+        library.recordPlay(song)
         playJob = scope.launch {
             try {
                 val stream = StreamResolver.resolve(song.videoId)

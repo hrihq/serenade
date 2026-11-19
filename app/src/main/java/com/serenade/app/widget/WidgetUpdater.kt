@@ -48,6 +48,11 @@ object WidgetUpdater {
     private var artKey: String? = null
     private var artBitmap: Bitmap? = null
     private var loadingKey: String? = null
+    private val lastSongIds = HashMap<Class<*>, String?>()
+
+    private val EQ_FRAMES = intArrayOf(
+        R.drawable.ic_w_eq_f1, R.drawable.ic_w_eq_f2, R.drawable.ic_w_eq_f3, R.drawable.ic_w_eq_f4,
+    )
 
     fun hasWidgets(context: Context): Boolean {
         val mgr = AppWidgetManager.getInstance(context)
@@ -171,6 +176,22 @@ object WidgetUpdater {
             // small & nowplaying: cast saja bila ada di layout.
             rv.setOnClickPendingIntent(R.id.w_cast, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_OUTPUT, 15))
         }
+
+        // Equalizer naik-turun: frame berganti tiap tick saat memutar.
+        if (!v.compact) {
+            val frame = if (playing) EQ_FRAMES[((System.currentTimeMillis() / 450) % 4).toInt()] else R.drawable.ic_w_eq_f1
+            rv.setImageViewResource(R.id.w_eq, frame)
+            rv.setInt(R.id.w_eq, "setColorFilter", if (playing) WHITE else GRAY)
+        }
+
+        // Ganti lagu: fade lembut masuk (alpha dipulihkan pada tick berikutnya).
+        val songId = song?.videoId
+        val prevId = lastSongIds[v.provider]
+        lastSongIds[v.provider] = songId
+        val fade = if (songId != prevId && songId != null) 0.25f else 1f
+        rv.setFloat(R.id.w_art, "setAlpha", fade)
+        rv.setFloat(R.id.w_title, "setAlpha", fade)
+        rv.setFloat(R.id.w_artist, "setAlpha", fade)
 
         return rv
     }

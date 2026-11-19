@@ -29,11 +29,12 @@
             android:textColor="#9A9A9E"
             android:textSize="11sp" />
         <ImageView
+            android:id="@+id/w_eq"
             android:layout_width="14dp"
             android:layout_height="14dp"
-            android:src="@drawable/ic_w_eq"
-            android:alpha="0.7"
-            android:contentDescription="@null" />
+            android:src="@drawable/ic_w_eq_f1"
+            android:alpha="0.85"
+            android:contentDescription="Sedang diputar" />
     </LinearLayout>
 
     <LinearLayout

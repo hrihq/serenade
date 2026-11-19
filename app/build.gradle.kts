@@ -11,8 +11,8 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.4.1"
+        versionCode = 8
+        versionName = "1.5"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -42,6 +42,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {

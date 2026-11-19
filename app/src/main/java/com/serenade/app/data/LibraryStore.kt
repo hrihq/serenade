@@ -23,6 +23,11 @@ class LibraryStore(context: Context) {
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     val playlists: StateFlow<List<LocalPlaylist>> = _playlists
 
+    // Log pemutaran (timestamped) — untuk rekomendasi personal & recap.
+    private val logFile = File(context.filesDir, "play_log.json")
+    private val _events = MutableStateFlow<List<PlayEvent>>(emptyList())
+    val events: StateFlow<List<PlayEvent>> = _events
+
     init {
         runCatching {
             if (file.exists()) {
@@ -50,6 +55,34 @@ class LibraryStore(context: Context) {
                 }
             }
         }
+        runCatching {
+            if (logFile.exists()) {
+                val text = logFile.readText()
+                if (text.isNotBlank()) {
+                    val arr = JSONArray(text)
+                    val list = ArrayList<PlayEvent>()
+                    for (i in 0 until arr.length()) {
+                        val o = arr.optJSONObject(i) ?: continue
+                        val vid = o.optString("videoId")
+                        if (vid.isBlank()) continue
+                        list.add(
+                            PlayEvent(
+                                Song(
+                                    vid,
+                                    o.optString("title"),
+                                    o.optString("artist"),
+                                    o.optString("album"),
+                                    o.optInt("durationSec"),
+                                    o.optString("thumbnail"),
+                                ),
+                                o.optLong("atMs"),
+                            ),
+                        )
+                    }
+                    _events.value = list
+                }
+            }
+        }
     }
 
     fun isFavorite(videoId: String): Boolean = _favorites.value.any { it.videoId == videoId }
@@ -68,6 +101,27 @@ class LibraryStore(context: Context) {
         val cur = _history.value.filter { it.videoId != song.videoId }
         _history.value = (listOf(song) + cur).take(100)
         persist()
+    }
+
+    /** Catat kejadian putar (dengan waktu) untuk statistik & rekomendasi. */
+    fun recordPlay(song: Song) {
+        _events.value = (listOf(PlayEvent(song, System.currentTimeMillis())) + _events.value).take(5000)
+        runCatching {
+            val arr = JSONArray()
+            for (e in _events.value) {
+                arr.put(
+                    JSONObject()
+                        .put("videoId", e.song.videoId)
+                        .put("title", e.song.title)
+                        .put("artist", e.song.artist)
+                        .put("album", e.song.album)
+                        .put("durationSec", e.song.durationSec)
+                        .put("thumbnail", e.song.thumbnail)
+                        .put("atMs", e.atMs),
+                )
+            }
+            logFile.writeText(arr.toString())
+        }
     }
 
     fun clearHistory() {

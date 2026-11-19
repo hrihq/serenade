@@ -46,6 +46,9 @@ data class LyricLine(val timeMs: Long, val text: String)
 
 data class Lyrics(val synced: List<LyricLine>, val plain: String)
 
+/** Satu kejadian pemutaran — fondasi rekomendasi personal & recap. */
+data class PlayEvent(val song: Song, val atMs: Long)
+
 /** Playlist buatan pengguna (lokal, persisten). */
 data class LocalPlaylist(
     val id: String,

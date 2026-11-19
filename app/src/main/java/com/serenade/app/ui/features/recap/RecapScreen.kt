@@ -1,0 +1,438 @@
+package com.serenade.app.ui.features.recap
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenade.app.data.PlayEvent
+import com.serenade.app.data.RecapPeriod
+import com.serenade.app.data.Song
+import com.serenade.app.data.Stats
+import com.serenade.app.ui.components.Artwork
+import com.serenade.app.ui.components.SectionTitle
+import com.serenade.app.ui.components.pressClickable
+import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
+private val MONTHS_FULL = listOf(
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+)
+
+/**
+ * Recap pendengaran: total putar & menit, artis/lagu teratas, grafik
+ * aktivitas bulanan. Periode: bulan ini / tahun ini / semua.
+ */
+@Composable
+fun RecapScreen(
+    events: List<PlayEvent>,
+    onBack: () -> Unit,
+    onPlay: (List<Song>, Int) -> Unit,
+) {
+    var period by remember { mutableStateOf(RecapPeriod.MONTH) }
+    val filtered = remember(events, period) { Stats.filter(events, period) }
+    val primary = MiuixTheme.colorScheme.primary
+    val onSurface = MiuixTheme.colorScheme.onSurface
+    val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val container = MiuixTheme.colorScheme.surfaceContainer
+
+    val plays = Stats.totalPlays(filtered)
+    val minutes = Stats.totalMinutes(filtered)
+    val artists = Stats.uniqueArtists(filtered)
+    val topArtists = remember(filtered) { Stats.topArtists(filtered, 5) }
+    val topSongs = remember(filtered) { Stats.topSongs(filtered, 5) }
+    val year = Stats.currentYear()
+    val months = remember(filtered) { Stats.monthly(filtered, year) }
+    val bestMonth = Stats.mostActiveMonth(months)
+
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = onSurface)
+            }
+            Text("Recap Anda", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = onSurface)
+        }
+
+        // ── Pemilih periode ──
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 20.dp, vertical = 6.dp)
+                .clip(RoundedCornerShape(50))
+                .background(container)
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            listOf(
+                RecapPeriod.MONTH to "Bulan ini",
+                RecapPeriod.YEAR to "Tahun ini",
+                RecapPeriod.ALL to "Semua",
+            ).forEach { (p, label) ->
+                val selected = period == p
+                val bg by animateFloatAsState(if (selected) 1f else 0f, tween(220), label = "chip")
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(primary.copy(alpha = bg * 0.16f))
+                        .pressClickable { period = p }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        label,
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) primary else variant,
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (plays == 0) {
+                item(key = "empty") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 60.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.size(72.dp).clip(CircleShape).background(container),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.BarChart, null, tint = variant, modifier = Modifier.size(32.dp))
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Text("Belum ada riwayat", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Putar beberapa lagu — recap Anda akan muncul di sini.",
+                            fontSize = 13.sp,
+                            color = variant,
+                        )
+                    }
+                }
+            } else {
+                // ── Kartu hero: total putar ──
+                item(key = "hero") {
+                    val scale by animateFloatAsState(
+                        if (entered) 1f else 0.92f,
+                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                        label = "hero",
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (entered) 1f else 0f }
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(container)
+                            .padding(22.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(40.dp).clip(CircleShape).background(primary.copy(alpha = 0.15f)),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, null, tint = primary, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                when (period) {
+                                    RecapPeriod.MONTH -> "Bulan ini"
+                                    RecapPeriod.YEAR -> "Tahun $year"
+                                    RecapPeriod.ALL -> "Sepanjang waktu"
+                                },
+                                fontSize = 13.sp,
+                                color = variant,
+                            )
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            "$plays",
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = primary,
+                        )
+                        Text("lagu diputar", fontSize = 14.sp, color = variant)
+                    }
+                }
+
+                // ── Menit & artis ──
+                item(key = "stats") {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        StatCard(Icons.Rounded.Timer, "$minutes", "menit didengar", Modifier.weight(1f))
+                        StatCard(Icons.Rounded.Mic, "$artists", "artis berbeda", Modifier.weight(1f))
+                    }
+                }
+
+                // ── Grafik aktivitas bulanan ──
+                item(key = "chart") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(container)
+                            .padding(18.dp),
+                    ) {
+                        Text("Aktivitas $year", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = onSurface)
+                        Spacer(Modifier.height(14.dp))
+                        val max = (months.maxOrNull() ?: 0).coerceAtLeast(1)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(96.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            months.forEachIndexed { i, n ->
+                                val frac by animateFloatAsState(
+                                    if (entered) n.toFloat() / max else 0f,
+                                    tween(600, delayMillis = 100 + i * 40),
+                                    label = "bar$i",
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height((72 * frac).dp.coerceAtLeast(3.dp))
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(
+                                                if (i == bestMonth) primary else primary.copy(alpha = 0.35f),
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            MONTHS.forEach { m ->
+                                Text(
+                                    m,
+                                    modifier = Modifier.weight(1f),
+                                    fontSize = 8.5.sp,
+                                    color = variant,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        if (bestMonth >= 0) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                "Bulan teraktif: ${MONTHS_FULL[bestMonth]} (${months[bestMonth]} putar)",
+                                fontSize = 12.sp,
+                                color = variant,
+                            )
+                        }
+                    }
+                }
+
+                // ── Artis teratas ──
+                if (topArtists.isNotEmpty()) {
+                    item(key = "artists-head") { SectionTitle("Artis teratas") }
+                    item(key = "artists") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(container)
+                                .padding(6.dp),
+                        ) {
+                            val max = topArtists.first().second.coerceAtLeast(1)
+                            topArtists.forEachIndexed { i, (name, count) ->
+                                val frac by animateFloatAsState(
+                                    if (entered) count.toFloat() / max else 0f,
+                                    tween(500, delayMillis = 150 + i * 60),
+                                    label = "artistBar$i",
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${i + 1}",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (i == 0) primary else variant,
+                                        modifier = Modifier.width(24.dp),
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            name,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth(frac.coerceIn(0.04f, 1f))
+                                                .height(3.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(primary.copy(alpha = 0.55f)),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("$count×", fontSize = 12.5.sp, color = variant)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Lagu teratas ──
+                if (topSongs.isNotEmpty()) {
+                    item(key = "songs-head") { SectionTitle("Lagu teratas") }
+                    item(key = "songs") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(container)
+                                .padding(6.dp),
+                        ) {
+                            topSongs.forEachIndexed { i, (song, count) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .pressClickable { onPlay(topSongs.map { it.first }, i) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${i + 1}",
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (i == 0) primary else variant,
+                                        modifier = Modifier.width(24.dp),
+                                    )
+                                    Artwork(song.thumbnail, 40.dp, corner = 10.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            song.title,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            song.artist,
+                                            fontSize = 12.sp,
+                                            color = variant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(50))
+                                            .background(primary.copy(alpha = 0.14f))
+                                            .padding(horizontal = 9.dp, vertical = 3.dp),
+                                    ) {
+                                        Text("$count×", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = primary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "foot") {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, null, tint = variant, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Dari riwayat putar lokal Anda", fontSize = 11.5.sp, color = variant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    val primary = MiuixTheme.colorScheme.primary
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .padding(18.dp),
+    ) {
+        Icon(icon, null, tint = primary, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(10.dp))
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
+        Text(label, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
+}
