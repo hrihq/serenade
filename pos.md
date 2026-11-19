@@ -1,14 +1,24 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.6 (2026-11-19).
+Terakhir diperbarui: v1.7 (2026-11-19).
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.6** (versionCode 9).
+- Versi saat ini: **1.7** (versionCode 10).
+- **DUA APK TERPISAH (jangan digabung — permintaan user):**
+  - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
+  - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
+  Source set: `app/src/modern/` (glass/ + AppShell glass) vs
+  `app/src/legacy/` (AppShell solid + LegacyNavBar). Kode fitur di `main/`.
+  Artifact CI: `serenade-modern-apk`, `serenade-legacy-apk`.
+- **Google login DIHAPUS TOTAL** (permintaan user; jaringan user memblokir
+  DNS youtube.com + consent gagal). App langsung masuk tanpa akun.
+  File GoogleLoginScreen/TvAuth dihapus; play-services-auth dihapus.
+  YouTubeSession masih ada (InnerTube.authHeader, selalu null sekarang).
 - Asal: user minta app seperti auralys.net. Hasil bongkar APK Auralys 4.1.0:
   itu rebrand **Metrolist**; musiknya dari YouTube Music InnerTube, bukan
   server rahasia. Serenade dibangun dengan pipeline sama yang diverifikasi live.
@@ -73,8 +83,8 @@ Terakhir diperbarui: v1.6 (2026-11-19).
   (`platforms;android-37.0`, `build-tools;37.0.0`, symlink android-37) →
   assembleDebug + assembleRelease (R8) → artifact `serenade-release-apk`.
 - Ambil APK: **selalu dengan run ID eksplisit**:
-  `gh run download <runId> --repo hrihq/serenade -n serenade-release-apk -D <dir>`
-  lalu rename app-release.apk. Tanpa run ID bisa dapat artifact LAMA.
+  `gh run download <runId> --repo hrihq/serenade -n serenade-modern-apk -D <dir>`
+  (dan `serenade-legacy-apk`) lalu rename. Tanpa run ID bisa dapat artifact LAMA.
 - Verifikasi: ukuran harus beda dari build sebelumnya; versionName UTF-8 di
   manifest. Nama class TIDAK bisa dicek (R8 obfuscate).
 - Token GitHub: `git credential fill` (input protocol=https host=github.com
@@ -85,17 +95,32 @@ Terakhir diperbarui: v1.6 (2026-11-19).
 - Signing: debug & release pakai keystore tetap → update langsung install.
   SHA-1: `F0:DE:CB:4C:72:FE:A5:E3:03:34:4B:6D:7A:33:14:46:C5:F3:A2:9D`.
 
-## Login Google (status & syarat)
+## Login Google — DIHAPUS
 
-- Implementasi: Authorization API (`Identity.getAuthorizationClient().authorize`,
-  scope youtube) → bottom sheet akun native. Hasil diproses apa pun resultCode-nya
-  bila ada data; CANCELED tanpa data → pesan actionable. Log tag `SerenadeAuth`.
-- **Syarat user-side (belum tentu selesai)**: GCP project + OAuth consent screen
-  External + akun user sebagai test user + OAuth client Android
-  (package com.serenade.app + SHA-1 di atas) + enable YouTube Data API v3.
-  Tanpa ini: UnregisteredOnApiConsole / Access blocked / cancel.
-- Cadangan yang selalu works: kode TV (youtube.com/activate).
-- Jangan hardcode client ID; jangan WebView login (diblokir Google).
+Jangan tambahkan lagi login Google/TV kecuali user minta. Riwayat:
+Authorization API + device-flow TV dua-duanya gagal di jaringan user
+(DNS youtube.com diblokir + consent cancel). App sekarang tanpa akun.
+
+## Fitur v1.7 (terbaru)
+
+- **Impor playlist** (Library → Impor playlist): Spotify (embed page JSON),
+  YT Music (InnerTube browse VLPL…), Apple Music (serialized-server-data),
+  atau teks "Judul - Artis". Lagu dicocokkan via search InnerTube →
+  playlist lokal. Sumber harus publik. data/PlaylistImport.kt +
+  ui/features/importer/ImportPlaylistScreen.kt.
+- **Smart queue**: autoplay ujung antrian = radio lagu terakhir + selipan
+  lagu artis teratas pengguna (2:1). PlaybackEngine.autoplayRadio.
+- **Daily Mix**: rak home deterministik per tanggal dari artis favorit.
+- **Mood discovery**: chip mood di home (Santai/Semangat/Sedih/Fokus/Pesta/
+  Romantis) → langsung putar mix hasil search.
+- **Riwayat lengkap**: Library → "Lihat semua" → HistoryScreen per hari
+  (Hari ini/Kemarin/tanggal) dari play_log; hapus = clearEvents.
+- **Share kartu lagu**: tombol share di player → SongShareImage 1080×1920
+  (artwork blur + sampul besar) → chooser/IG/WA.
+- **Recap story memutar lagu**: tiap slide Track memanggil engine.playQueue.
+- **Serenade Wrapped**: periode Tahun/Semua di story & gambar = "Wrapped".
+- Gambar recap gaya Wrapped (referensi user): hitam, alur vinyl, statistik
+  3 kolom, top 5 artwork moody (desaturasi), footer + hati.
 
 ## Konvensi kerja
 
@@ -123,15 +148,19 @@ Terakhir diperbarui: v1.6 (2026-11-19).
 - v1.5: home personal, recap, widget EQ animasi + fade, lirik fade asli + glow,
   like beranimasi, fix hasil login non-OK, versi dinamis.
 - v1.6: recap story + share gambar 1080×1920 (IG/WA, FileProvider), fix stream cancelled.
+- v1.7: dua APK modern/legacy, Google dihapus, smart queue, daily mix, mood
+  discovery, riwayat lengkap, share kartu lagu, story memutar lagu, Wrapped,
+  impor playlist Spotify/YTM/Apple/teks.
 
 ## Tertunda / perlu dicek user di perangkat
 
-- Login Google: user masih mengalami cancel di consent — perlu selesaikan
-  consent / test user GCP, atau pakai kode TV.
-- Widget, story recap, share image, lirik baru: belum diuji di perangkat
-  (tidak ada adb/HP di environment agent) — minta feedback screenshot.
-- Recap & home personal terisi setelah ada riwayat putar di v1.5+.
+- Semua fitur v1.7 belum diuji di perangkat (tidak ada adb/HP di agent).
+- Impor Spotify/Apple bergantung halaman publik — bisa berubah sewaktu-waktu;
+  bila gagal, fallback teks selalu ada.
+- Recap & home personal terisi setelah ada riwayat putar.
 - Kemungkinan pindah repo ke akun GitHub user sendiri.
+- Jaringan user kadang memblokir DNS youtube.com (error "Unable to resolve
+  host") — bukan bug app; InnerTube pakai music.youtube.com.
 
 ## Cara resume session baru
 
