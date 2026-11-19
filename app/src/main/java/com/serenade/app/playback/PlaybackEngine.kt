@@ -178,6 +178,9 @@ class PlaybackEngine(
                 if (stream.durationSec > 0) _durationMs.value = stream.durationSec * 1000L
                 startService()
                 prefetchNext()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Dibatalkan karena ganti lagu / stop — bukan error, jangan ditampilkan.
+                throw e
             } catch (e: Exception) {
                 _resolving.value = false
                 _error.value = "Gagal mengambil stream: ${e.message?.take(80) ?: "error"}"

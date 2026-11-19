@@ -27,7 +27,9 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -36,11 +38,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,6 +58,7 @@ import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.SectionTitle
 import com.serenade.app.ui.components.pressClickable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
@@ -70,6 +76,7 @@ fun RecapScreen(
     events: List<PlayEvent>,
     onBack: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
+    onOpenStory: (RecapPeriod) -> Unit,
 ) {
     var period by remember { mutableStateOf(RecapPeriod.MONTH) }
     val filtered = remember(events, period) { Stats.filter(events, period) }
@@ -89,6 +96,22 @@ fun RecapScreen(
 
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
+
+    // ── Bagikan sebagai gambar story (IG / WhatsApp / chooser) ──
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var sharing by remember { mutableStateOf(false) }
+    fun shareRecap(target: String?) {
+        if (sharing) return
+        sharing = true
+        scope.launch {
+            val bmp = runCatching {
+                RecapShareImage.render(context, events, period, primary.toArgb())
+            }.getOrNull()
+            if (bmp != null) RecapShareImage.share(context, bmp, target)
+            sharing = false
+        }
+    }
 
     Column(
         Modifier
@@ -136,6 +159,71 @@ fun RecapScreen(
                         color = if (selected) primary else variant,
                     )
                 }
+            }
+        }
+
+        // ── Aksi: story & bagikan gambar ──
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(primary)
+                    .pressClickable(onClick = { onOpenStory(period) })
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = MiuixTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Putar story", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(container)
+                    .pressClickable(onClick = { shareRecap(null) })
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (sharing) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = primary)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Share, null, tint = onSurface, modifier = Modifier.size(17.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Bagikan", fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = onSurface)
+                    }
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(container)
+                    .pressClickable(onClick = { shareRecap("com.instagram.android") })
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text("Instagram", fontSize = 12.5.sp, color = variant)
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(container)
+                    .pressClickable(onClick = { shareRecap("com.whatsapp") })
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text("WhatsApp", fontSize = 12.5.sp, color = variant)
             }
         }
 

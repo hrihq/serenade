@@ -102,6 +102,7 @@ import com.serenade.app.ui.features.playlist.AddToPlaylistDialog
 import com.serenade.app.ui.features.playlist.ConfirmDialog
 import com.serenade.app.ui.features.playlist.NameInputDialog
 import com.serenade.app.ui.features.recap.RecapScreen
+import com.serenade.app.ui.features.recap.RecapStoryScreen
 import com.serenade.app.ui.features.search.SearchScreen
 import com.serenade.app.ui.features.search.SearchViewModel
 import com.serenade.app.ui.features.settings.SettingsScreen
@@ -125,6 +126,7 @@ private sealed interface Overlay {
     data object Settings : Overlay
     data object Login : Overlay
     data object Recap : Overlay
+    data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
 }
@@ -595,7 +597,24 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 events = events,
                 onBack = { overlay = null },
                 onPlay = playSongs,
+                onOpenStory = { overlay = Overlay.RecapStory(it) },
             )
+        }
+
+        // ── Overlay: recap ala story ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.RecapStory,
+            enter = fadeIn(LiquidMotion.snappy()) + scaleIn(LiquidMotion.gentle(), initialScale = 0.96f),
+            exit = fadeOut(LiquidMotion.snappy()) + scaleOut(LiquidMotion.snappy(), targetScale = 0.96f),
+        ) {
+            val current = lastOverlay
+            if (current is Overlay.RecapStory) {
+                RecapStoryScreen(
+                    events = events,
+                    period = current.period,
+                    onClose = { overlay = null },
+                )
+            }
         }
 
         // ── Overlay: login Google (dari pengaturan) ──
