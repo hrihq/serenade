@@ -50,30 +50,27 @@ class MainActivity : ComponentActivity() {
             var onboarded by rememberSaveable { mutableStateOf(prefs.getBoolean("onboarded", false)) }
             var showLogin by rememberSaveable { mutableStateOf(false) }
 
-            AnimatedContent(
-                targetState = themeState.accent to themeState.dark,
-                transitionSpec = { fadeIn(tween(350)) togetherWith fadeOut(tween(350)) },
-                label = "theme",
-            ) { (accent, darkTheme) ->
-                LiquidTheme(accentColor = accent, darkTheme = darkTheme) {
-                    when {
-                        !onboarded && showLogin -> GoogleLoginScreen(
-                            onBack = { showLogin = false },
-                            onSuccess = {
-                                prefs.edit().putBoolean("onboarded", true).apply()
-                                showLogin = false
-                                onboarded = true
-                            },
-                        )
-                        !onboarded -> OnboardingScreen(
-                            onContinue = {
-                                prefs.edit().putBoolean("onboarded", true).apply()
-                                onboarded = true
-                            },
-                            onGoogle = { showLogin = true },
-                        )
-                        else -> AppShell(app = app, themeState = themeState)
-                    }
+            // Tanpa AnimatedContent di sini: ganti tema TIDAK boleh membangun
+            // ulang pohon komposisi (dulu bikin app keluar sendiri saat ganti
+            // mode tampilan). LiquidTheme meneruskan warna baru in-place.
+            LiquidTheme(accentColor = themeState.accent, darkTheme = themeState.dark) {
+                when {
+                    !onboarded && showLogin -> GoogleLoginScreen(
+                        onBack = { showLogin = false },
+                        onSuccess = {
+                            prefs.edit().putBoolean("onboarded", true).apply()
+                            showLogin = false
+                            onboarded = true
+                        },
+                    )
+                    !onboarded -> OnboardingScreen(
+                        onContinue = {
+                            prefs.edit().putBoolean("onboarded", true).apply()
+                            onboarded = true
+                        },
+                        onGoogle = { showLogin = true },
+                    )
+                    else -> AppShell(app = app, themeState = themeState)
                 }
             }
         }

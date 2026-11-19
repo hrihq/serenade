@@ -3,6 +3,7 @@ package com.serenade.app.ui.features.player
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -61,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -75,6 +77,7 @@ import com.serenade.app.data.LyricsApi
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.components.formatDuration
+import com.serenade.app.ui.theme.LiquidMotion
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class PlayerMode { Artwork, Lyrics, Queue }
@@ -252,7 +255,7 @@ fun PlayerScreen(
 
             // ── Judul + favorit ──
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -382,7 +385,7 @@ fun PlayerScreen(
 
             // ── Toggle lirik + tambah ke playlist ──
             Row(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
                 horizontalArrangement = Arrangement.Center,
             ) {
                 IconButton(onClick = onAddToPlaylist) {
@@ -428,29 +431,68 @@ private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
             val lines = lyrics!!.synced
             val active = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
             val listState = rememberLazyListState()
+            val onSurface = MiuixTheme.colorScheme.onSurface
             LaunchedEffect(active) {
-                listState.animateScrollToItem(active.coerceIn(0, lines.lastIndex), scrollOffset = -280)
+                listState.animateScrollToItem(active.coerceIn(0, lines.lastIndex), scrollOffset = -320)
             }
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(vertical = 120.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                itemsIndexed(lines, key = { i, l -> "$i-${l.timeMs}" }) { index, line ->
-                    val isActive = index == active
-                    Text(
-                        text = line.text,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSeek(line.timeMs) }
-                            .padding(horizontal = 8.dp),
-                        color = if (isActive) primary else variant.copy(alpha = 0.75f),
-                        fontSize = if (isActive) 19.sp else 16.sp,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                        textAlign = TextAlign.Center,
-                    )
+            Box(Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(vertical = 140.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    itemsIndexed(lines, key = { i, l -> "$i-${l.timeMs}" }) { index, line ->
+                        // Gaya berdasar jarak dari baris aktif: aktif besar &
+                        // tebal, makin jauh makin kecil & pudar — terasa hidup.
+                        val dist = kotlin.math.abs(index - active)
+                        val lineAlpha = if (dist == 0) 1f else (0.8f - dist * 0.09f).coerceAtLeast(0.3f)
+                        val lineScale by animateFloatAsState(
+                            targetValue = if (dist == 0) 1f else 0.97f,
+                            animationSpec = LiquidMotion.snappy(),
+                            label = "lineScale",
+                        )
+                        Text(
+                            text = line.text,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    scaleX = lineScale
+                                    scaleY = lineScale
+                                }
+                                .clickable { onSeek(line.timeMs) }
+                                .padding(horizontal = 12.dp, vertical = 2.dp),
+                            color = if (dist == 0) primary else onSurface.copy(alpha = lineAlpha),
+                            fontSize = if (dist == 0) 22.sp else if (dist == 1) 17.sp else 15.5.sp,
+                            fontWeight = if (dist == 0) FontWeight.Bold else if (dist == 1) FontWeight.Medium else FontWeight.Normal,
+                            lineHeight = if (dist == 0) 30.sp else 23.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
+                // Fade atas & bawah supaya lirik tidak terpotong kasar.
+                Box(
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(MiuixTheme.colorScheme.surface.copy(alpha = 0.92f), Color.Transparent),
+                            ),
+                        ),
+                )
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, MiuixTheme.colorScheme.surface.copy(alpha = 0.92f)),
+                            ),
+                        ),
+                )
             }
         }
         else -> LazyColumn(

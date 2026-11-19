@@ -228,7 +228,7 @@ fun SettingsScreen(
         // ── Tentang ──
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AboutRow("Serenade", "Versi 1.2")
+                AboutRow("Serenade", "Versi 1.3")
                 AboutRow("Sumber musik", "YouTube Music")
                 AboutRow("Lirik", "lrclib.net")
                 AboutRow("Resolusi stream", "NewPipeExtractor")

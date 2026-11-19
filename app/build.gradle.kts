@@ -11,8 +11,8 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -81,6 +81,9 @@ dependencies {
 
     // ── Artwork ──
     implementation("io.coil-kt:coil-compose:2.7.0")
+
+    // ── Google account picker native (login tanpa WebView) ──
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 

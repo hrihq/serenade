@@ -44,7 +44,7 @@ class LibraryStore(context: Context) {
                         val p = pls.optJSONObject(i) ?: continue
                         val id = p.optString("id")
                         if (id.isBlank()) continue
-                        list.add(LocalPlaylist(id, p.optString("name"), p.optJSONArray("songs").toSongs()))
+                        list.add(LocalPlaylist(id, p.optString("name"), p.optJSONArray("songs").toSongs(), p.optString("coverPath")))
                     }
                     _playlists.value = list
                 }
@@ -126,6 +126,13 @@ class LibraryStore(context: Context) {
         persist()
     }
 
+    fun setCover(id: String, path: String) {
+        _playlists.value = _playlists.value.map { pl ->
+            if (pl.id == id) pl.copy(coverPath = path) else pl
+        }
+        persist()
+    }
+
     private fun persist() {
         runCatching {
             val searches = JSONArray()
@@ -136,7 +143,8 @@ class LibraryStore(context: Context) {
                     JSONObject()
                         .put("id", pl.id)
                         .put("name", pl.name)
-                        .put("songs", pl.songs.toJson()),
+                        .put("songs", pl.songs.toJson())
+                        .put("coverPath", pl.coverPath),
                 )
             }
             val obj = JSONObject()

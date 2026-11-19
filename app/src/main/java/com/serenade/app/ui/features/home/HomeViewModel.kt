@@ -47,40 +47,50 @@ class HomeViewModel(private val context: Context) : ViewModel() {
                 HomeUiState(loading = true)
             }
             try {
-                val feed = InnerTube.home()
+                val feed = fetchFeed()
                 if (feed.shelves.isNotEmpty()) {
                     _state.value = HomeUiState(loading = false, feed = feed)
                     writeCache(feed)
                 } else if (cached == null) {
-                    fallback(null)
+                    _state.value = HomeUiState(loading = false, error = "Beranda kosong")
                 }
             } catch (e: Exception) {
-                if (cached == null) fallback(e.message)
+                if (cached == null) {
+                    _state.value = HomeUiState(loading = false, error = e.message ?: "Gagal memuat beranda")
+                }
             }
         }
     }
 
-    private suspend fun fallback(reason: String?) {
-        val queries = listOf(
-            "top hits indonesia" to "Lagi hits",
-            "pop indonesia" to "Pop Indonesia",
-            "lofi beats" to "Buat santai",
-        )
-        val shelves = coroutineScope {
-            queries.map { (q, title) ->
-                async {
-                    val songs = runCatching { InnerTube.searchSongs(q) }.getOrDefault(emptyList())
-                    title to songs
-                }
-            }.awaitAll()
-        }.filter { it.second.isNotEmpty() }
-            .map { (title, songs) -> HomeShelf(title, songs = songs.take(12)) }
-        _state.value = if (shelves.isEmpty()) {
-            HomeUiState(loading = false, error = reason ?: "Gagal memuat beranda")
-        } else {
-            HomeUiState(loading = false, feed = HomeFeed(shelves))
+    /**
+     * Beranda = rak lagu dari browse YouTube Music + kategori lagu dari
+     * pencarian paralel, semuanya LAGU (tanpa playlist), memanjang ke bawah.
+     */
+    private suspend fun fetchFeed(): HomeFeed = coroutineScope {
+        val browse = async { runCatching { InnerTube.home() }.getOrNull() }
+        val cats = Categories.map { (q, title) ->
+            async { title to runCatching { InnerTube.searchSongs(q) }.getOrDefault(emptyList()) }
         }
+        val shelves = ArrayList<HomeShelf>()
+        browse.await()?.shelves?.forEach { s ->
+            if (s.songs.isNotEmpty()) shelves.add(HomeShelf(s.title, songs = s.songs))
+        }
+        cats.awaitAll().forEach { (title, songs) ->
+            if (songs.isNotEmpty()) shelves.add(HomeShelf(title, songs = songs.take(12)))
+        }
+        HomeFeed(shelves)
     }
+
+    private val Categories = listOf(
+        "top hits indonesia" to "Lagi hits",
+        "pop indonesia" to "Pop Indonesia",
+        "rock indonesia" to "Rock",
+        "lofi beats" to "Lo-fi & santai",
+        "kpop" to "K-Pop",
+        "jazz indonesia" to "Jazz",
+        "dangdut" to "Dangdut",
+        "akustik indonesia" to "Akustik",
+    )
 
     private fun readCache(): HomeFeed? = runCatching {
         if (!cacheFile.exists()) return null

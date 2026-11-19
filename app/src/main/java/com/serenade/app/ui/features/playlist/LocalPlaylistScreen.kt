@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
@@ -36,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -60,6 +62,7 @@ fun LocalPlaylistScreen(
     onMore: (Song) -> Unit,
     onRename: () -> Unit,
     onDelete: () -> Unit,
+    onSetCover: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
 
@@ -104,6 +107,13 @@ fun LocalPlaylistScreen(
                     containerColor = MiuixTheme.colorScheme.surfaceContainer,
                 ) {
                     DropdownMenuItem(
+                        text = { Text("Ganti foto sampul", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Image, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
+                        },
+                        onClick = { menuOpen = false; onSetCover() },
+                    )
+                    DropdownMenuItem(
                         text = { Text("Ganti nama", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
                         leadingIcon = {
                             Icon(Icons.Rounded.Edit, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
@@ -134,15 +144,32 @@ fun LocalPlaylistScreen(
                     Box(
                         Modifier
                             .size(110.dp)
-                            .background(MiuixTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(MiuixTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            Icons.Rounded.QueueMusic,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(44.dp),
-                        )
+                        val cover = playlist.coverPath
+                        val firstThumb = playlist.songs.firstOrNull()?.thumbnail.orEmpty()
+                        when {
+                            cover.isNotBlank() -> coil.compose.AsyncImage(
+                                model = java.io.File(cover),
+                                contentDescription = null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            firstThumb.isNotBlank() -> coil.compose.AsyncImage(
+                                model = firstThumb,
+                                contentDescription = null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                            else -> Icon(
+                                Icons.Rounded.QueueMusic,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
                     }
                     Column(Modifier.weight(1f)) {
                         Text(

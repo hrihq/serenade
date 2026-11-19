@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -26,9 +27,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -55,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,6 +107,9 @@ import com.serenade.app.ui.features.settings.SettingsScreen
 import com.serenade.app.ui.theme.LiquidMotion
 import com.serenade.app.ui.theme.ThemeState
 import com.kyant.backdrop.backdrops.layerBackdrop
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -206,7 +215,31 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val toggleFav: (Song) -> Unit = { library.toggleFavorite(it) }
 
     val miniVisible = currentSong != null
-    val bottomPad = BarMargin * 2 + BarHeight + if (miniVisible) MiniHeight + 8.dp else 0.dp
+    val navBarsInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomPad = navBarsInset + BarMargin * 2 + BarHeight + if (miniVisible) MiniHeight + 8.dp else 0.dp
+
+    // Foto sampul playlist: pilih dari galeri → salin ke filesDir/covers.
+    var coverPickerTarget by remember { mutableStateOf<String?>(null) }
+    val uiScope = rememberCoroutineScope()
+    val coverPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val target = coverPickerTarget
+        if (uri != null && target != null) {
+            uiScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val dir = java.io.File(context.filesDir, "covers")
+                    dir.mkdirs()
+                    val f = java.io.File(dir, "$target.jpg")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        f.outputStream().use { input.copyTo(it) }
+                    }
+                    withContext(Dispatchers.Main) { library.setCover(target, f.absolutePath) }
+                }
+            }
+        }
+        coverPickerTarget = null
+    }
 
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
@@ -227,6 +260,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
+                                .animateContentSize(LiquidMotion.snappy())
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
                         ) {
                             Crossfade(
@@ -333,6 +367,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
                             .padding(start = BarMargin, end = BarMargin, bottom = BarMargin),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -404,18 +439,25 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                             )
                                         }
                                     }
-                                    // Progress tipis di dasar mini player.
+                                    // Progress tipis di dasar mini player (custom,
+                                    // tanpa stop-indicator bawaan Material yang
+                                    // meninggalkan titik mengambang di kanan).
                                     val frac = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
-                                    LinearProgressIndicator(
-                                        progress = { frac.coerceIn(0f, 1f) },
-                                        modifier = Modifier
+                                    Box(
+                                        Modifier
                                             .align(Alignment.BottomCenter)
                                             .fillMaxWidth()
-                                            .height(2.dp)
-                                            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp)),
-                                        color = MiuixTheme.colorScheme.primary,
-                                        trackColor = Color.Transparent,
-                                    )
+                                            .height(2.5.dp)
+                                            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f)),
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxWidth(frac.coerceIn(0f, 1f))
+                                                .height(2.5.dp)
+                                                .background(MiuixTheme.colorScheme.primary),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -568,6 +610,14 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         onMore = { song -> removeAllTarget = pl to song },
                         onRename = { renameTarget = pl },
                         onDelete = { deleteTarget = pl },
+                        onSetCover = {
+                            coverPickerTarget = pl.id
+                            coverPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        },
                     )
                 }
             }

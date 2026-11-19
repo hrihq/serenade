@@ -1,7 +1,12 @@
 package com.serenade.app.ui.features.onboarding
 
+import android.accounts.Account
+import android.accounts.AccountManager
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -33,12 +38,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,16 +57,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.UserRecoverableAuthException
+import com.google.android.gms.common.AccountPicker
 import com.serenade.app.data.TvAuth
 import com.serenade.app.data.YouTubeSession
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Login Google via device-flow TV: app menampilkan kode, pengguna membuka
- * youtube.com/activate di browser mana pun dan memilih akun. Tidak ada
- * WebView (Google memblokir login WebView) dan tidak ada password di app.
- * App mempoll token sampai aktivasi selesai, lalu menyimpan token.
+ * Login Google dua jalur:
+ * 1. UTAMA: account picker native Android (dialog "Pilih akun" sistem) →
+ *    GoogleAuthUtil.getToken dengan scope YouTube → access token asli.
+ *    Persis seperti pilih akun di app Google lain, tanpa WebView.
+ * 2. CADANGAN: device-flow TV (kode di youtube.com/activate) bila jalur
+ *    native tidak tersedia di perangkat.
  */
 @Composable
 fun GoogleLoginScreen(
@@ -67,14 +82,89 @@ fun GoogleLoginScreen(
     onSuccess: () -> Unit,
 ) {
     val context = LocalContext.current
-    var phase by remember { mutableStateOf("loading") } // loading | code | success | error
-    var code by remember { mutableStateOf<TvAuth.DeviceCode?>(null) }
+    val scope = rememberCoroutineScope()
+
+    var mode by remember { mutableStateOf("picker") } // picker | tv
+    var phase by remember { mutableStateOf("idle") } // idle | loading | code | success | error
     var errorMsg by remember { mutableStateOf("") }
+    var pendingAccount by remember { mutableStateOf<Account?>(null) }
+    var consentIntent by remember { mutableStateOf<Intent?>(null) }
+
+    // ── Jalur TV (cadangan) ──
+    var code by remember { mutableStateOf<TvAuth.DeviceCode?>(null) }
     var remainingSec by remember { mutableLongStateOf(0L) }
     var attempt by remember { mutableStateOf(0) }
 
-    // Minta kode baru tiap attempt.
-    LaunchedEffect(attempt) {
+    fun fetchToken(account: Account) {
+        scope.launch {
+            phase = "loading"
+            consentIntent = null
+            val token = withContext(Dispatchers.IO) {
+                try {
+                    GoogleAuthUtil.getToken(
+                        context,
+                        account,
+                        "oauth2:https://www.googleapis.com/auth/youtube",
+                    )
+                } catch (e: UserRecoverableAuthException) {
+                    consentIntent = e.intent
+                    null
+                } catch (e: Exception) {
+                    errorMsg = e.message ?: "Tidak bisa mengambil token"
+                    null
+                }
+            }
+            when {
+                token != null -> {
+                    YouTubeSession.saveTokens(context, token, null)
+                    val (name, photo) = runCatching { TvAuth.accountInfo(token) }.getOrDefault("" to "")
+                    YouTubeSession.saveAccount(
+                        context,
+                        name.ifBlank { account.name.substringBefore("@") },
+                        photo,
+                        account.name,
+                    )
+                    phase = "success"
+                    delay(1100)
+                    onSuccess()
+                }
+                consentIntent != null -> {
+                    // Google minta persetujuan scope sekali; setelah itu token.
+                    consentLauncher.launch(consentIntent)
+                }
+                else -> phase = "error"
+            }
+        }
+    }
+
+    val pickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val email = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+            val type = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) ?: "com.google"
+            if (email != null) {
+                val acc = Account(email, type)
+                pendingAccount = acc
+                fetchToken(acc)
+            }
+        }
+    }
+
+    val consentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            pendingAccount?.let { fetchToken(it) }
+        } else {
+            errorMsg = "Izin akses YouTube ditolak"
+            phase = "error"
+        }
+    }
+
+    // Jalur TV: minta kode.
+    LaunchedEffect(attempt, mode) {
+        if (mode != "tv") return@LaunchedEffect
         phase = "loading"
         try {
             val c = TvAuth.requestCode()
@@ -87,8 +177,7 @@ fun GoogleLoginScreen(
         }
     }
 
-    // Poll token + hitung mundur kedaluwarsa. Kunci hanya `code`: perubahan
-    // phase tidak boleh membatalkan coroutine ini (success butuh delay+sinyal).
+    // Jalur TV: poll token.
     LaunchedEffect(code) {
         val c = code ?: return@LaunchedEffect
         val deadline = System.currentTimeMillis() + c.expiresInSec * 1000L
@@ -120,7 +209,7 @@ fun GoogleLoginScreen(
         }
     }
 
-    // Animasi masuk kartu: scale + fade dengan sedikit pantulan (elegan).
+    // Animasi masuk kartu.
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
     val cardScale by animateFloatAsState(
@@ -145,7 +234,7 @@ fun GoogleLoginScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = { if (mode == "tv") mode = "picker" else onBack() }) {
                 Icon(
                     Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Kembali",
@@ -174,13 +263,8 @@ fun GoogleLoginScreen(
                     .padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                when (phase) {
-                    "loading" -> {
-                        CircularProgressIndicator(color = MiuixTheme.colorScheme.primary)
-                        Spacer(Modifier.height(16.dp))
-                        Text("Menyiapkan kode…", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                    }
-                    "success" -> {
+                when {
+                    phase == "success" -> {
                         Box(
                             Modifier
                                 .size(72.dp)
@@ -213,7 +297,12 @@ fun GoogleLoginScreen(
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
                     }
-                    "error" -> {
+                    phase == "loading" && mode == "picker" -> {
+                        CircularProgressIndicator(color = MiuixTheme.colorScheme.primary)
+                        Spacer(Modifier.height(16.dp))
+                        Text("Menghubungkan akun…", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                    phase == "error" -> {
                         Text(
                             "Tidak bisa masuk",
                             fontSize = 18.sp,
@@ -230,7 +319,13 @@ fun GoogleLoginScreen(
                         )
                         Spacer(Modifier.height(20.dp))
                         Button(
-                            onClick = { attempt++ },
+                            onClick = {
+                                if (mode == "tv") attempt++ else pickerLauncher.launch(
+                                    AccountPicker.newChooseAccountIntent(
+                                        null, null, arrayOf("com.google"), null, null, null, null,
+                                    ),
+                                )
+                            },
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MiuixTheme.colorScheme.primary,
@@ -240,61 +335,122 @@ fun GoogleLoginScreen(
                             Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                             Text("Coba lagi", modifier = Modifier.padding(start = 6.dp), fontSize = 14.sp)
                         }
+                        if (mode == "picker") {
+                            TextButton(onClick = { mode = "tv"; attempt++ }) {
+                                Text("Gunakan kode TV", color = MiuixTheme.colorScheme.primary, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    mode == "tv" && phase == "code" -> {
+                        val c = code
+                        if (c != null) {
+                            Text(
+                                "Kode perangkat",
+                                fontSize = 13.sp,
+                                letterSpacing = 0.5.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = c.userCode,
+                                fontSize = 33.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 2.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.height(22.dp))
+                            StepRow(Icons.Rounded.Language, "Buka youtube.com/activate di browser")
+                            Spacer(Modifier.height(10.dp))
+                            StepRow(Icons.Rounded.Keyboard, "Masukkan kode di atas")
+                            Spacer(Modifier.height(10.dp))
+                            StepRow(Icons.Rounded.AccountCircle, "Pilih akun Google Anda")
+                            Spacer(Modifier.height(24.dp))
+                            Button(
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/activate")),
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().height(50.dp),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MiuixTheme.colorScheme.primary,
+                                    contentColor = MiuixTheme.colorScheme.onPrimary,
+                                ),
+                            ) {
+                                Text("Buka youtube.com/activate", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "Menunggu aktivasi • ${remainingSec / 60}:${"%02d".format(remainingSec % 60)}",
+                                    fontSize = 12.5.sp,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
                     }
                     else -> {
-                        val c = code ?: return@Column
+                        // Picker native: dialog "Pilih akun" sistem.
+                        Box(
+                            Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.AccountCircle,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(18.dp))
                         Text(
-                            "Kode perangkat",
-                            fontSize = 13.sp,
-                            letterSpacing = 0.5.sp,
+                            "Pilih akun Google",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Untuk melanjutkan ke Serenade.\nRekomendasi mengikuti selera Anda.",
+                            fontSize = 13.5.sp,
+                            lineHeight = 20.sp,
+                            textAlign = TextAlign.Center,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = c.userCode,
-                            fontSize = 33.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 2.sp,
-                            color = MiuixTheme.colorScheme.primary,
-                        )
-                        Spacer(Modifier.height(22.dp))
-                        StepRow(Icons.Rounded.Language, "Buka youtube.com/activate di browser")
-                        Spacer(Modifier.height(10.dp))
-                        StepRow(Icons.Rounded.Keyboard, "Masukkan kode di atas")
-                        Spacer(Modifier.height(10.dp))
-                        StepRow(Icons.Rounded.AccountCircle, "Pilih akun Google Anda")
                         Spacer(Modifier.height(24.dp))
                         Button(
                             onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://youtube.com/activate")),
-                                    )
-                                }
+                                pickerLauncher.launch(
+                                    AccountPicker.newChooseAccountIntent(
+                                        null, null, arrayOf("com.google"), null, null, null, null,
+                                    ),
+                                )
                             },
-                            modifier = Modifier.fillMaxWidth().height(50.dp),
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MiuixTheme.colorScheme.primary,
                                 contentColor = MiuixTheme.colorScheme.onPrimary,
                             ),
                         ) {
-                            Text("Buka youtube.com/activate", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Lanjut dengan Google", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                         }
-                        Spacer(Modifier.height(18.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(14.dp),
-                                strokeWidth = 2.dp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Menunggu aktivasi • ${remainingSec / 60}:${"%02d".format(remainingSec % 60)}",
-                                fontSize = 12.5.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(onClick = { mode = "tv"; attempt++ }) {
+                            Text("Gunakan kode TV", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontSize = 13.sp)
                         }
                     }
                 }

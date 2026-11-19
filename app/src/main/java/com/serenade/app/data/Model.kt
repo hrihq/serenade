@@ -51,4 +51,6 @@ data class LocalPlaylist(
     val id: String,
     val name: String,
     val songs: List<Song> = emptyList(),
+    /** Path file foto sampul pilihan pengguna; kosong = pakai artwork lagu pertama. */
+    val coverPath: String = "",
 )

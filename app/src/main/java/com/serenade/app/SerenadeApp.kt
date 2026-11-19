@@ -27,10 +27,23 @@ class SerenadeApp : Application() {
         engine = PlaybackEngine(this, library)
         // Refresh token Google diam-diam saat buka app (access token ~1 jam).
         appScope.launch {
-            val rt = YouTubeSession.state.value.refreshToken ?: return@launch
-            runCatching {
-                val t = TvAuth.refresh(rt)
-                YouTubeSession.saveTokens(this@SerenadeApp, t.accessToken, t.refreshToken)
+            val st = YouTubeSession.state.value
+            val rt = st.refreshToken
+            if (rt != null) {
+                runCatching {
+                    val t = TvAuth.refresh(rt)
+                    YouTubeSession.saveTokens(this@SerenadeApp, t.accessToken, t.refreshToken)
+                }
+            } else if (st.accountEmail.isNotBlank()) {
+                // Login via account picker native: Play Services me-refresh token.
+                runCatching {
+                    val token = com.google.android.gms.auth.GoogleAuthUtil.getToken(
+                        this@SerenadeApp,
+                        android.accounts.Account(st.accountEmail, "com.google"),
+                        "oauth2:https://www.googleapis.com/auth/youtube",
+                    )
+                    YouTubeSession.saveTokens(this@SerenadeApp, token, null)
+                }
             }
         }
     }

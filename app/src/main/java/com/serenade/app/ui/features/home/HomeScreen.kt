@@ -106,20 +106,10 @@ fun HomeScreen(
                 if (shelf.songs.isNotEmpty()) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         itemsIndexed(shelf.songs, key = { i, s -> "s-$i-${s.videoId}" }) { index, song ->
                             SongCard(song = song, onClick = { onPlaySongs(shelf.songs, index) })
-                        }
-                    }
-                }
-                if (shelf.playlists.isNotEmpty()) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        itemsIndexed(shelf.playlists, key = { i, p -> "p-$i-${p.browseId}" }) { _, pl ->
-                            PlaylistCard(pl = pl, onClick = { onOpenPlaylist(pl) })
                         }
                     }
                 }
@@ -209,54 +199,31 @@ private fun FavoritesQuickCard(count: Int, onClick: () -> Unit) {
 
 @Composable
 private fun SongCard(song: Song, onClick: () -> Unit) {
+    // Kartu lagu melingkar: artwork bulat + judul/artis di tengah bawah.
     Column(
         modifier = Modifier
-            .width(150.dp)
+            .width(132.dp)
             .pressClickable(onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Artwork(song.thumbnail, 150.dp, corner = 18.dp)
+        Artwork(song.thumbnail, 132.dp, corner = 66.dp)
         Text(
             text = song.title,
-            modifier = Modifier.padding(top = 8.dp),
+            modifier = Modifier.padding(top = 9.dp),
             color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 13.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Text(
             text = song.artist,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            fontSize = 12.sp,
+            fontSize = 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun PlaylistCard(pl: PlaylistRef, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(160.dp)
-            .pressClickable(onClick),
-    ) {
-        Artwork(pl.thumbnail, 160.dp, corner = 18.dp)
-        Text(
-            text = pl.title,
-            modifier = Modifier.padding(top = 8.dp),
-            color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = pl.subtitle,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }

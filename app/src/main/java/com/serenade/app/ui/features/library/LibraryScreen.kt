@@ -108,12 +108,28 @@ fun LibraryScreen(
                                 .background(MiuixTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Icon(
-                                Icons.Rounded.QueueMusic,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(38.dp),
-                            )
+                            val cover = pl.coverPath
+                            val firstThumb = pl.songs.firstOrNull()?.thumbnail.orEmpty()
+                            when {
+                                cover.isNotBlank() -> coil.compose.AsyncImage(
+                                    model = java.io.File(cover),
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                firstThumb.isNotBlank() -> coil.compose.AsyncImage(
+                                    model = firstThumb,
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                else -> Icon(
+                                    Icons.Rounded.QueueMusic,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(38.dp),
+                                )
+                            }
                         }
                         Text(
                             pl.name,
