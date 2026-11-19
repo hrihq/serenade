@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.glasstune.app"
+    namespace = "com.serenade.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.glasstune.app"
+        applicationId = "com.serenade.app"
         minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         vectorDrawables { useSupportLibrary = true }
     }
 

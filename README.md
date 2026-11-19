@@ -1,4 +1,4 @@
-# GlassTune
+# Serenade
 
 Music player Android dengan navbar **miuix Liquid Glass** (blur + refraksi lens,
 slider jelly yang bisa digeser) — streaming dari katalog **YouTube Music**,
@@ -11,7 +11,7 @@ rebrand **Metrolist** (open-source, MetrolistGroup/Metrolist). Musiknya bukan
 dari server rahasia — melainkan **YouTube Music via InnerTube API**
 (`music.youtube.com/youtubei/v1`), stream audio dari `googlevideo.com`.
 
-GlassTune memakai pipeline yang sama, diverifikasi live:
+Serenade memakai pipeline yang sama, diverifikasi live:
 
 - **Search / beranda / playlist / radio** → InnerTube client `WEB_REMIX`
   (tanpa login, tanpa API key).
