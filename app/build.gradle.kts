@@ -84,6 +84,7 @@ dependencies {
 
     // ── Google account picker native (login tanpa WebView) ──
     implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("androidx.media:media:1.7.0")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 

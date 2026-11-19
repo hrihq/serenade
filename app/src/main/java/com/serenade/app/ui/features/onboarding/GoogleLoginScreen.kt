@@ -90,10 +90,34 @@ fun GoogleLoginScreen(
     var pendingAccount by remember { mutableStateOf<Account?>(null) }
     var consentIntent by remember { mutableStateOf<Intent?>(null) }
 
-    // ── Jalur TV (cadangan) ──
-    var code by remember { mutableStateOf<TvAuth.DeviceCode?>(null) }
-    var remainingSec by remember { mutableLongStateOf(0L) }
-    var attempt by remember { mutableStateOf(0) }
+    // Holder dua arah: launcher dideklarasikan dulu, fetchToken menyusul.
+    var fetchTokenFn: ((Account) -> Unit)? = null
+    var launchConsentFn: ((Intent) -> Unit)? = null
+
+    val pickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            val email = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+            val type = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) ?: "com.google"
+            if (email != null) {
+                val acc = Account(email, type)
+                pendingAccount = acc
+                fetchTokenFn?.invoke(acc)
+            }
+        }
+    }
+
+    val consentLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { res ->
+        if (res.resultCode == Activity.RESULT_OK) {
+            pendingAccount?.let { fetchTokenFn?.invoke(it) }
+        } else {
+            errorMsg = "Izin akses YouTube ditolak"
+            phase = "error"
+        }
+    }
 
     fun fetchToken(account: Account) {
         scope.launch {
@@ -130,37 +154,20 @@ fun GoogleLoginScreen(
                 }
                 consentIntent != null -> {
                     // Google minta persetujuan scope sekali; setelah itu token.
-                    consentLauncher.launch(consentIntent)
+                    launchConsentFn?.invoke(consentIntent!!)
                 }
                 else -> phase = "error"
             }
         }
     }
 
-    val pickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            val email = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
-            val type = res.data?.getStringExtra(AccountManager.KEY_ACCOUNT_TYPE) ?: "com.google"
-            if (email != null) {
-                val acc = Account(email, type)
-                pendingAccount = acc
-                fetchToken(acc)
-            }
-        }
-    }
+    fetchTokenFn = { fetchToken(it) }
+    launchConsentFn = { consentLauncher.launch(it) }
 
-    val consentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            pendingAccount?.let { fetchToken(it) }
-        } else {
-            errorMsg = "Izin akses YouTube ditolak"
-            phase = "error"
-        }
-    }
+    // ── Jalur TV (cadangan) ──
+    var code by remember { mutableStateOf<TvAuth.DeviceCode?>(null) }
+    var remainingSec by remember { mutableLongStateOf(0L) }
+    var attempt by remember { mutableStateOf(0) }
 
     // Jalur TV: minta kode.
     LaunchedEffect(attempt, mode) {
@@ -322,7 +329,7 @@ fun GoogleLoginScreen(
                             onClick = {
                                 if (mode == "tv") attempt++ else pickerLauncher.launch(
                                     AccountPicker.newChooseAccountIntent(
-                                        null, null, arrayOf("com.google"), null, null, null, null,
+                                        null, null, arrayOf("com.google"), false, null, null, null,
                                     ),
                                 )
                             },
@@ -435,7 +442,7 @@ fun GoogleLoginScreen(
                             onClick = {
                                 pickerLauncher.launch(
                                     AccountPicker.newChooseAccountIntent(
-                                        null, null, arrayOf("com.google"), null, null, null, null,
+                                        null, null, arrayOf("com.google"), false, null, null, null,
                                     ),
                                 )
                             },
