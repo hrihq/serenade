@@ -132,15 +132,20 @@ fun GoogleLoginScreen(
             YouTubeSession.saveTokens(context, token, null)
             val acc = runCatching { result.toGoogleSignInAccount() }.getOrNull()
             val email = acc?.email.orEmpty()
-            val (name, photo) = runCatching { TvAuth.accountInfo(token) }.getOrDefault("" to "")
+            // Langsung lanjut — nama/foto akun diambil di belakang layar
+            // (endpoint account_menu bisa lambat; jangan tahan layar login).
             YouTubeSession.saveAccount(
                 context,
-                name.ifBlank { acc?.displayName ?: email.substringBefore("@") },
-                photo,
+                acc?.displayName ?: email.substringBefore("@"),
+                "",
                 email,
             )
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                val (name, photo) = runCatching { TvAuth.accountInfo(token) }.getOrDefault("" to "")
+                if (name.isNotBlank()) YouTubeSession.saveAccount(context, name, photo, email)
+            }
             phase = "success"
-            delay(1100)
+            delay(900)
             onSuccess()
         }
     }
@@ -197,9 +202,11 @@ fun GoogleLoginScreen(
                 val tokens = TvAuth.pollToken(c.deviceCode)
                 if (tokens != null) {
                     YouTubeSession.saveTokens(context, tokens.accessToken, tokens.refreshToken)
-                    val (name, photo) = runCatching { TvAuth.accountInfo(tokens.accessToken) }
-                        .getOrDefault("" to "")
-                    if (name.isNotBlank()) YouTubeSession.saveAccount(context, name, photo)
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                        val (name, photo) = runCatching { TvAuth.accountInfo(tokens.accessToken) }
+                            .getOrDefault("" to "")
+                        if (name.isNotBlank()) YouTubeSession.saveAccount(context, name, photo)
+                    }
                     phase = "success"
                     delay(1100)
                     onSuccess()

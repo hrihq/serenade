@@ -47,16 +47,23 @@ class HomeViewModel(private val context: Context) : ViewModel() {
                 HomeUiState(loading = true)
             }
             try {
-                val feed = fetchFeed()
-                if (feed.shelves.isNotEmpty()) {
+                val feed = runCatching { fetchFeed() }.getOrNull()
+                if (feed != null && feed.shelves.isNotEmpty()) {
                     _state.value = HomeUiState(loading = false, feed = feed)
                     writeCache(feed)
                 } else if (cached == null) {
-                    _state.value = HomeUiState(loading = false, error = "Beranda kosong")
+                    _state.value = HomeUiState(
+                        loading = false,
+                        error = "Tidak bisa terhubung ke server musik.\nPeriksa koneksi internet, lalu coba lagi.",
+                    )
                 }
             } catch (e: Exception) {
                 if (cached == null) {
-                    _state.value = HomeUiState(loading = false, error = e.message ?: "Gagal memuat beranda")
+                    // Jangan pernah tampilkan pesan exception mentah ke pengguna.
+                    _state.value = HomeUiState(
+                        loading = false,
+                        error = "Tidak bisa terhubung ke server musik.\nPeriksa koneksi internet, lalu coba lagi.",
+                    )
                 }
             }
         }
@@ -94,7 +101,9 @@ class HomeViewModel(private val context: Context) : ViewModel() {
 
     private fun readCache(): HomeFeed? = runCatching {
         if (!cacheFile.exists()) return null
-        val obj = JSONObject(cacheFile.readText())
+        val text = cacheFile.readText()
+        if (text.isBlank()) return null
+        val obj = JSONObject(text)
         val arr = obj.optJSONArray("shelves") ?: return null
         val shelves = ArrayList<HomeShelf>()
         for (i in 0 until arr.length()) {

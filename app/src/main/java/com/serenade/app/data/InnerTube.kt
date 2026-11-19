@@ -37,42 +37,55 @@ object InnerTube {
     private suspend fun post(endpoint: String, body: JSONObject): JSONObject =
         withContext(Dispatchers.IO) {
             var lastError: Exception? = null
-            // Satu retry otomatis: server InnerTube kadang tidak merespons.
-            for (attempt in 0..1) {
-                val conn = URL("$BASE/$endpoint?prettyPrint=false").openConnection() as HttpURLConnection
-                try {
-                    conn.requestMethod = "POST"
-                    conn.connectTimeout = 15_000
-                    conn.readTimeout = 25_000
-                    conn.doOutput = true
-                    conn.setRequestProperty("Content-Type", "application/json")
-                    conn.setRequestProperty("Accept-Encoding", "gzip")
-                    conn.setRequestProperty("User-Agent", UA)
-                    conn.setRequestProperty("X-YouTube-Client-Name", "67")
-                    conn.setRequestProperty("X-YouTube-Client-Version", CLIENT_VERSION)
-                    conn.setRequestProperty("Origin", "https://music.youtube.com")
-                    conn.setRequestProperty("Referer", "https://music.youtube.com/")
-                    // Sesi Google opsional: Bearer token device-flow TV.
-                    YouTubeSession.authHeader()?.let {
-                        conn.setRequestProperty("Authorization", it)
-                        conn.setRequestProperty("X-Goog-AuthUser", "0")
+            // Bila request dengan Bearer token gagal/kosong (token ditolak server),
+            // jatuh kembali ke request tanpa login supaya katalog tetap hidup.
+            for (useAuth in listOf(true, false)) {
+                val auth = if (useAuth) YouTubeSession.authHeader() else null
+                if (useAuth && auth == null) continue
+                // Satu retry otomatis: server InnerTube kadang tidak merespons.
+                for (attempt in 0..1) {
+                    val conn = URL("$BASE/$endpoint?prettyPrint=false").openConnection() as HttpURLConnection
+                    try {
+                        conn.requestMethod = "POST"
+                        conn.connectTimeout = 15_000
+                        conn.readTimeout = 25_000
+                        conn.doOutput = true
+                        conn.setRequestProperty("Content-Type", "application/json")
+                        conn.setRequestProperty("Accept-Encoding", "gzip")
+                        conn.setRequestProperty("User-Agent", UA)
+                        conn.setRequestProperty("X-YouTube-Client-Name", "67")
+                        conn.setRequestProperty("X-YouTube-Client-Version", CLIENT_VERSION)
+                        conn.setRequestProperty("Origin", "https://music.youtube.com")
+                        conn.setRequestProperty("Referer", "https://music.youtube.com/")
+                        if (auth != null) {
+                            conn.setRequestProperty("Authorization", auth)
+                            conn.setRequestProperty("X-Goog-AuthUser", "0")
+                        }
+                        OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+                        val code = conn.responseCode
+                        val raw = if (code >= 400) conn.errorStream else conn.inputStream
+                        val stream = if (raw != null && conn.contentEncoding == "gzip") {
+                            java.util.zip.GZIPInputStream(raw)
+                        } else {
+                            raw
+                        }
+                        val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                        if (code !in 200..299) throw IllegalStateException("InnerTube $endpoint HTTP $code")
+                        // PENTING: JSONObject("") di Android = NPE getClass() on null.
+                        if (text.isBlank()) throw IllegalStateException("InnerTube $endpoint: respons kosong")
+                        return@withContext JSONObject(text)
+                    } catch (e: java.io.IOException) {
+                        lastError = e
+                        if (attempt == 0) kotlinx.coroutines.delay(400)
+                    } catch (e: IllegalStateException) {
+                        lastError = e
+                        break // HTTP error / respons kosong → coba mode auth lain
+                    } catch (e: org.json.JSONException) {
+                        lastError = e
+                        break
+                    } finally {
+                        conn.disconnect()
                     }
-                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
-                    val code = conn.responseCode
-                    val raw = if (code >= 400) conn.errorStream else conn.inputStream
-                    val stream = if (raw != null && conn.contentEncoding == "gzip") {
-                        java.util.zip.GZIPInputStream(raw)
-                    } else {
-                        raw
-                    }
-                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                    if (code !in 200..299) throw IllegalStateException("InnerTube $endpoint HTTP $code")
-                    return@withContext JSONObject(text)
-                } catch (e: java.io.IOException) {
-                    lastError = e
-                    if (attempt == 0) kotlinx.coroutines.delay(400)
-                } finally {
-                    conn.disconnect()
                 }
             }
             throw lastError ?: IllegalStateException("InnerTube $endpoint gagal")
