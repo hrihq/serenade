@@ -59,7 +59,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.google.android.gms.auth.UserRecoverableAuthException
-import com.google.android.gms.common.AccountPicker
 import com.serenade.app.data.TvAuth
 import com.serenade.app.data.YouTubeSession
 import kotlinx.coroutines.Dispatchers
@@ -328,8 +327,8 @@ fun GoogleLoginScreen(
                         Button(
                             onClick = {
                                 if (mode == "tv") attempt++ else pickerLauncher.launch(
-                                    AccountPicker.newChooseAccountIntent(
-                                        null, null, arrayOf("com.google"), false, null, null, null,
+                                    AccountManager.newChooseAccountIntent(
+                                        null, null, arrayOf("com.google"), null, null, null, null,
                                     ),
                                 )
                             },
@@ -441,8 +440,8 @@ fun GoogleLoginScreen(
                         Button(
                             onClick = {
                                 pickerLauncher.launch(
-                                    AccountPicker.newChooseAccountIntent(
-                                        null, null, arrayOf("com.google"), false, null, null, null,
+                                    AccountManager.newChooseAccountIntent(
+                                        null, null, arrayOf("com.google"), null, null, null, null,
                                     ),
                                 )
                             },
