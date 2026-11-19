@@ -83,7 +83,7 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
 
     // ── Liquid Glass asli (blur + lens refraction) ──
-    modernImplementation("io.github.kyant0:backdrop-android:2.0.1")
+    "modernImplementation"("io.github.kyant0:backdrop-android:2.0.1")
 
     // ── Compose / Material3 (versi sejalan dengan miuix 0.9.4) ──
     implementation("androidx.compose.material3:material3:1.5.0-alpha22")
