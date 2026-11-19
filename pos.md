@@ -1,0 +1,141 @@
+# POS — Konteks Proyek Serenade
+
+Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
+Terakhir diperbarui: v1.6 (2026-11-19).
+
+## Identitas
+
+- App: **Serenade** — music player Android, streaming katalog YouTube Music.
+- Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
+- Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
+- Versi saat ini: **1.6** (versionCode 9).
+- Asal: user minta app seperti auralys.net. Hasil bongkar APK Auralys 4.1.0:
+  itu rebrand **Metrolist**; musiknya dari YouTube Music InnerTube, bukan
+  server rahasia. Serenade dibangun dengan pipeline sama yang diverifikasi live.
+- Catatan kepemilikan: repo GitHub masih atas akun `hrihq` (token di PC ini),
+  user pernah bilang "itu bukan aku" — bila user mau pindah repo, butuh
+  username GitHub dia + login kredensial dia sendiri.
+
+## Stack
+
+- AGP 9.2.1 / Gradle 9.4.1 / Kotlin 2.4.20 · compileSdk 37, minSdk 33, targetSdk 36.
+- UI: Compose + **miuix 0.9.4** (liquid glass) + kyant0/backdrop 2.0.1.
+- Playback: Media3 1.8.0 (ExoPlayer + MediaSessionService).
+- Gambar: Coil 2.7.0 · Login: play-services-auth 21.3.0 (Authorization API).
+- Stream: NewPipeExtractor v0.27.1 (JitPack) + Rhino 1.8.1.
+- Lirik: lrclib.net. Ikon: material-icons-extended. Tanpa emoji di UI.
+
+## Pipeline musik (terverifikasi)
+
+- Katalog/metadata: InnerTube `POST https://music.youtube.com/youtubei/v1/{endpoint}`
+  client WEB_REMIX (clientName 67, versi 1.20260707.12.00), tanpa login/key.
+  search (params Songs `EgWKAQIIAWoKEAkQBRAKEAMQBA==`), browse FEmusic_home,
+  browse VLPL…, next radio `RDAMVM<videoId>`.
+- URL stream: JANGAN dari InnerTube player (SABR-only/cipher). Pakai NPE:
+  `getStreamExtractor(watch?v=ID).fetchPage()` → audioStreams itag 140/251.
+- Login opsional: Bearer token + X-Goog-AuthUser: 0. Bila request Bearer
+  gagal/kosong → fallback otomatis tanpa login (InnerTube.post).
+- Skill terkait: `youtube-music-streaming` (detail API + jebakan).
+
+## Peta file penting
+
+- `app/src/main/java/com/serenade/app/`
+  - `SerenadeApp.kt` — singleton engine+library; tick widget 450ms/5s; refresh token.
+  - `MainActivity.kt` — onboarding/login/AppShell (tema tanpa AnimatedContent).
+  - `data/InnerTube.kt` — klien katalog + parser + fallback auth + guard body kosong.
+  - `data/StreamResolver.kt` — NPE init + cache URL.
+  - `data/TvAuth.kt` — device flow TV (cadangan login) + accountInfo.
+  - `data/YouTubeSession.kt` — state sesi (SharedPreferences serenade_session).
+  - `data/LibraryStore.kt` — favorit, riwayat, searches, playlist lokal, **play_log.json** (events).
+  - `data/Stats.kt` — topArtists/topSongs/totalMinutes/monthly (RecapPeriod MONTH/YEAR/ALL).
+  - `data/Model.kt` — Song, HomeShelf, PlayEvent, LocalPlaylist, Lyrics, dll.
+  - `playback/PlaybackEngine.kt` — antrian, resolve, recordPlay, error handling.
+  - `playback/PlaybackService.kt` — notifikasi media SATU jalur (anti-stuck/dobel).
+  - `ui/navigation/AppShell.kt` — 3 tab + Overlay (Player/Settings/Login/Recap/RecapStory/Playlist/LocalPlaylist).
+  - `ui/features/home/` — HomeViewModel: rak personal ("Sering Anda putar",
+    "Karena suka {artis}") + kategori; refreshIfStale saat balik tab.
+  - `ui/features/recap/` — RecapScreen (statistik+grafik), **RecapStoryScreen**
+    (slide story beranimasi), **RecapShareImage** (render Canvas 1080×1920 + share FileProvider).
+  - `ui/features/player/PlayerScreen.kt` — player + lirik (fade DstOut, glow, spring).
+  - `ui/features/onboarding/GoogleLoginScreen.kt` — Authorization API native + kode TV.
+  - `ui/components/` — Common.kt (Artwork, SongRow, pressClickable, PlayPauseIcon),
+    AnimatedLikeButton (pop+cincin+partikel).
+  - `widget/` — MusicWidgetProvider (5 varian), WidgetUpdater (EQ animasi, fade ganti lagu),
+    WidgetActionReceiver. Layout: res/layout/widget_{small,medium,wide,compact,nowplaying}.xml.
+  - `glass/` — navbar liquid glass (dari MoneySav).
+- `keystore/serenade.keystore` — signing TETAP (alias serenade, pass serenade123).
+- `.github/workflows/build.yml` — CI.
+- `README.md` — termasuk instruksi setup Google Cloud Console.
+
+## Build & CI (tidak ada JDK/SDK lokal)
+
+- Push ke main → GitHub Actions: JDK17 temurin + SDK manual
+  (`platforms;android-37.0`, `build-tools;37.0.0`, symlink android-37) →
+  assembleDebug + assembleRelease (R8) → artifact `serenade-release-apk`.
+- Ambil APK: **selalu dengan run ID eksplisit**:
+  `gh run download <runId> --repo hrihq/serenade -n serenade-release-apk -D <dir>`
+  lalu rename app-release.apk. Tanpa run ID bisa dapat artifact LAMA.
+- Verifikasi: ukuran harus beda dari build sebelumnya; versionName UTF-8 di
+  manifest. Nama class TIDAK bisa dicek (R8 obfuscate).
+- Token GitHub: `git credential fill` (input protocol=https host=github.com
+  username=hrihq) → baris password. Jangan pernah tulis token literal.
+  gh CLI tidak login; pakai env GH_TOKEN dari token itu.
+- Log error CI: `gh api --allow-escape-sequences repos/hrihq/serenade/actions/jobs/<jid>/logs`
+  (strip ANSI, filter `\be: |error:`).
+- Signing: debug & release pakai keystore tetap → update langsung install.
+  SHA-1: `F0:DE:CB:4C:72:FE:A5:E3:03:34:4B:6D:7A:33:14:46:C5:F3:A2:9D`.
+
+## Login Google (status & syarat)
+
+- Implementasi: Authorization API (`Identity.getAuthorizationClient().authorize`,
+  scope youtube) → bottom sheet akun native. Hasil diproses apa pun resultCode-nya
+  bila ada data; CANCELED tanpa data → pesan actionable. Log tag `SerenadeAuth`.
+- **Syarat user-side (belum tentu selesai)**: GCP project + OAuth consent screen
+  External + akun user sebagai test user + OAuth client Android
+  (package com.serenade.app + SHA-1 di atas) + enable YouTube Data API v3.
+  Tanpa ini: UnregisteredOnApiConsole / Access blocked / cancel.
+- Cadangan yang selalu works: kode TV (youtube.com/activate).
+- Jangan hardcode client ID; jangan WebView login (diblokir Google).
+
+## Konvensi kerja
+
+- Bahasa Indonesia, respons ultra-ringkas/telegrafis (user di Telegram/CLI).
+- UI elegan & bersih: pill, banyak ruang, tanpa emoji (pakai ikon), animasi
+  halus (spring/tween, tanpa overshoot berlebihan).
+- Minimal-diff; jangan rebuild dari scratch; jaga CI hijau.
+- Compose gotchas: `animateColorAsState` dari `androidx.compose.animation`
+  (bukan .core); `pressClickable(onClick, pressedScale)` — trailing lambda
+  salah, pakai named onClick; AsyncImage crossfade via ImageRequest.Builder.
+- `JSONObject("")` di Android = NPE getClass() on null → selalu guard isBlank.
+- CancellationException jangan ditampilkan sebagai error (throw ulang).
+- Notifikasi media: satu ID/channel (DefaultMediaNotificationProvider),
+  tanpa placeholder; idle tanpa media → cancel + stopSelf.
+
+## Riwayat versi
+
+- v1.0–1.1: scaffold dari MoneySav, pipeline musik, UI dasar, rename Serenade.
+- v1.2: onboarding, login TV, playlist lokal, home cache, FGS fix.
+- v1.3: account picker, notifikasi custom, home kategori, kartu bulat, lirik
+  dinamis, navbar inset, fix ganti tema, sampul playlist, ikon full-bleed.
+- v1.3.1: ikon asli dari gambar user (bitmap adaptive + monochrome).
+- v1.4: widget 5 varian, login Authorization API, keystore tetap, notifikasi anti-stuck.
+- v1.4.1: fix NPE beranda (body kosong), fallback tanpa-login, login tak ditahan accountInfo.
+- v1.5: home personal, recap, widget EQ animasi + fade, lirik fade asli + glow,
+  like beranimasi, fix hasil login non-OK, versi dinamis.
+- v1.6: recap story + share gambar 1080×1920 (IG/WA, FileProvider), fix stream cancelled.
+
+## Tertunda / perlu dicek user di perangkat
+
+- Login Google: user masih mengalami cancel di consent — perlu selesaikan
+  consent / test user GCP, atau pakai kode TV.
+- Widget, story recap, share image, lirik baru: belum diuji di perangkat
+  (tidak ada adb/HP di environment agent) — minta feedback screenshot.
+- Recap & home personal terisi setelah ada riwayat putar di v1.5+.
+- Kemungkinan pindah repo ke akun GitHub user sendiri.
+
+## Cara resume session baru
+
+1. Baca pos.md ini + `git -C C:\Users\heri\serenade log --oneline -8`.
+2. Cek CI run terakhir (GitHub API via token credential fill).
+3. Lihat folder apk/ — APK terbaru = versi terakhir yang dikirim ke user.
+4. Skill `youtube-music-streaming` untuk detail teknis pipeline.
