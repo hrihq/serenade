@@ -99,7 +99,7 @@ fun LibraryScreen(
                     Column(
                         modifier = Modifier
                             .width(112.dp)
-                            .pressClickable { onOpenLocalPlaylist(pl.id) },
+                            .pressClickable(onClick = { onOpenLocalPlaylist(pl.id) }),
                     ) {
                         Box(
                             Modifier
