@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -64,6 +65,7 @@ fun SearchScreen(
     onClearRecent: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     onToggleFavorite: (Song) -> Unit,
+    onMore: (Song) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         TextField(
@@ -116,7 +118,7 @@ fun SearchScreen(
             ) {
                 CircularProgressIndicator(color = MiuixTheme.colorScheme.primary, strokeWidth = 3.dp)
             }
-            state.error != null -> EmptyState("Pencarian gagal: ${state.error}")
+            state.error != null && state.results.isEmpty() -> EmptyState("Pencarian gagal: ${state.error}")
             !state.searched && state.query.isBlank() -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
@@ -185,29 +187,48 @@ fun SearchScreen(
                 }
             }
             state.results.isEmpty() -> EmptyState("Tidak ada hasil untuk \"${state.query}\"")
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 20.dp),
-            ) {
-                item(key = "result-head") {
-                    Text(
-                        text = "${state.results.size} hasil untuk \"${state.query}\"",
-                        modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp),
-                        fontSize = 12.5.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            else -> Column(Modifier.fillMaxSize()) {
+                // Progress tipis di atas hasil lama: tidak ada kedip kosong.
+                if (state.loading) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        color = MiuixTheme.colorScheme.primary,
+                        trackColor = MiuixTheme.colorScheme.surfaceContainerHigh,
                     )
                 }
-                itemsIndexed(state.results, key = { i, s -> "$i-${s.videoId}" }) { index, song ->
-                    SongRow(
-                        song = song,
-                        isCurrent = song.videoId == currentVideoId,
-                        isPlaying = isPlaying,
-                        isFavorite = song.videoId in favorites,
-                        onClick = { onPlay(state.results, index) },
-                        onToggleFavorite = { onToggleFavorite(song) },
+                if (state.error != null) {
+                    Text(
+                        "Koneksi lambat — menampilkan hasil terakhir",
+                        modifier = Modifier.padding(start = 20.dp, top = 6.dp),
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 20.dp),
+                ) {
+                    item(key = "result-head") {
+                        Text(
+                            text = "${state.results.size} hasil untuk \"${state.query}\"",
+                            modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp),
+                            fontSize = 12.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    itemsIndexed(state.results, key = { i, s -> "$i-${s.videoId}" }) { index, song ->
+                        SongRow(
+                            song = song,
+                            isCurrent = song.videoId == currentVideoId,
+                            isPlaying = isPlaying,
+                            isFavorite = song.videoId in favorites,
+                            onClick = { onPlay(state.results, index) },
+                            onToggleFavorite = { onToggleFavorite(song) },
+                            onMore = { onMore(song) },
+                        )
+                    }
                 }
             }
         }

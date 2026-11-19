@@ -1,0 +1,213 @@
+package com.serenade.app.ui.features.playlist
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenade.app.data.LocalPlaylist
+import com.serenade.app.data.Song
+import com.serenade.app.ui.components.EmptyState
+import com.serenade.app.ui.components.SongRow
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** Layar playlist buatan pengguna: putar, acak, ganti nama, hapus. */
+@Composable
+fun LocalPlaylistScreen(
+    playlist: LocalPlaylist,
+    currentVideoId: String?,
+    isPlaying: Boolean,
+    favorites: Set<String>,
+    onClose: () -> Unit,
+    onPlay: (List<Song>, Int) -> Unit,
+    onShufflePlay: (List<Song>) -> Unit,
+    onToggleFavorite: (Song) -> Unit,
+    onMore: (Song) -> Unit,
+    onRename: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(MiuixTheme.colorScheme.surface)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onClose) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+            Text(
+                text = playlist.name,
+                modifier = Modifier.weight(1f),
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        Icons.Rounded.MoreVert,
+                        contentDescription = "Opsi playlist",
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Ganti nama", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Edit, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
+                        },
+                        onClick = { menuOpen = false; onRename() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Hapus playlist", fontSize = 14.sp, color = MiuixTheme.colorScheme.error) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Delete, contentDescription = null, tint = MiuixTheme.colorScheme.error, modifier = Modifier.size(19.dp))
+                        },
+                        onClick = { menuOpen = false; onDelete() },
+                    )
+                }
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 32.dp),
+        ) {
+            item(key = "header") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .size(110.dp)
+                            .background(MiuixTheme.colorScheme.primaryContainer, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.QueueMusic,
+                            contentDescription = null,
+                            tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(44.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = playlist.name,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = "${playlist.songs.size} lagu • playlist lokal",
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 12.5.sp,
+                        )
+                        if (playlist.songs.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Button(
+                                    onClick = { onPlay(playlist.songs, 0) },
+                                    shape = RoundedCornerShape(50),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MiuixTheme.colorScheme.primary,
+                                        contentColor = MiuixTheme.colorScheme.onPrimary,
+                                    ),
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text("Putar", fontSize = 13.sp)
+                                }
+                                Button(
+                                    onClick = { onShufflePlay(playlist.songs) },
+                                    shape = RoundedCornerShape(50),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                        contentColor = MiuixTheme.colorScheme.onSurface,
+                                    ),
+                                ) {
+                                    Icon(Icons.Rounded.Shuffle, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Text("Acak", fontSize = 13.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (playlist.songs.isEmpty()) {
+                item(key = "empty") {
+                    EmptyState("Playlist masih kosong — tambahkan lagu lewat ikon titik tiga di lagu mana pun")
+                }
+            }
+            itemsIndexed(playlist.songs, key = { i, s -> "$i-${s.videoId}" }) { index, song ->
+                SongRow(
+                    song = song,
+                    isCurrent = song.videoId == currentVideoId,
+                    isPlaying = isPlaying,
+                    isFavorite = song.videoId in favorites,
+                    onClick = { onPlay(playlist.songs, index) },
+                    onToggleFavorite = { onToggleFavorite(song) },
+                    onMore = { onMore(song) },
+                )
+            }
+        }
+    }
+}

@@ -1,41 +1,141 @@
 package com.serenade.app.ui.features.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenade.app.data.LocalPlaylist
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.SectionTitle
 import com.serenade.app.ui.components.SongRow
+import com.serenade.app.ui.components.pressClickable
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun LibraryScreen(
     favorites: List<Song>,
     history: List<Song>,
+    playlists: List<LocalPlaylist>,
     currentVideoId: String?,
     isPlaying: Boolean,
     bottomPadding: Dp,
     onPlay: (List<Song>, Int) -> Unit,
     onToggleFavorite: (Song) -> Unit,
     onClearHistory: () -> Unit,
+    onOpenLocalPlaylist: (String) -> Unit,
+    onCreatePlaylist: () -> Unit,
+    onMore: (Song) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = bottomPadding + 16.dp),
+        contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
     ) {
-        item(key = "fav-header") {
-            SectionTitle("Favorit (${favorites.size})")
+        // ── Playlist lokal ──
+        item(key = "pl-head") { SectionTitle("Playlist") }
+        item(key = "pl-row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "pl-create") {
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .pressClickable(onCreatePlaylist),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(112.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = "Buat playlist",
+                                tint = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                        Text(
+                            "Buat baru",
+                            modifier = Modifier.padding(top = 7.dp),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                itemsIndexed(playlists, key = { i, p -> "pl-$i-${p.id}" }) { _, pl ->
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .pressClickable { onOpenLocalPlaylist(pl.id) },
+                    ) {
+                        Box(
+                            Modifier
+                                .size(112.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MiuixTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.QueueMusic,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(38.dp),
+                            )
+                        }
+                        Text(
+                            pl.name,
+                            modifier = Modifier.padding(top = 7.dp),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "${pl.songs.size} lagu",
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
         }
+
+        // ── Favorit ──
+        item(key = "fav-header") { SectionTitle("Favorit (${favorites.size})") }
         if (favorites.isEmpty()) {
             item(key = "fav-empty") { EmptyState("Belum ada favorit — ketuk ikon hati di lagu mana pun") }
         } else {
@@ -47,13 +147,16 @@ fun LibraryScreen(
                     isFavorite = true,
                     onClick = { onPlay(favorites, index) },
                     onToggleFavorite = { onToggleFavorite(song) },
+                    onMore = { onMore(song) },
                 )
             }
         }
+
+        // ── Riwayat ──
         item(key = "hist-header") {
-            androidx.compose.foundation.layout.Row(
+            Row(
                 modifier = Modifier.fillParentMaxWidth(),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionTitle("Terakhir diputar", modifier = Modifier.weight(1f))
                 if (history.isNotEmpty()) {
@@ -78,6 +181,7 @@ fun LibraryScreen(
                     isFavorite = favorites.any { it.videoId == song.videoId },
                     onClick = { onPlay(history, index) },
                     onToggleFavorite = { onToggleFavorite(song) },
+                    onMore = { onMore(song) },
                 )
             }
         }

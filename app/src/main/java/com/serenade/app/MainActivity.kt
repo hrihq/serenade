@@ -59,8 +59,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         !onboarded && showLogin -> GoogleLoginScreen(
                             onBack = { showLogin = false },
-                            onSuccess = { cookie ->
-                                YouTubeSession.save(this@MainActivity, cookie)
+                            onSuccess = {
                                 prefs.edit().putBoolean("onboarded", true).apply()
                                 showLogin = false
                                 onboarded = true

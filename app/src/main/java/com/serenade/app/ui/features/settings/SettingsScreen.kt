@@ -47,6 +47,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun SettingsScreen(
     themeState: ThemeState,
     loggedIn: Boolean,
+    accountName: String = "",
     onLogin: () -> Unit,
     onLogout: () -> Unit,
     onClose: () -> Unit,
@@ -97,7 +98,7 @@ fun SettingsScreen(
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (loggedIn) "Terhubung dengan Google" else "Tanpa akun",
+                        if (loggedIn) (accountName.ifBlank { "Terhubung dengan Google" }) else "Tanpa akun",
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = MiuixTheme.colorScheme.onSurface,
@@ -227,7 +228,7 @@ fun SettingsScreen(
         // ── Tentang ──
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                AboutRow("Serenade", "Versi 1.1")
+                AboutRow("Serenade", "Versi 1.2")
                 AboutRow("Sumber musik", "YouTube Music")
                 AboutRow("Lirik", "lrclib.net")
                 AboutRow("Resolusi stream", "NewPipeExtractor")

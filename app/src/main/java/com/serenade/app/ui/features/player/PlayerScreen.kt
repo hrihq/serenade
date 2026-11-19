@@ -2,8 +2,12 @@ package com.serenade.app.ui.features.player
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +38,7 @@ import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
@@ -96,11 +101,18 @@ fun PlayerScreen(
     onCycleRepeat: () -> Unit,
     onToggleFavorite: () -> Unit,
     onJumpTo: (Int) -> Unit,
+    slideDir: Int = 1,
+    onAddToPlaylist: () -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(PlayerMode.Artwork) }
     val primary = MiuixTheme.colorScheme.primary
     val onSurface = MiuixTheme.colorScheme.onSurface
     val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+
+    // Cache lagu per videoId supaya konten lama tetap ter-render benar
+    // selama animasi keluar saat ganti lagu.
+    val songCache = remember { androidx.compose.runtime.mutableStateMapOf<String, Song>() }
+    songCache[song.videoId] = song
 
     Box(Modifier.fillMaxSize()) {
         // Latar: artwork blur + scrim, supaya layar player terasa menyatu dengan lagunya.
@@ -158,11 +170,20 @@ fun PlayerScreen(
             ) { m ->
                 when (m) {
                     PlayerMode.Artwork -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Crossfade(
-                            targetState = song.videoId,
+                        AnimatedContent(
+                            targetState = song,
                             modifier = Modifier.fillMaxWidth(0.82f).aspectRatio(1f),
+                            transitionSpec = {
+                                (
+                                    slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { if (slideDir >= 0) it / 3 else -it / 3 } +
+                                        fadeIn(tween(260))
+                                    ).togetherWith(
+                                    slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (slideDir >= 0) -it / 3 else it / 3 } +
+                                        fadeOut(tween(220)),
+                                )
+                            },
                             label = "artwork",
-                        ) { _ ->
+                        ) { s ->
                             Box(
                                 Modifier
                                     .fillMaxSize()
@@ -170,9 +191,9 @@ fun PlayerScreen(
                                     .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (song.thumbnail.isNotBlank()) {
+                                if (s.thumbnail.isNotBlank()) {
                                     AsyncImage(
-                                        model = song.thumbnail,
+                                        model = s.thumbnail,
                                         contentDescription = null,
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize(),
@@ -235,10 +256,22 @@ fun PlayerScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Crossfade(targetState = song.videoId, label = "playerTitle") { _ ->
+                    AnimatedContent(
+                        targetState = song,
+                        transitionSpec = {
+                            (
+                                slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (slideDir >= 0) it / 5 else -it / 5 } +
+                                    fadeIn(tween(240))
+                                ).togetherWith(
+                                slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (slideDir >= 0) -it / 5 else it / 5 } +
+                                    fadeOut(tween(200)),
+                            )
+                        },
+                        label = "playerTitle",
+                    ) { s ->
                         Column {
                             Text(
-                                text = song.title,
+                                text = s.title,
                                 color = onSurface,
                                 fontSize = 21.sp,
                                 fontWeight = FontWeight.Bold,
@@ -246,7 +279,7 @@ fun PlayerScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = song.artist.ifBlank { "Unknown" },
+                                text = s.artist.ifBlank { "Unknown" },
                                 color = variant,
                                 fontSize = 14.sp,
                                 maxLines = 1,
@@ -347,11 +380,18 @@ fun PlayerScreen(
                 }
             }
 
-            // ── Toggle lirik ──
+            // ── Toggle lirik + tambah ke playlist ──
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 horizontalArrangement = Arrangement.Center,
             ) {
+                IconButton(onClick = onAddToPlaylist) {
+                    Icon(
+                        Icons.Rounded.PlaylistAdd,
+                        contentDescription = "Tambah ke playlist",
+                        tint = variant,
+                    )
+                }
                 IconButton(onClick = { mode = if (mode == PlayerMode.Lyrics) PlayerMode.Artwork else PlayerMode.Lyrics }) {
                     Icon(
                         Icons.Rounded.Lyrics,

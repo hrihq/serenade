@@ -36,36 +36,46 @@ object InnerTube {
 
     private suspend fun post(endpoint: String, body: JSONObject): JSONObject =
         withContext(Dispatchers.IO) {
-            val conn = URL("$BASE/$endpoint?prettyPrint=false").openConnection() as HttpURLConnection
-            try {
-                conn.requestMethod = "POST"
-                conn.connectTimeout = 30_000
-                conn.readTimeout = 45_000
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.setRequestProperty("User-Agent", UA)
-                conn.setRequestProperty("X-YouTube-Client-Name", "67")
-                conn.setRequestProperty("X-YouTube-Client-Version", CLIENT_VERSION)
-                conn.setRequestProperty("Origin", "https://music.youtube.com")
-                conn.setRequestProperty("Referer", "https://music.youtube.com/")
-                // Sesi Google opsional: cookie + SAPISIDHASH bila pengguna login.
-                val cookie = YouTubeSession.cookie.value
-                if (!cookie.isNullOrBlank()) {
-                    conn.setRequestProperty("Cookie", cookie)
-                    conn.setRequestProperty("X-Goog-AuthUser", "0")
-                    YouTubeSession.authHeader("https://music.youtube.com")?.let {
+            var lastError: Exception? = null
+            // Satu retry otomatis: server InnerTube kadang tidak merespons.
+            for (attempt in 0..1) {
+                val conn = URL("$BASE/$endpoint?prettyPrint=false").openConnection() as HttpURLConnection
+                try {
+                    conn.requestMethod = "POST"
+                    conn.connectTimeout = 15_000
+                    conn.readTimeout = 25_000
+                    conn.doOutput = true
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.setRequestProperty("Accept-Encoding", "gzip")
+                    conn.setRequestProperty("User-Agent", UA)
+                    conn.setRequestProperty("X-YouTube-Client-Name", "67")
+                    conn.setRequestProperty("X-YouTube-Client-Version", CLIENT_VERSION)
+                    conn.setRequestProperty("Origin", "https://music.youtube.com")
+                    conn.setRequestProperty("Referer", "https://music.youtube.com/")
+                    // Sesi Google opsional: Bearer token device-flow TV.
+                    YouTubeSession.authHeader()?.let {
                         conn.setRequestProperty("Authorization", it)
+                        conn.setRequestProperty("X-Goog-AuthUser", "0")
                     }
+                    OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
+                    val code = conn.responseCode
+                    val raw = if (code >= 400) conn.errorStream else conn.inputStream
+                    val stream = if (raw != null && conn.contentEncoding == "gzip") {
+                        java.util.zip.GZIPInputStream(raw)
+                    } else {
+                        raw
+                    }
+                    val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+                    if (code !in 200..299) throw IllegalStateException("InnerTube $endpoint HTTP $code")
+                    return@withContext JSONObject(text)
+                } catch (e: java.io.IOException) {
+                    lastError = e
+                    if (attempt == 0) kotlinx.coroutines.delay(400)
+                } finally {
+                    conn.disconnect()
                 }
-                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body.toString()) }
-                val code = conn.responseCode
-                val stream = if (code >= 400) conn.errorStream else conn.inputStream
-                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-                if (code !in 200..299) throw IllegalStateException("InnerTube $endpoint HTTP $code")
-                JSONObject(text)
-            } finally {
-                conn.disconnect()
             }
+            throw lastError ?: IllegalStateException("InnerTube $endpoint gagal")
         }
 
     // ── Pencarian lagu ──────────────────────────────────────────────────────
@@ -221,10 +231,34 @@ object InnerTube {
     // ── Util JSON ───────────────────────────────────────────────────────────
 
     private fun JSONObject.runsText(): String {
-        val runs = optJSONArray("runs") ?: return optString("simpleText")
+        val runs = optJSONArray("runs") ?: return optString("simpleText").cleanText()
         val sb = StringBuilder()
         for (i in 0 until runs.length()) sb.append(runs.optJSONObject(i)?.optString("text").orEmpty())
-        return sb.toString()
+        return sb.toString().cleanText()
+    }
+
+    /**
+     * Buang emoji dari teks katalog YouTube (judul rak sering mengandung
+     * emoji, mis. "Rain + Feels 🌧️🎶"). UI app hanya pakai ikon.
+     */
+    private fun String.cleanText(): String {
+        val sb = StringBuilder()
+        var i = 0
+        while (i < length) {
+            val cp = codePointAt(i)
+            i += Character.charCount(cp)
+            val emoji = cp in 0x1F000..0x1FAFF ||
+                cp in 0x2600..0x27BF ||
+                cp in 0x2B00..0x2BFF ||
+                cp in 0x2300..0x23FF ||
+                cp in 0xFE00..0xFE0F ||
+                cp in 0x1F1E6..0x1F1FF ||
+                cp == 0x200D || cp == 0x20E3 ||
+                cp == 0x00A9 || cp == 0x00AE || cp == 0x2122 || cp == 0x2139 ||
+                cp == 0x3030 || cp == 0x303D || cp == 0x3297 || cp == 0x3299
+            if (!emoji) sb.appendCodePoint(cp)
+        }
+        return sb.toString().replace(Regex("\\s{2,}"), " ").trim()
     }
 
     private fun JSONObject.bestThumbnail(): String {

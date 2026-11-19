@@ -20,6 +20,9 @@ class LibraryStore(context: Context) {
     private val _recentSearches = MutableStateFlow<List<String>>(emptyList())
     val recentSearches: StateFlow<List<String>> = _recentSearches
 
+    private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
+    val playlists: StateFlow<List<LocalPlaylist>> = _playlists
+
     init {
         runCatching {
             if (file.exists()) {
@@ -33,6 +36,17 @@ class LibraryStore(context: Context) {
                         searches.optString(i).takeIf { it.isNotBlank() }?.let(list::add)
                     }
                     _recentSearches.value = list
+                }
+                val pls = obj.optJSONArray("playlists")
+                if (pls != null) {
+                    val list = ArrayList<LocalPlaylist>()
+                    for (i in 0 until pls.length()) {
+                        val p = pls.optJSONObject(i) ?: continue
+                        val id = p.optString("id")
+                        if (id.isBlank()) continue
+                        list.add(LocalPlaylist(id, p.optString("name"), p.optJSONArray("songs").toSongs()))
+                    }
+                    _playlists.value = list
                 }
             }
         }
@@ -73,14 +87,63 @@ class LibraryStore(context: Context) {
         persist()
     }
 
+    // ── Playlist lokal ──────────────────────────────────────────────────────
+
+    fun createPlaylist(name: String): String {
+        val id = java.util.UUID.randomUUID().toString()
+        _playlists.value = _playlists.value + LocalPlaylist(id, name.trim().ifBlank { "Playlist" })
+        persist()
+        return id
+    }
+
+    fun renamePlaylist(id: String, name: String) {
+        _playlists.value = _playlists.value.map {
+            if (it.id == id) it.copy(name = name.trim().ifBlank { it.name }) else it
+        }
+        persist()
+    }
+
+    fun deletePlaylist(id: String) {
+        _playlists.value = _playlists.value.filter { it.id != id }
+        persist()
+    }
+
+    fun addToPlaylist(id: String, song: Song) {
+        _playlists.value = _playlists.value.map { pl ->
+            if (pl.id == id && pl.songs.none { it.videoId == song.videoId }) {
+                pl.copy(songs = pl.songs + song)
+            } else {
+                pl
+            }
+        }
+        persist()
+    }
+
+    fun removeFromPlaylist(id: String, videoId: String) {
+        _playlists.value = _playlists.value.map { pl ->
+            if (pl.id == id) pl.copy(songs = pl.songs.filter { it.videoId != videoId }) else pl
+        }
+        persist()
+    }
+
     private fun persist() {
         runCatching {
             val searches = JSONArray()
             _recentSearches.value.forEach { searches.put(it) }
+            val pls = JSONArray()
+            _playlists.value.forEach { pl ->
+                pls.put(
+                    JSONObject()
+                        .put("id", pl.id)
+                        .put("name", pl.name)
+                        .put("songs", pl.songs.toJson()),
+                )
+            }
             val obj = JSONObject()
                 .put("favorites", _favorites.value.toJson())
                 .put("history", _history.value.toJson())
                 .put("searches", searches)
+                .put("playlists", pls)
             file.writeText(obj.toString())
         }
     }

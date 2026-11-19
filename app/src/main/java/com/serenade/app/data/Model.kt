@@ -45,3 +45,10 @@ data class ResolvedStream(
 data class LyricLine(val timeMs: Long, val text: String)
 
 data class Lyrics(val synced: List<LyricLine>, val plain: String)
+
+/** Playlist buatan pengguna (lokal, persisten). */
+data class LocalPlaylist(
+    val id: String,
+    val name: String,
+    val songs: List<Song> = emptyList(),
+)

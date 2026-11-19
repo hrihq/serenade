@@ -53,13 +53,18 @@ class SearchViewModel(
     }
 
     private suspend fun search(q: String) {
+        // Hasil lama tetap tampil selama loading (tidak kedip kosong).
         _state.value = _state.value.copy(loading = true, error = null)
         try {
             val results = InnerTube.searchSongs(q)
             _state.value = _state.value.copy(loading = false, results = results, searched = true)
             if (results.isNotEmpty()) onSearched(q)
         } catch (e: Exception) {
-            _state.value = _state.value.copy(loading = false, searched = true, error = e.message ?: "Pencarian gagal")
+            _state.value = _state.value.copy(
+                loading = false,
+                searched = true,
+                error = e.message ?: "Pencarian gagal",
+            )
         }
     }
 }

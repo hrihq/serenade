@@ -7,7 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -22,11 +24,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
@@ -65,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.serenade.app.SerenadeApp
+import com.serenade.app.data.LocalPlaylist
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
 import com.serenade.app.data.YouTubeSession
@@ -82,8 +88,12 @@ import com.serenade.app.ui.features.home.HomeViewModel
 import com.serenade.app.ui.features.library.LibraryScreen
 import com.serenade.app.ui.features.onboarding.GoogleLoginScreen
 import com.serenade.app.ui.features.player.PlayerScreen
+import com.serenade.app.ui.features.playlist.LocalPlaylistScreen
 import com.serenade.app.ui.features.playlist.PlaylistScreen
 import com.serenade.app.ui.features.playlist.PlaylistViewModel
+import com.serenade.app.ui.features.playlist.AddToPlaylistDialog
+import com.serenade.app.ui.features.playlist.ConfirmDialog
+import com.serenade.app.ui.features.playlist.NameInputDialog
 import com.serenade.app.ui.features.search.SearchScreen
 import com.serenade.app.ui.features.search.SearchViewModel
 import com.serenade.app.ui.features.settings.SettingsScreen
@@ -104,6 +114,7 @@ private sealed interface Overlay {
     data object Settings : Overlay
     data object Login : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
+    data class LocalPlaylist(val id: String) : Overlay
 }
 
 private val BarMargin = 16.dp
@@ -138,9 +149,22 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val favorites by library.favorites.collectAsState()
     val history by library.history.collectAsState()
     val recentSearches by library.recentSearches.collectAsState()
-    val sessionCookie by YouTubeSession.cookie.collectAsState()
+    val playlists by library.playlists.collectAsState()
+    val session by YouTubeSession.state.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
+
+    // Arah slide animasi ganti lagu (berdasarkan perpindahan indeks antrian).
+    var lastQueueIndex by remember { mutableIntStateOf(-1) }
+    val slideDir = if (queueIndex >= lastQueueIndex) 1 else -1
+    LaunchedEffect(queueIndex) { lastQueueIndex = queueIndex }
+
+    // Dialog playlist.
+    var addSongTarget by remember { mutableStateOf<Song?>(null) }
+    var createPlaylistMode by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<LocalPlaylist?>(null) }
+    var deleteTarget by remember { mutableStateOf<LocalPlaylist?>(null) }
+    var removeAllTarget by remember { mutableStateOf<Pair<LocalPlaylist, Song>?>(null) }
 
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -158,7 +182,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         }
     }
 
-    val homeViewModel: HomeViewModel = viewModel(factory = VmFactory { HomeViewModel() })
+    val homeViewModel: HomeViewModel = viewModel(factory = VmFactory { HomeViewModel(context) })
     val searchViewModel: SearchViewModel = viewModel(factory = VmFactory { SearchViewModel(library::addSearch) })
     val home by homeViewModel.state.collectAsState()
     val search by searchViewModel.state.collectAsState()
@@ -188,23 +212,57 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    SmallTopAppBar(
-                        title = Tab.entries.getOrElse(tab) { Tab.HOME }.title,
-                        color = Color.Transparent,
-                        actions = {
-                            IconButton(onClick = { overlay = Overlay.Settings }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = "Pengaturan",
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                    // Header pill mengambang: judul dalam kapsul + tombol
+                    // pengaturan bulat. Latar halaman kini penuh sampai sini,
+                    // jadi tidak ada pita hitam di mode terang.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
+                                .padding(horizontal = 18.dp, vertical = 9.dp),
+                        ) {
+                            Crossfade(
+                                targetState = Tab.entries.getOrElse(tab) { Tab.HOME }.title,
+                                label = "headerTitle",
+                            ) { title ->
+                                Text(
+                                    text = title,
+                                    fontSize = 14.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MiuixTheme.colorScheme.onSurface,
                                 )
                             }
-                        },
-                    )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
+                                .clickable { overlay = Overlay.Settings },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = "Pengaturan",
+                                tint = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 },
             ) { padding ->
-                Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+                Box(Modifier.fillMaxSize()) {
                     // ── Layer pengambilan: latar + konten halaman ──
+                    // PENUH sampai belakang top bar: window transparan, jadi
+                    // kalau layer ini dipadding-top, area atas tampak hitam.
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
                         AnimatedBackdrop(tabIndex = tab)
                         AnimatedContent(
@@ -225,7 +283,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             },
                             label = "page",
                         ) { index ->
-                            Box(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
                                 when (Tab.entries.getOrElse(index) { Tab.HOME }) {
                                     Tab.HOME -> HomeScreen(
                                         state = home,
@@ -249,16 +307,21 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onClearRecent = library::clearSearches,
                                         onPlay = playSongs,
                                         onToggleFavorite = toggleFav,
+                                        onMore = { addSongTarget = it },
                                     )
                                     Tab.LIBRARY -> LibraryScreen(
                                         favorites = favorites,
                                         history = history,
+                                        playlists = playlists,
                                         currentVideoId = currentSong?.videoId,
                                         isPlaying = isPlaying,
                                         bottomPadding = bottomPad,
                                         onPlay = playSongs,
                                         onToggleFavorite = toggleFav,
                                         onClearHistory = library::clearHistory,
+                                        onOpenLocalPlaylist = { overlay = Overlay.LocalPlaylist(it) },
+                                        onCreatePlaylist = { createPlaylistMode = true },
+                                        onMore = { addSongTarget = it },
                                     )
                                 }
                             }
@@ -392,11 +455,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             }
         }
 
-        // ── Overlay: player penuh ──
+        // ── Overlay: player penuh (masuk halus, tanpa pantulan) ──
         AnimatedVisibility(
             visible = overlay is Overlay.Player,
-            enter = slideInVertically(LiquidMotion.gentle()) { it } + fadeIn(LiquidMotion.snappy()),
-            exit = slideOutVertically(LiquidMotion.snappy()) { it } + fadeOut(LiquidMotion.snappy()),
+            enter = slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(240)),
+            exit = slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
         ) {
             val song = currentSong
             if (song != null) {
@@ -421,6 +484,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onCycleRepeat = engine::cycleRepeat,
                     onToggleFavorite = { library.toggleFavorite(song) },
                     onJumpTo = engine::jumpTo,
+                    slideDir = slideDir,
+                    onAddToPlaylist = { addSongTarget = song },
                 )
             }
         }
@@ -460,7 +525,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         ) {
             SettingsScreen(
                 themeState = themeState,
-                loggedIn = !sessionCookie.isNullOrBlank(),
+                loggedIn = !session.accessToken.isNullOrBlank(),
+                accountName = session.accountName,
                 onLogin = { overlay = Overlay.Login },
                 onLogout = { YouTubeSession.clear(context) },
                 onClose = { overlay = null },
@@ -475,10 +541,114 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         ) {
             GoogleLoginScreen(
                 onBack = { overlay = Overlay.Settings },
-                onSuccess = { cookie ->
-                    YouTubeSession.save(context, cookie)
-                    overlay = Overlay.Settings
+                onSuccess = { overlay = Overlay.Settings },
+            )
+        }
+
+        // ── Overlay: playlist lokal ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.LocalPlaylist,
+            enter = slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(240)),
+            exit = slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
+        ) {
+            val current = lastOverlay
+            if (current is Overlay.LocalPlaylist) {
+                val pl = playlists.find { it.id == current.id }
+                if (pl != null) {
+                    LocalPlaylistScreen(
+                        playlist = pl,
+                        currentVideoId = currentSong?.videoId,
+                        isPlaying = isPlaying,
+                        favorites = favIds,
+                        onClose = { overlay = null },
+                        onPlay = playSongs,
+                        onShufflePlay = shufflePlay,
+                        onToggleFavorite = toggleFav,
+                        onMore = { song -> removeAllTarget = pl to song },
+                        onRename = { renameTarget = pl },
+                        onDelete = { deleteTarget = pl },
+                    )
+                }
+            }
+        }
+
+        // ── Dialog: tambah ke playlist ──
+        val addTarget = addSongTarget
+        if (addTarget != null) {
+            AddToPlaylistDialog(
+                song = addTarget,
+                playlists = playlists,
+                onAdd = { id ->
+                    library.addToPlaylist(id, addTarget)
+                    addSongTarget = null
                 },
+                onCreateNew = { createPlaylistMode = true },
+                onDismiss = { addSongTarget = null },
+            )
+        }
+
+        // ── Dialog: buat playlist baru ──
+        if (createPlaylistMode) {
+            NameInputDialog(
+                title = "Buat playlist",
+                initial = "",
+                confirmLabel = "Buat",
+                onConfirm = { name ->
+                    val id = library.createPlaylist(name)
+                    createPlaylistMode = false
+                    val pending = addSongTarget
+                    if (pending != null) {
+                        library.addToPlaylist(id, pending)
+                        addSongTarget = null
+                    }
+                },
+                onDismiss = { createPlaylistMode = false },
+            )
+        }
+
+        // ── Dialog: ganti nama playlist ──
+        val renTarget = renameTarget
+        if (renTarget != null) {
+            NameInputDialog(
+                title = "Ganti nama playlist",
+                initial = renTarget.name,
+                confirmLabel = "Simpan",
+                onConfirm = { name ->
+                    library.renamePlaylist(renTarget.id, name)
+                    renameTarget = null
+                },
+                onDismiss = { renameTarget = null },
+            )
+        }
+
+        // ── Dialog: hapus playlist ──
+        val delTarget = deleteTarget
+        if (delTarget != null) {
+            ConfirmDialog(
+                title = "Hapus playlist?",
+                text = "\"${delTarget.name}\" akan dihapus. Lagu di dalamnya tidak ikut terhapus.",
+                confirmLabel = "Hapus",
+                onConfirm = {
+                    library.deletePlaylist(delTarget.id)
+                    deleteTarget = null
+                    overlay = null
+                },
+                onDismiss = { deleteTarget = null },
+            )
+        }
+
+        // ── Dialog: hapus lagu dari playlist ──
+        val remTarget = removeAllTarget
+        if (remTarget != null) {
+            ConfirmDialog(
+                title = "Hapus dari playlist?",
+                text = "\"${remTarget.second.title}\" akan dikeluarkan dari ${remTarget.first.name}.",
+                confirmLabel = "Hapus",
+                onConfirm = {
+                    library.removeFromPlaylist(remTarget.first.id, remTarget.second.videoId)
+                    removeAllTarget = null
+                },
+                onDismiss = { removeAllTarget = null },
             )
         }
     }
