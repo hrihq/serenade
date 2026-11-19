@@ -1,0 +1,422 @@
+package com.glasstune.app.ui.features.player
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.glasstune.app.data.Lyrics
+import com.glasstune.app.data.LyricsApi
+import com.glasstune.app.data.Song
+import com.glasstune.app.ui.components.formatDuration
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private enum class PlayerMode { Artwork, Lyrics, Queue }
+
+@Composable
+fun PlayerScreen(
+    song: Song,
+    isPlaying: Boolean,
+    resolving: Boolean,
+    error: String?,
+    positionMs: Long,
+    durationMs: Long,
+    shuffle: Boolean,
+    repeat: Int,
+    isFavorite: Boolean,
+    queue: List<Song>,
+    queueIndex: Int,
+    onClose: () -> Unit,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onSeek: (Long) -> Unit,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onJumpTo: (Int) -> Unit,
+) {
+    var mode by remember { mutableStateOf(PlayerMode.Artwork) }
+    val primary = MiuixTheme.colorScheme.primary
+    val onSurface = MiuixTheme.colorScheme.onSurface
+    val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+
+    Box(Modifier.fillMaxSize()) {
+        // Latar: artwork blur + scrim, supaya layar player terasa menyatu dengan lagunya.
+        if (song.thumbnail.isNotBlank()) {
+            AsyncImage(
+                model = song.thumbnail,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { scaleX = 1.25f; scaleY = 1.25f }
+                    .blur(60.dp),
+            )
+        }
+        Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface.copy(alpha = 0.82f)))
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp),
+        ) {
+            // ── Baris atas ──
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClose) {
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Tutup", tint = onSurface, modifier = Modifier.size(30.dp))
+                }
+                Text(
+                    text = "Sedang diputar",
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = variant,
+                )
+                IconButton(onClick = { mode = if (mode == PlayerMode.Queue) PlayerMode.Artwork else PlayerMode.Queue }) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.QueueMusic,
+                        contentDescription = "Antrian",
+                        tint = if (mode == PlayerMode.Queue) primary else onSurface,
+                    )
+                }
+            }
+
+            // ── Area tengah: artwork / lirik / antrian ──
+            AnimatedContent(
+                targetState = mode,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "playerMode",
+            ) { m ->
+                when (m) {
+                    PlayerMode.Artwork -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.82f)
+                                .aspectRatio(1f)
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (song.thumbnail.isNotBlank()) {
+                                AsyncImage(
+                                    model = song.thumbnail,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                Icon(Icons.Rounded.MusicNote, contentDescription = null, tint = variant, modifier = Modifier.size(72.dp))
+                            }
+                            if (resolving) {
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(color = Color.White)
+                                }
+                            }
+                        }
+                    }
+                    PlayerMode.Lyrics -> LyricsPanel(song = song, positionMs = positionMs, onSeek = onSeek)
+                    PlayerMode.Queue -> LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(vertical = 8.dp),
+                    ) {
+                        itemsIndexed(queue, key = { i, s -> "q-$i-${s.videoId}" }) { index, s ->
+                            val current = index == queueIndex
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(if (current) primary.copy(alpha = 0.12f) else Color.Transparent)
+                                    .clickable { onJumpTo(index) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Text(
+                                    text = "${index + 1}",
+                                    fontSize = 12.sp,
+                                    color = if (current) primary else variant,
+                                    modifier = Modifier.size(24.dp),
+                                    textAlign = TextAlign.Center,
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        s.title,
+                                        color = if (current) primary else onSurface,
+                                        fontSize = 14.sp,
+                                        fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(s.artist, color = variant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── Judul + favorit ──
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = song.title,
+                        color = onSurface,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = song.artist.ifBlank { "Unknown" },
+                        color = variant,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = "Favorit",
+                        tint = if (isFavorite) primary else variant,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+
+            if (error != null) {
+                Text(
+                    text = error,
+                    color = MiuixTheme.colorScheme.error,
+                    fontSize = 12.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+
+            // ── Seekbar ──
+            var scrub by remember { mutableStateOf<Float?>(null) }
+            val dur = durationMs.coerceAtLeast(1L)
+            val frac = (scrub ?: (positionMs.toFloat() / dur)).coerceIn(0f, 1f)
+            Slider(
+                value = frac,
+                onValueChange = { scrub = it },
+                onValueChangeFinished = {
+                    scrub?.let { onSeek((it * dur).toLong()) }
+                    scrub = null
+                },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                colors = SliderDefaults.colors(
+                    thumbColor = primary,
+                    activeTrackColor = primary,
+                    inactiveTrackColor = variant.copy(alpha = 0.25f),
+                ),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(formatDuration(((scrub ?: (positionMs.toFloat() / dur)) * dur / 1000).toInt()), fontSize = 11.sp, color = variant)
+                Text(formatDuration((dur / 1000).toInt()), fontSize = 11.sp, color = variant)
+            }
+
+            // ── Kontrol utama ──
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                IconButton(onClick = onToggleShuffle) {
+                    Icon(
+                        Icons.Rounded.Shuffle,
+                        contentDescription = "Acak",
+                        tint = if (shuffle) primary else variant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+                IconButton(onClick = onPrevious, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Rounded.SkipPrevious, contentDescription = "Sebelumnya", tint = onSurface, modifier = Modifier.size(36.dp))
+                }
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(CircleShape)
+                        .background(primary)
+                        .clickable(onClick = onTogglePlay),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (resolving) {
+                        CircularProgressIndicator(color = MiuixTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
+                    } else {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (isPlaying) "Jeda" else "Putar",
+                            tint = MiuixTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(38.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = onNext, modifier = Modifier.size(52.dp)) {
+                    Icon(Icons.Rounded.SkipNext, contentDescription = "Berikutnya", tint = onSurface, modifier = Modifier.size(36.dp))
+                }
+                IconButton(onClick = onCycleRepeat) {
+                    Icon(
+                        imageVector = if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        contentDescription = "Ulangi",
+                        tint = if (repeat > 0) primary else variant,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
+            }
+
+            // ── Toggle lirik ──
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                IconButton(onClick = { mode = if (mode == PlayerMode.Lyrics) PlayerMode.Artwork else PlayerMode.Lyrics }) {
+                    Icon(
+                        Icons.Rounded.Lyrics,
+                        contentDescription = "Lirik",
+                        tint = if (mode == PlayerMode.Lyrics) primary else variant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
+    var lyrics by remember(song.videoId) { mutableStateOf<Lyrics?>(null) }
+    var loading by remember(song.videoId) { mutableStateOf(true) }
+    LaunchedEffect(song.videoId) {
+        loading = true
+        lyrics = LyricsApi.fetch(song.title, song.artist)
+        loading = false
+    }
+    val primary = MiuixTheme.colorScheme.primary
+    val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+
+    when {
+        loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = primary)
+        }
+        lyrics == null || (lyrics!!.synced.isEmpty() && lyrics!!.plain.isBlank()) ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("Lirik tidak ditemukan", color = variant, fontSize = 14.sp)
+            }
+        lyrics!!.synced.isNotEmpty() -> {
+            val lines = lyrics!!.synced
+            val active = lines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
+            val listState = rememberLazyListState()
+            LaunchedEffect(active) {
+                listState.animateScrollToItem(active.coerceIn(0, lines.lastIndex), scrollOffset = -280)
+            }
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(vertical = 120.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                itemsIndexed(lines, key = { i, l -> "$i-${l.timeMs}" }) { index, line ->
+                    val isActive = index == active
+                    Text(
+                        text = line.text,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSeek(line.timeMs) }
+                            .padding(horizontal = 8.dp),
+                        color = if (isActive) primary else variant.copy(alpha = 0.75f),
+                        fontSize = if (isActive) 19.sp else 16.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        else -> LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 24.dp),
+        ) {
+            item {
+                Text(
+                    text = lyrics!!.plain,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                    lineHeight = 26.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
