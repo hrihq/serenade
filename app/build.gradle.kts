@@ -11,8 +11,8 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.15"
+        versionCode = 20
+        versionName = "1.16"
         vectorDrawables { useSupportLibrary = true }
         // ML Kit membawa native lib besar; hanya ARM (buang x86 emulator).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

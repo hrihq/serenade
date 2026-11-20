@@ -1,5 +1,7 @@
 package com.serenade.app.ui.features.settings
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -45,6 +48,7 @@ import androidx.compose.runtime.collectAsState
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -486,6 +490,10 @@ fun SettingsScreen(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     var dlStatus by remember { mutableStateOf<String?>(null) }
+                    var progress by remember {
+                        mutableFloatStateOf(com.serenade.app.data.ApkInstaller.savedProgress(context))
+                    }
+                    val animatedProgress by animateFloatAsState(progress, tween(280), label = "otaProgress")
                     if (latest.changelog.isNotBlank()) {
                         // Changelog dari badan rilis GitHub.
                         Text(
@@ -507,7 +515,10 @@ fun SettingsScreen(
                                         dlStatus = com.serenade.app.data.ApkInstaller.downloadAndInstall(
                                             context = context,
                                             url = latest.apkUrl,
-                                        ) { pct -> dlStatus = "Mengunduh... $pct%" }
+                                        ) { pct ->
+                                            dlStatus = "Mengunduh... $pct%"
+                                            progress = (pct / 100f).coerceIn(0f, 1f)
+                                        }
                                     }
                                 }
                             }),
@@ -525,6 +536,15 @@ fun SettingsScreen(
                                 },
                             )
                         }
+                    }
+                    if (dlStatus != null && !dlStatus!!.startsWith("Gagal") &&
+                        !dlStatus!!.startsWith("Unduhan gagal") && !dlStatus!!.startsWith("Tidak bisa") &&
+                        !dlStatus!!.startsWith("Berkas")) {
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(50)),
+                            color = MiuixTheme.colorScheme.primary,
+                        )
                     }
                     // Bila unduhan gagal, pesannya muncul di sini (status = teks error).
                     if (dlStatus != null && (dlStatus!!.startsWith("Gagal") || dlStatus!!.startsWith("Unduhan gagal") || dlStatus!!.startsWith("Tidak bisa") || dlStatus!!.startsWith("Berkas"))) {

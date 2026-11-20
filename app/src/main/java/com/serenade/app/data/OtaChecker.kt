@@ -100,6 +100,23 @@ object OtaChecker {
         return s
     }
 
+    /**
+     * Catatan rilis versi yang sedang terpasang — dipakai popup "apa baru"
+     * saat pengguna membuka aplikasi setelah memperbarui.
+     */
+    suspend fun currentReleaseNotes(context: Context): String = withContext(Dispatchers.IO) {
+        try {
+            val conn = URL("https://api.github.com/repos/$OWNER/$REPO/releases/tags/v${currentVersion(context)}").openConnection() as HttpURLConnection
+            conn.requestMethod = "GET"
+            conn.setRequestProperty("User-Agent", "$UA/${currentVersion(context)}")
+            conn.setRequestProperty("Accept", "application/vnd.github+json")
+            if (conn.responseCode != 200) return@withContext ""
+            JSONObject(conn.inputStream.reader(Charsets.UTF_8).readText()).optString("body", "").trim()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
     private fun pickApk(assets: org.json.JSONArray?): String {
         if (assets == null) return ""
         // Varian build menentukan berkas: pemasang legacy tidak pernah diarahkan

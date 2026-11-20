@@ -852,6 +852,9 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             )
         }
 
+        // ── Popup pembaruan / changelog (animasi, sekali per versi) ──
+        com.serenade.app.ui.features.update.UpdatePopup()
+
     }
 }
 
