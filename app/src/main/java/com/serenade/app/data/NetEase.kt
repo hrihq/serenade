@@ -65,51 +65,38 @@ object NetEase {
     // ── Pencarian ──────────────────────────────────────────────────────────
 
     suspend fun searchSongs(query: String, limit: Int = 30): List<Song> = withContext(Dispatchers.IO) {
+        // cloudsearch: relevansi jauh lebih baik dari /v1/search/song/get
+        // (terverifikasi: "Film Favorit" → Sheila On 7, "Tulus Monokrom" → Tulus)
+        // dan sudah memuat artwork (al.picUrl) + durasi (dt).
         val body = JSONObject()
             .put("s", query)
-            .put("offset", 0)
+            .put("type", 1)
             .put("limit", limit)
-        val resp = eapi("/api/v1/search/song/get", body)
+            .put("offset", 0)
+        val resp = eapi("/api/cloudsearch/pc", body)
         val songs = resp.optJSONObject("result")?.optJSONArray("songs") ?: JSONArray()
         val out = ArrayList<Song>()
-        val ids = ArrayList<Long>()
         for (i in 0 until songs.length()) {
             val s = songs.optJSONObject(i) ?: continue
             val id = s.optLong("id")
             if (id == 0L) continue
-            val artists = s.optJSONArray("artists")
-            val artist = (0 until (artists?.length() ?: 0))
-                .mapNotNull { artists?.optJSONObject(it)?.optString("name") }
+            val ar = s.optJSONArray("ar")
+            val artist = (0 until (ar?.length() ?: 0))
+                .mapNotNull { ar?.optJSONObject(it)?.optString("name") }
                 .filter { it.isNotBlank() }
                 .joinToString(", ")
+            val al = s.optJSONObject("al")
             out.add(
                 Song(
                     videoId = "ne:$id",
                     title = s.optString("name"),
                     artist = artist.ifBlank { "Unknown" },
-                    album = s.optJSONObject("album")?.optString("name").orEmpty(),
-                    durationSec = (s.optLong("duration") / 1000).toInt(),
+                    album = al?.optString("name").orEmpty(),
+                    durationSec = (s.optLong("dt") / 1000).toInt(),
+                    // cleartext diblok app → paksa https (CDN 126.net mendukung).
+                    thumbnail = al?.optString("picUrl").orEmpty().replace("http://", "https://"),
                 ),
             )
-            ids.add(id)
-        }
-        // Artwork dari song/detail (satu request batch).
-        if (ids.isNotEmpty()) {
-            runCatching {
-                val c = JSONArray()
-                ids.forEach { c.put(JSONObject().put("id", it)) }
-                val detail = eapi("/api/v3/song/detail", JSONObject().put("c", c.toString()))
-                val ds = detail.optJSONArray("songs") ?: JSONArray()
-                val pics = HashMap<String, String>()
-                for (i in 0 until ds.length()) {
-                    val d = ds.optJSONObject(i) ?: continue
-                    val pic = d.optJSONObject("al")?.optString("picUrl").orEmpty()
-                    if (pic.isNotBlank()) pics["ne:${d.optLong("id")}"] = pic
-                }
-                out.forEachIndexed { i, s ->
-                    pics[s.videoId]?.let { out[i] = s.copy(thumbnail = it) }
-                }
-            }
         }
         out
     }

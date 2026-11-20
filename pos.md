@@ -122,8 +122,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
     AES-128-ECB key `e82ckenh8dichen8` → hex kapital → POST
     `music.163.com/eapi/<path>` body `params=…`; cookie os=Android,
     appver=9.3.40, deviceId, MUSIC_U (VIP) atau MUSIC_A anonim.
-  - search `/api/v1/search/song/get` + artwork batch
-    `/api/v3/song/detail`; stream `/api/song/enhance/player/url/v1`
+  - search `/api/cloudsearch/pc` {s,type:1,limit,offset} — relevansi bagus
+    (lagu Indonesia ketemu: Sheila On 7/Dewa 19/Tulus/Nadin/Denny Caknan),
+    result.songs[]: ar[], al{name,picUrl}, dt. picUrl http→https (cleartext
+    diblok). Lagu Indonesia kebanyakan fee=1 (VIP) / fee=8 → URL null
+    tanpa cookie; butuh MUSIC_U VIP.
+  - stream `/api/song/enhance/player/url/v1`
     level hires→lossless→higher→standard (fallback otomatis).
   - **FLAC butuh cookie MUSIC_U akun VIP** (Pengaturan → NetEase,
     terima tempelan cookie utuh). Tanpa cookie: MP3 320k (terverifikasi).
