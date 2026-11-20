@@ -261,6 +261,23 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         coverPickerTarget = null
     }
 
+    // Background aplikasi: pilih gambar → salin ke filesDir/background.jpg.
+    val bgPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            uiScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val f = java.io.File(context.filesDir, "background.jpg")
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        f.outputStream().use { input.copyTo(it) }
+                    }
+                    withContext(Dispatchers.Main) { themeState.selectBgImage(f.absolutePath) }
+                }
+            }
+        }
+    }
+
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
             Scaffold(
@@ -319,7 +336,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     // PENUH sampai belakang top bar: window transparan, jadi
                     // kalau layer ini dipadding-top, area atas tampak hitam.
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
-                        AnimatedBackdrop(tabIndex = tab)
+                        AnimatedBackdrop(tabIndex = tab, imagePath = themeState.bgImage)
                         AnimatedContent(
                             targetState = tab,
                             transitionSpec = {
@@ -609,6 +626,17 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 effects = app.effects,
                 offline = app.offline,
                 onClose = { overlay = null },
+                onPickBackground = {
+                    bgPicker.launch(
+                        androidx.activity.result.PickVisualMediaRequest(
+                            ActivityResultContracts.PickVisualMedia.ImageOnly,
+                        ),
+                    )
+                },
+                onClearBackground = {
+                    themeState.selectBgImage("")
+                    runCatching { java.io.File(context.filesDir, "background.jpg").delete() }
+                },
             )
         }
 

@@ -26,6 +26,15 @@ class ThemeState(private val prefs: SharedPreferences) {
     )
         private set
 
+    /** Path gambar background pilihan pengguna; kosong = backdrop bawaan. */
+    var bgImage by mutableStateOf(prefs.getString(KEY_BG, "").orEmpty())
+        private set
+
+    fun selectBgImage(path: String) {
+        bgImage = path
+        prefs.edit().putString(KEY_BG, path).apply()
+    }
+
     fun selectAccent(value: LiquidAccentColor) {
         accent = value
         prefs.edit().putString(KEY_ACCENT, value.name).apply()
@@ -39,5 +48,6 @@ class ThemeState(private val prefs: SharedPreferences) {
     companion object {
         const val KEY_ACCENT = "accent"
         const val KEY_DARK = "dark"
+        const val KEY_BG = "bg_image"
     }
 }

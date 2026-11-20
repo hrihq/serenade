@@ -103,6 +103,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 
 ## Fitur v1.10 (terbaru)
 
+- **Background gambar pilihan pengguna**: Pengaturan → Tampilan →
+  "Background aplikasi" (Ganti gambar / Hapus). PickVisualMedia →
+  salin ke filesDir/background.jpg → ThemeState.bgImage (persisten).
+  AnimatedBackdrop(imagePath): gambar crop + scrim surface 62% agar
+  teks terbaca; berlaku di semua tab (layar tab transparan).
+
 - **Sumber NetEase Cloud Music (FLAC/hi-res)** — `data/NetEase.kt`,
   port protokol eapi dari Music163Api-Go (XiaoMengXinX), TERVERIFIKASI
   live (search/detail/url code 200):

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Storage
@@ -70,6 +71,8 @@ fun SettingsScreen(
     effects: AudioEffects,
     offline: OfflineStore,
     onClose: () -> Unit,
+    onPickBackground: () -> Unit,
+    onClearBackground: () -> Unit,
 ) {
     val eqOn by effects.eqOn.collectAsState()
     val eqPreset by effects.eqPreset.collectAsState()
@@ -204,6 +207,58 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "Background aplikasi",
+                    fontSize = 14.sp,
+                    color = onSurface,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (themeState.bgImage.isNotBlank()) {
+                            coil.compose.AsyncImage(
+                                model = java.io.File(themeState.bgImage),
+                                contentDescription = null,
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Icon(Icons.Rounded.Image, null, tint = variant, modifier = Modifier.size(22.dp))
+                        }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                .pressClickable(onClick = onPickBackground)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                        ) {
+                            Text("Ganti gambar", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = onSurface)
+                        }
+                        if (themeState.bgImage.isNotBlank()) {
+                            Text(
+                                "Hapus background",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .pressClickable(onClick = onClearBackground)
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
             }
         }
 

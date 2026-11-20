@@ -23,10 +23,25 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun AnimatedBackdrop(
     tabIndex: Int,
     modifier: Modifier = Modifier,
+    imagePath: String = "",
 ) {
     val surface = MiuixTheme.colorScheme.surface
     val primaryContainer = MiuixTheme.colorScheme.primaryContainer
     val secondaryContainer = MiuixTheme.colorScheme.secondaryContainer
+
+    // Background gambar pilihan pengguna + scrim agar teks tetap terbaca.
+    if (imagePath.isNotBlank()) {
+        Box(modifier.fillMaxSize().background(surface)) {
+            coil.compose.AsyncImage(
+                model = java.io.File(imagePath),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(Modifier.fillMaxSize().background(surface.copy(alpha = 0.62f)))
+        }
+        return
+    }
 
     val progress by animateFloatAsState(
         targetValue = tabIndex.toFloat(),
