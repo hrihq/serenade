@@ -100,21 +100,26 @@ object DepthCardRenderer {
         h: Float,
         cardStyle: Int,
     ) {
-        val (bg, title, sub, border, track, fill, shadow) = when (cardStyle) {
+        val cfg = when (cardStyle) {
             1 -> // Glass: semi-transparent white card.
-                intArrayOf(Color.argb(72, 255, 255, 255), white, Color.parseColor("#D8D8DE"),
-                    Color.argb(92, 255, 255, 255), Color.argb(52, 255, 255, 255), white, Color.argb(80, 0, 0, 0))
+                intArrayOf(Color.argb(72, 255, 255, 255), Color.WHITE, Color.parseColor("#D8D8DE"),
+                    Color.argb(92, 255, 255, 255), Color.argb(52, 255, 255, 255), Color.WHITE, Color.argb(80, 0, 0, 0))
             2 -> // Clean: solid light card, dark text.
                 intArrayOf(Color.parseColor("#F4F4F6"), Color.parseColor("#121214"), Color.parseColor("#7A7A80"),
                     Color.argb(30, 0, 0, 0), Color.argb(46, 0, 0, 0), Color.argb(120, 0, 0, 0), Color.argb(110, 0, 0, 0))
             3 -> // Aksen: accent-colored card, white text.
-                intArrayOf(accent, white, Color.argb(220, 255, 255, 255), Color.argb(80, 255, 255, 255), white, white, Color.argb(90, 0, 0, 0))
+                intArrayOf(accent, Color.WHITE, Color.argb(220, 255, 255, 255), Color.argb(80, 255, 255, 255), Color.WHITE, Color.WHITE, Color.argb(90, 0, 0, 0))
             else -> // Glow: current dark card.
-                intArrayOf(Color.argb(232, 15, 15, 21), white, Color.parseColor("#A8A8AE"),
+                intArrayOf(Color.argb(232, 15, 15, 21), Color.WHITE, Color.parseColor("#A8A8AE"),
                     Color.argb(42, 255, 255, 255), Color.argb(52, 255, 255, 255), accent, Color.argb(100, 0, 0, 0))
         }
-        val (bgInt, titleInt, subInt, borderInt, trackInt, fillInt, shadowInt) = intArrayOf(
-            bg, title, sub, border, track, fill, shadow).map { it.toInt() }
+        val bgInt = cfg[0]
+        val titleInt = cfg[1]
+        val subInt = cfg[2]
+        val borderInt = cfg[3]
+        val trackInt = cfg[4]
+        val fillInt = cfg[5]
+        val shadowInt = cfg[6]
 
         c.save()
         c.translate(card.cx * w, card.cy * h)

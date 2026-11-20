@@ -281,18 +281,9 @@ fun StoryScreen(
                     Text("Mendeteksi objek…", fontSize = 11.5.sp, color = variant)
                 }
             }
-            if (noPerson) {
+            segError?.let { err ->
                 Text(
-                    "Objek orang tidak terdeteksi — kartu tampil di atas foto. Coba foto dengan orang lebih jelas.",
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = variant,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
-            }
-            if (segError != null) {
-                Text(
-                    segError,
+                    err,
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
                     color = MiuixTheme.colorScheme.error,

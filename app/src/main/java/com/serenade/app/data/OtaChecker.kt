@@ -19,7 +19,7 @@ object OtaChecker {
     private const val OWNER = "hrihq"
     private const val REPO = "serenade"
     private const val URL = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
-    private const val UA = "Serenade/$VERSION_NAME"
+    private const val UA = "Serenade"
 
     /** Status yang bisa dibaca layar. */
     sealed class Status {
@@ -51,7 +51,7 @@ object OtaChecker {
         try {
             val conn = URL(URL).openConnection() as HttpURLConnection
             conn.requestMethod = "GET"
-            conn.setRequestProperty("User-Agent", UA)
+            conn.setRequestProperty("User-Agent", "$UA/${currentVersion(context)}")
             conn.setRequestProperty("Accept", "application/vnd.github+json")
             conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             val code = conn.responseCode

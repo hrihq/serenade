@@ -47,8 +47,10 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -428,6 +430,7 @@ fun SettingsScreen(
                 var ota by remember { mutableStateOf<com.serenade.app.data.OtaChecker.Status>(com.serenade.app.data.OtaChecker.Status.UpToDate) }
                 var checking by remember { mutableStateOf(false) }
                 val context = LocalContext.current
+                val scope = rememberCoroutineScope()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -435,7 +438,7 @@ fun SettingsScreen(
                         .background(MiuixTheme.colorScheme.surfaceContainer)
                         .pressClickable(onClick = {
                             checking = true
-                            androidx.lifecycle.LifecycleCoroutineScope(MainLifecycleOwner.current?.lifecycle)?.launch {
+                            scope.launch {
                                 try { ota = com.serenade.app.data.OtaChecker.check(context) }
                                 finally { checking = false }
                             }
