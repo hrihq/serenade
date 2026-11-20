@@ -1,84 +1,98 @@
 # Serenade
 
-Music player Android dengan navbar **miuix Liquid Glass** (blur + refraksi lens,
-slider jelly yang bisa digeser) — streaming dari katalog **YouTube Music**,
-tanpa login.
+Pemutar musik Android dengan antarmuka **miuix Liquid Glass** (blur + refraksi
+lens, slider jelly yang bisa digeser), lirik sinkron, unduhan offline, recap
+ala story, dan widget layar utama. Tanpa akun, tanpa iklan.
 
-## Dari mana musiknya?
+![Beranda](docs/beranda.jpg)
+![Riwayat](docs/library.jpg)
+![Pengaturan & audio](docs/pengaturan.jpg)
 
-Terinspirasi Auralys (auralys.net). Hasil bongkar APK-nya: Auralys adalah
-rebrand **Metrolist** (open-source, MetrolistGroup/Metrolist). Musiknya bukan
-dari server rahasia — melainkan **YouTube Music via InnerTube API**
-(`music.youtube.com/youtubei/v1`), stream audio dari `googlevideo.com`.
+*(Tangkapan layar asli dari aplikasi; tema mengikuti warna aksen pilihan.)*
 
-Serenade memakai pipeline yang sama, diverifikasi live:
+## Dua varian APK
 
-- **Search / beranda / playlist / radio** → InnerTube client `WEB_REMIX`
-  (tanpa login, tanpa API key).
-- **URL stream** → [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor)
-  v0.27.1: player YouTube 2026 mengembalikan signature-cipher terobfuscasi VM +
-  parameter throttle `n`; NPE menjalankan decipher dari base.js asli via Rhino.
-  Hasil: direct URL itag 140/251, ~1.7 MB/s tanpa throttling.
-- **Lirik synced** → [lrclib.net](https://lrclib.net).
-- **Playback** → Media3 ExoPlayer + MediaSessionService (notifikasi media,
-  kontrol lockscreen/Bluetooth, audio focus, autoplay radio saat antrian habis).
+Repo ini menghasilkan **dua APK terpisah** — tidak digabung agar tampilan kaca
+tetap maksimal di perangkat baru dan tetap ringan di perangkat lama:
+
+| Varian | Android | Tampilan |
+|---|---|---|
+| `modern` | 13+ (minSdk 33) | Liquid glass penuh: blur, refraksi lens, animasi blur antar tab |
+| `legacy` | 10–12 (minSdk 29) | Permukaan solid tanpa efek kaca |
+
+Fitur dan sumber musik di kedua varian identik. Kode glass ada di
+`app/src/modern/`, padanan solidnya di `app/src/legacy/`; fitur bersama di
+`app/src/main/`.
 
 ## Fitur
 
-- 3 tab liquid glass: Beranda (rak YouTube Music), Cari, Library (favorit + riwayat)
-- Mini player glass + full player: artwork, seek, shuffle/repeat, antrian, lirik synced
-- Buka playlist/album dari beranda, putar semua / acak
-- Tema miuix: Monet (ikut wallpaper) atau aksen tetap, mode gelap/terang
-- Favorit & riwayat persisten (JSON lokal)
-- **Widget home screen 5 varian** (Small 2×2, Medium 4×1, Wide 4×2,
-  Compact pill 4×1, Now Playing 5×2): monochrome gelap, artwork sebagai
-  aksen, progress + waktu, kontrol prev/play/next/shuffle/repeat/cast —
-  tersambung langsung ke playback engine (RemoteViews, update 1 detik
-  saat memutar, hanya bila widget terpasang).
-- Login Google native (Authorization API → bottom sheet pilih akun asli),
-  cadangan kode TV tanpa setup.
+- **Katalog lengkap**: pencarian, beranda, playlist, radio, dan autoplay —
+  katalog YouTube Music lewat InnerTube (klien `WEB_REMIX`), URL audio
+  di-resolve dengan NewPipeExtractor.
+- **Sumber kedua (FLAC/hi-res)**: NetEase Cloud Music. Tanpa akun tersedia
+  MP3 320 kbps; dengan cookie akun VIP, kualitas lossless aktif.
+- **Lirik sinkron** dari lrclib.net: baris aktif membesar dengan glow lembut,
+  ketuk baris untuk melompat ke bagian lagu itu.
+- **Offline**: cache otomatis untuk lagu yang sering diputar (maks 60, LRU) dan
+  unduhan permanen. Tiga unduhan paralel di layanan latar depan, tetap jalan
+  saat aplikasi ditutup, bisa dilanjutkan dari posisi terakhir.
+- **Lagu lokal**: pindai audio perangkat (termasuk FLAC) dan putar bersama
+  antrean streaming.
+- **Recap / Wrapped**: periode bulan ini, tahun ini, atau sepanjang waktu,
+  dihitung dari menit mendengar sungguhan. Setiap slide lagu teratas memutar
+  lagunya, dan hasilnya bisa diekspor jadi gambar 1080×1920 untuk Instagram
+  Story atau WhatsApp.
+- **Widget 5 varian** (Small 2×2, Medium 4×1, Wide 4×2, Compact pill, Now
+  Playing 5×2): monochrome gelap, artwork sebagai aksen, equalizer bergerak,
+  fade saat ganti lagu — tersambung langsung ke engine pemutaran.
+- **Impor playlist** dari Spotify, YouTube Music, Apple Music, atau daftar teks
+  “Judul - Artis”; tiap lagu dicocokkan ke katalog lalu disimpan sebagai
+  playlist lokal.
+- **Tab Story**: tempel foto, tambahkan 3–5 lagu, atur posisi kartu — orang di
+  foto tampil di depan kartu (pemisahan kedalaman), ekspor 1080×1920.
+- **Personal**: “Sering Anda putar”, “Karena suka {artis}”, Daily Mix harian,
+  dan mood discovery (Santai, Semangat, Sedih, Fokus, Pesta, Romantis).
+- **Suara**: equalizer 5 band + preset, bass boost, virtualizer.
+- **Tampilan**: mode gelap/terang, warna aksen bebas, background gambar
+  pilihan sendiri dengan scrim adaptif.
 
-## Setup login Google (Google Cloud Console)
+## Arsitektur singkat
 
-Login native butuh aplikasi terdaftar di Google Cloud Console. Tanpa ini
-muncul error `UnregisteredOnApiConsole` — jalur **kode TV** tetap bisa dipakai.
-
-Yang harus dikonfigurasi (sekali):
-
-1. Buat project di https://console.cloud.google.com (atau pakai yang ada).
-2. **OAuth consent screen**: External; isi nama app + email; tambahkan akun
-   Google Anda sebagai **test user**; scope `https://www.googleapis.com/auth/youtube`.
-3. **Credentials → Create credentials → OAuth client ID → Android**:
-   - Package name: `com.serenade.app`
-   - SHA-1 certificate fingerprint (keystore tetap repo ini):
-     `F0:DE:CB:4C:72:FE:A5:E3:03:34:4B:6D:7A:33:14:46:C5:F3:A2:9D`
-4. **APIs & Services → Enable**: YouTube Data API v3.
-5. Tunggu beberapa menit propagasi, lalu coba "Lanjut dengan Google".
-
-Tidak ada client ID yang di-hardcode di kode: Authorization API mengenali
-aplikasi dari packageName + signature APK. Debug & release memakai keystore
-yang sama (`keystore/serenade.keystore`, alias `serenade`), jadi SHA-1 di atas
-berlaku untuk semua build.
-
-## Signing & update
-
-Semua build (debug/release, CI/lokal) ditandatangani **keystore tetap** di
-`keystore/serenade.keystore`. Akibatnya update bisa langsung install tanpa
-uninstall. (Build lama memakai debug key CI yang acak per build — signature
-tidak cocok, makanya dulu harus uninstall.) Instalasi pertama versi bertanda
-tangan baru masih perlu uninstall sekali dari build lama.
+- `data/InnerTube.kt` — klien katalog + parser.
+- `data/StreamResolver.kt` — resolusi URL audio (NewPipeExtractor + Rhino).
+- `data/NetEase.kt` — sumber kedua (protokol eapi, kualitas bertingkat).
+- `data/OfflineStore.kt`, `playback/DownloadService.kt` — unduhan & cache.
+- `playback/PlaybackEngine.kt`, `playback/PlaybackService.kt` — antrean,
+  smart queue, notifikasi media satu jalur.
+- `data/LibraryStore.kt`, `data/Stats.kt` — pustaka lokal + statistik dengar.
+- `ui/features/…` — beranda, cari, library, player, recap, story, importer.
+- `widget/` — lima varian widget + pembaru state.
 
 ## Build
 
-Tanpa JDK/SDK lokal — via GitHub Actions (JDK 17 Temurin, SDK 37 manual):
-push ke `main` → `assembleDebug` + `assembleRelease` → artifact APK.
+Tanpa JDK/SDK lokal — lewat GitHub Actions (JDK 17 Temurin, SDK 37 manual):
+push ke `main` menghasilkan `assembleModernRelease` + `assembleLegacyRelease`
+beserta artifact APK-nya. Secara lokal:
 
-Stack: AGP 9.2.1 / Gradle 9.4.1 / Kotlin 2.4.20, compileSdk 37, minSdk 33,
-miuix 0.9.4, kyant0/backdrop 2.0.1, Media3 1.8.0, Coil 2.7.0.
+```bash
+./gradlew :app:assembleModernRelease   # Android 13+
+./gradlew :app:assembleLegacyRelease   # Android 10–12
+```
+
+Stack: AGP 9.2.1 / Gradle 9.4.1 / Kotlin 2.4.20 · compileSdk 37 · miuix 0.9.4 ·
+kyant0/backdrop 2.0.1 · Media3 1.8.0 · Coil 2.7.0.
+
+## Signing & update
+
+Semua build (debug dan release, CI maupun lokal) ditandatangani **keystore
+tetap** di `keystore/serenade.keystore`, jadi APK baru bisa dipasang langsung
+menimpa versi lama tanpa uninstall dan tanpa kehilangan pustaka.
 
 ## Kredit
 
-- Investigasi sumber: APK Auralys 4.1.0 (sha256 011479a9…) = Metrolist.
-- [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0) — resolusi stream.
-- [miuix](https://github.com/miuix-kmp/miuix) + [kyant0/backdrop](https://github.com/Kyant0/AndroidLiquidGlass) — UI glass.
-- [lrclib](https://lrclib.net) — lirik.
+- [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0) — resolusi aliran audio.
+- [lrclib.net](https://lrclib.net) — lirik sinkron.
+- [miuix](https://github.com/miuix-kmp/miuix) + [kyant0/backdrop](https://github.com/Kyant0/AndroidLiquidGlass) — bahasa visual kaca.
+- [Media3](https://developer.android.com/media/media3) dan [Coil](https://github.com/coil-kt/coil) — pemutaran dan gambar.
+
+Musik dan hak ciptanya tetap milik pemegangnya masing-masing.

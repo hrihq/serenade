@@ -13,22 +13,30 @@ import kotlinx.coroutines.withContext
  * Menghasilkan mask alpha seukuran foto: piksel orang = opaque, latar =
  * transparan. Dipakai efek depth Story: foto → kartu → orang di depan.
  *
- * Mengembalikan null bila tidak ada orang terdeteksi / gagal.
+ * PENTING: getBuffer() = ByteBuffer berisi float confidence (nativeOrder),
+ * baca via getFloat() — BUKAN FloatBuffer.
+ *
+ * Hasil eksplisit (Ok / NoPerson / Error) supaya UI bisa menampilkan
+ * penyebab sebenarnya, bukan sekadar "tidak terdeteksi".
  */
 object DepthSegmenter {
 
-    suspend fun personMask(photo: Bitmap): Bitmap? = withContext(Dispatchers.IO) {
-        runCatching {
+    sealed class Result {
+        data class Ok(val mask: Bitmap) : Result()
+        data class NoPerson(val coveragePct: Float) : Result()
+        data class Error(val message: String) : Result()
+    }
+
+    suspend fun personMask(photo: Bitmap): Result = withContext(Dispatchers.IO) {
+        try {
             val options = SelfieSegmenterOptions.Builder()
                 .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
-                .enableRawSizeMask()
                 .build()
             val client = Segmentation.getClient(options)
             try {
-                val mask = Tasks.await(client.process(InputImage.fromBitmap(photo, 0)))
+                val mask = Tasks.await(client.process(InputImage.fromBitmap(photo, 0)), 30, TimeUnit.SECONDS)
                 val mw = mask.width
                 val mh = mask.height
-                // getBuffer() = ByteBuffer berisi float confidence (native order).
                 val buf: java.nio.ByteBuffer = mask.buffer
                 buf.order(java.nio.ByteOrder.nativeOrder())
                 val px = IntArray(mw * mh)
@@ -42,13 +50,20 @@ object DepthSegmenter {
                     if (a > 128) covered++
                     px[i] = (a shl 24) or 0x00FFFFFF
                 }
-                if (covered < px.size * 0.005) return@withContext null
+                val pct = covered * 100f / px.size
+                if (covered < px.size * 0.003) {
+                    return@withContext Result.NoPerson(pct)
+                }
                 val small = Bitmap.createBitmap(mw, mh, Bitmap.Config.ARGB_8888)
                 small.setPixels(px, 0, mw, 0, 0, mw, mh)
-                Bitmap.createScaledBitmap(small, photo.width, photo.height, true)
+                val scaled = if (mw == photo.width && mh == photo.height) small
+                else Bitmap.createScaledBitmap(small, photo.width, photo.height, true)
+                Result.Ok(scaled)
             } finally {
                 client.close()
             }
-        }.getOrNull()
+        } catch (e: Exception) {
+            Result.Error(e.message ?: e.javaClass.simpleName)
+        }
     }
 }

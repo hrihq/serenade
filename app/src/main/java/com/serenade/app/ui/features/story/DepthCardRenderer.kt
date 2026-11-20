@@ -62,6 +62,7 @@ object DepthCardRenderer {
         accent: Int,
         w: Int,
         h: Int,
+        cardStyle: Int = 0,
     ): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -69,7 +70,7 @@ object DepthCardRenderer {
         c.drawColor(Color.argb(46, 0, 0, 0))
         val s = w / 1080f
         for (card in cards) {
-            drawCard(c, card, arts[card.song.videoId], accent, s, w.toFloat(), h.toFloat())
+            drawCard(c, card, arts[card.song.videoId], accent, s, w.toFloat(), h.toFloat(), cardStyle)
         }
         if (person != null) {
             c.drawBitmap(Bitmap.createScaledBitmap(person, w, h, true), 0f, 0f, null)
@@ -97,9 +98,24 @@ object DepthCardRenderer {
         s: Float,
         w: Float,
         h: Float,
+        cardStyle: Int,
     ) {
-        val white = Color.WHITE
-        val gray = Color.parseColor("#A8A8AE")
+        val (bg, title, sub, border, track, fill, shadow) = when (cardStyle) {
+            1 -> // Glass: semi-transparent white card.
+                intArrayOf(Color.argb(72, 255, 255, 255), white, Color.parseColor("#D8D8DE"),
+                    Color.argb(92, 255, 255, 255), Color.argb(52, 255, 255, 255), white, Color.argb(80, 0, 0, 0))
+            2 -> // Clean: solid light card, dark text.
+                intArrayOf(Color.parseColor("#F4F4F6"), Color.parseColor("#121214"), Color.parseColor("#7A7A80"),
+                    Color.argb(30, 0, 0, 0), Color.argb(46, 0, 0, 0), Color.argb(120, 0, 0, 0), Color.argb(110, 0, 0, 0))
+            3 -> // Aksen: accent-colored card, white text.
+                intArrayOf(accent, white, Color.argb(220, 255, 255, 255), Color.argb(80, 255, 255, 255), white, white, Color.argb(90, 0, 0, 0))
+            else -> // Glow: current dark card.
+                intArrayOf(Color.argb(232, 15, 15, 21), white, Color.parseColor("#A8A8AE"),
+                    Color.argb(42, 255, 255, 255), Color.argb(52, 255, 255, 255), accent, Color.argb(100, 0, 0, 0))
+        }
+        val (bgInt, titleInt, subInt, borderInt, trackInt, fillInt, shadowInt) = intArrayOf(
+            bg, title, sub, border, track, fill, shadow).map { it.toInt() }
+
         c.save()
         c.translate(card.cx * w, card.cy * h)
         c.rotate(card.rot)
@@ -111,13 +127,13 @@ object DepthCardRenderer {
 
         // Bayangan jatuh → kesan melayang/3D.
         c.drawRoundRect(RectF(-hw + 12f, -hh + 22f, hw + 12f, hh + 22f), 38f, 38f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(100, 0, 0, 0) })
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = shadowInt })
         // Badan kartu.
         c.drawRoundRect(RectF(-hw, -hh, hw, hh), 38f, 38f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(232, 15, 15, 21) })
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bgInt })
         c.drawRoundRect(RectF(-hw, -hh, hw, hh), 38f, 38f,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(42, 255, 255, 255)
+                color = borderInt
                 style = Paint.Style.STROKE
                 strokeWidth = 2f
             })
@@ -125,7 +141,7 @@ object DepthCardRenderer {
         // Sampul.
         if (art != null) c.drawBitmap(rounded(art, 170, 26f), -hw + 32f, -85f, null)
         else c.drawRoundRect(RectF(-hw + 32f, -85f, -hw + 202f, 85f), 26f, 26f,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#2A2A30") })
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(30, 42, 42, 48) })
 
         fun paint(size: Float, color: Int, bold: Boolean = false): Paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -137,29 +153,29 @@ object DepthCardRenderer {
         fun ellip(text: String, p: Paint, maxW: Float): String =
             TextUtils.ellipsize(text, TextPaint(p), maxW, TextUtils.TruncateAt.END).toString()
 
-        val tp = paint(42f, white, bold = true)
+        val tp = paint(42f, titleInt, bold = true)
         c.drawText(ellip(card.song.title, tp, 430f), -hw + 232f, -22f, tp)
-        val ap = paint(28f, gray)
+        val ap = paint(28f, subInt)
         c.drawText(ellip(card.song.artist, ap, 430f), -hw + 232f, 24f, ap)
 
         // Heart.
-        heart(c, hw - 52f, -hh + 52f, 22f, accent)
+        heart(c, hw - 52f, -hh + 52f, 22f, fillInt)
 
         // Kontrol prev / play / next.
-        skip(c, -hw + 292f, 74f, 15f, gray, false)
-        play(c, -hw + 368f, 74f, 19f, white)
-        skip(c, -hw + 444f, 74f, 15f, gray, true)
+        skip(c, -hw + 292f, 74f, 15f, subInt, false)
+        play(c, -hw + 368f, 74f, 19f, fillInt)
+        skip(c, -hw + 444f, 74f, 15f, subInt, true)
 
         // Progress + waktu (posisi dummy 38%).
         val dur = if (card.song.durationSec > 0) card.song.durationSec else 225
         val pos = (dur * 0.38f).toInt()
-        val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(52, 255, 255, 255) }
-        c.drawRoundRect(RectF(-hw + 232f, 96f, hw - 40f, 104f), 4f, 4f, track)
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
+        val trackP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = trackInt }
+        c.drawRoundRect(RectF(-hw + 232f, 96f, hw - 40f, 104f), 4f, 4f, trackP)
+        val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillInt }
         val fw = (hw - 40f - (-hw + 232f)) * (pos.toFloat() / dur)
-        c.drawRoundRect(RectF(-hw + 232f, 96f, -hw + 232f + fw, 104f), 4f, 4f, fill)
-        c.drawCircle(-hw + 232f + fw, 100f, 10f, fill)
-        val tm = paint(22f, gray)
+        c.drawRoundRect(RectF(-hw + 232f, 96f, -hw + 232f + fw, 104f), 4f, 4f, fillP)
+        c.drawCircle(-hw + 232f + fw, 100f, 10f, fillP)
+        val tm = paint(22f, subInt)
         c.drawText("%d:%02d / %d:%02d".format(pos / 60, pos % 60, dur / 60, dur % 60), hw - 160f, 78f, tm)
 
         c.restore()

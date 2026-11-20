@@ -102,7 +102,7 @@ fun StoryScreen(
     var base by remember { mutableStateOf<Bitmap?>(null) }
     var person by remember { mutableStateOf<Bitmap?>(null) }
     var segmenting by remember { mutableStateOf(false) }
-    var noPerson by remember { mutableStateOf(false) }
+    var segError by remember { mutableStateOf<String?>(null) }
 
     val cards = remember { mutableStateListOf<DepthCardRenderer.CardItem>() }
     val arts = remember { mutableStateMapOf<String, Bitmap>() }
@@ -111,6 +111,8 @@ fun StoryScreen(
 
     var pickerOpen by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
+
+    var cardStyle by remember { mutableIntStateOf(0) } // 0=glow,1=glass,2=clean,3=accent
 
     val primary = MiuixTheme.colorScheme.primary
     val onSurface = MiuixTheme.colorScheme.onSurface
@@ -149,7 +151,7 @@ fun StoryScreen(
     LaunchedEffect(photoPath) {
         val path = photoPath
         if (path == null) {
-            base = null; person = null; noPerson = false
+            base = null; person = null; segError = null
             return@LaunchedEffect
         }
         segmenting = true
@@ -161,14 +163,21 @@ fun StoryScreen(
                 while (opts.outWidth / sample > 1400 || opts.outHeight / sample > 2400) sample *= 2
                 val decoded = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
                 val b = DepthCardRenderer.coverCrop(decoded, 1080, 1920)
-                val mask = DepthSegmenter.personMask(b)
-                Triple(b, mask?.let { DepthCardRenderer.personOverlay(b, it) }, mask == null)
+                val seg = DepthSegmenter.personMask(b)
+                when (seg) {
+                    is DepthSegmenter.Result.Ok -> Triple(b, DepthCardRenderer.personOverlay(b, seg.mask), null)
+                    is DepthSegmenter.Result.NoPerson -> Triple(
+                        b, null,
+                        "Objek orang tidak terdeteksi (${"%.1f".format(seg.coveragePct)}% luas). Coba foto dengan orang lebih jelas.",
+                    )
+                    is DepthSegmenter.Result.Error -> Triple(b, null, "Gagal segmentasi: ${seg.message}")
+                }
             }.getOrNull()
         }
         if (result != null) {
             base = result.first
             person = result.second
-            noPerson = result.third
+            segError = result.third
         }
         segmenting = false
     }
@@ -179,7 +188,7 @@ fun StoryScreen(
             .collect {
                 preview = withContext(Dispatchers.IO) {
                     runCatching {
-                        DepthCardRenderer.render(renderBase, person, cards.toList(), arts.toMap(), accent, 540, 960)
+                        DepthCardRenderer.render(renderBase, person, cards.toList(), arts.toMap(), accent, 540, 960, cardStyle)
                     }.getOrNull()
                 }
             }
@@ -281,7 +290,38 @@ fun StoryScreen(
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
-            Spacer(Modifier.height(14.dp))
+            if (segError != null) {
+                Text(
+                    segError,
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = MiuixTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+
+            // Templat kartu.
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                listOf("Glow", "Glass", "Clean", "Aksen").forEachIndexed { i, t ->
+                    Text(
+                        t,
+                        modifier = Modifier
+                            .padding(vertical = 3.dp)
+                            .clip(RoundedCornerShape(20))
+                            .background(if (cardStyle == i) primary else variant.copy(alpha = 0.25f))
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                            .pressClickable(onClick = { cardStyle = i }),
+                        fontSize = 10.5.sp,
+                        color = if (cardStyle == i) MiuixTheme.colorScheme.onPrimary else variant,
+                        fontWeight = if (cardStyle == i) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
+            }
+            Spacer(Modifier.height(10.dp))
 
             // Preview + drag.
             Box(
@@ -409,7 +449,7 @@ fun StoryScreen(
                             scope.launch {
                                 val bmp = withContext(Dispatchers.IO) {
                                     runCatching {
-                                        DepthCardRenderer.render(renderBase, person, cards.toList(), arts.toMap(), accent, 1080, 1920)
+                                        DepthCardRenderer.render(renderBase, person, cards.toList(), arts.toMap(), accent, 1080, 1920, cardStyle)
                                     }.getOrNull()
                                 }
                                 if (bmp != null) {

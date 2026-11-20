@@ -42,7 +42,13 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -419,6 +425,71 @@ fun SettingsScreen(
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AboutRow("Versi aplikasi", com.serenade.app.BuildConfig.VERSION_NAME)
+                var ota by remember { mutableStateOf<com.serenade.app.data.OtaChecker.Status>(com.serenade.app.data.OtaChecker.Status.UpToDate) }
+                var checking by remember { mutableStateOf(false) }
+                val context = LocalContext.current
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                        .pressClickable(onClick = {
+                            checking = true
+                            androidx.lifecycle.LifecycleCoroutineScope(MainLifecycleOwner.current?.lifecycle)?.launch {
+                                try { ota = com.serenade.app.data.OtaChecker.check(context) }
+                                finally { checking = false }
+                            }
+                        }),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (!checking) primary else variant.copy(alpha = 0.4f))
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            if (checking) "Memeriksa..." else "Periksa pembaruan",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (!checking) MiuixTheme.colorScheme.onPrimary else variant,
+                        )
+                    }
+                }
+                if (ota is com.serenade.app.data.OtaChecker.Status.UpdateAvailable) {
+                    val latest = ota as com.serenade.app.data.OtaChecker.Status.UpdateAvailable
+                    Text(
+                        "Terbaru: v${latest.latest}",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(primary.copy(alpha = 0.12f))
+                            .pressClickable(onClick = {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latest.htmlUrl)))
+                            }),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(primary)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                "Buka halaman release",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                }
             }
         }
 
