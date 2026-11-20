@@ -1,5 +1,6 @@
 package com.serenade.app.ui.features.home
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,7 +116,7 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
         ) {
-            item(key = "greeting") { GreetingHeader() }
+            item(key = "greeting") { Box(Modifier.animateItem()) { GreetingHeader() } }
 
             // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
             item(key = "artist-shelf") {
@@ -124,7 +125,7 @@ fun HomeScreen(
                 LaunchedEffect(artist) {
                     artistSongs = InnerTube.searchSongs(artist).take(12)
                 }
-                Column {
+                Column(Modifier.animateItem().animateContentSize()) {
                     SectionTitle("Lagu artis • $artist")
                     if (artistSongs.isNotEmpty()) {
                         LazyRow(
@@ -146,7 +147,7 @@ fun HomeScreen(
 
             // ── Mood discovery: chip mood → langsung putar mix ──
             item(key = "moods") {
-                Column {
+                Column(Modifier.animateItem()) {
                     SectionTitle("Mood discovery")
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
@@ -174,26 +175,30 @@ fun HomeScreen(
 
             if (favoritesCount > 0) {
                 item(key = "fav-quick") {
-                    FavoritesQuickCard(count = favoritesCount, onClick = onPlayFavorites)
+                    Box(Modifier.animateItem()) {
+                        FavoritesQuickCard(count = favoritesCount, onClick = onPlayFavorites)
+                    }
                 }
             }
 
             val feed = state.feed ?: return@LazyColumn
             itemsIndexed(feed.shelves, key = { _, s -> "shelf-${s.title}" }) { _, shelf ->
-                Spacer(Modifier.height(6.dp))
-                SectionTitle(shelf.title)
-                if (shelf.songs.isNotEmpty()) {
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        itemsIndexed(shelf.songs, key = { _, s -> "s-${s.videoId}" }) { index, song ->
-                            SongCard(
-                                song = song,
-                                onClick = { onPlaySongs(shelf.songs, index) },
-                                modifier = Modifier.animateItem(),
-                                index = index,
-                            )
+                Column(Modifier.animateItem()) {
+                    Spacer(Modifier.height(6.dp))
+                    SectionTitle(shelf.title)
+                    if (shelf.songs.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            itemsIndexed(shelf.songs, key = { _, s -> "s-${s.videoId}" }) { index, song ->
+                                SongCard(
+                                    song = song,
+                                    onClick = { onPlaySongs(shelf.songs, index) },
+                                    modifier = Modifier.animateItem(),
+                                    index = index,
+                                )
+                            }
                         }
                     }
                 }
