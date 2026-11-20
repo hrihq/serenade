@@ -196,6 +196,27 @@ class PlaybackEngine(
         rebuildOrder(keepCurrent = true)
     }
 
+    /** Hapus lagu dari antrian (geser baris ke kiri di layar Antrian). */
+    fun removeFromQueue(index: Int) {
+        val q = _queue.value
+        if (index !in q.indices) return
+        val wasCurrent = index == _index.value
+        val remaining = q.toMutableList().also { it.removeAt(index) }
+        if (remaining.isEmpty()) {
+            stop()
+            return
+        }
+        _queue.value = remaining
+        _index.value = when {
+            // Yang dihapus sedang diputar → lanjut ke lagu berikutnya di antrian.
+            wasCurrent -> index.coerceAtMost(remaining.lastIndex)
+            index < _index.value -> _index.value - 1
+            else -> _index.value
+        }
+        rebuildOrder(keepCurrent = true)
+        if (wasCurrent) playCurrent()
+    }
+
     /** Sisipkan lagu tepat setelah lagu yang sedang diputar. */
     fun playNext(song: Song) {
         val cur = currentSong

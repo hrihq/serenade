@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +38,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -56,6 +59,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -127,6 +133,7 @@ fun PlayerScreen(
     onToggleFavorite: () -> Unit,
     onJumpTo: (Int) -> Unit,
     onMoveInQueue: (Int, Int) -> Unit = { _, _ -> },
+    onRemoveFromQueue: (Int) -> Unit = {},
     slideDir: Int = 1,
     onAddToPlaylist: () -> Unit = {},
     onShareSong: () -> Unit = {},
@@ -247,7 +254,7 @@ fun PlayerScreen(
                         ) {
                             item {
                                 Text(
-                                    "Geser ikon di kiri untuk mengubah urutan — lagu berikutnya mengikuti urutan ini.",
+                                    "Geser ikon di kiri untuk mengubah urutan, geser baris ke kiri untuk menghapus.",
                                     fontSize = 11.5.sp,
                                     lineHeight = 16.sp,
                                     color = variant,
@@ -258,6 +265,47 @@ fun PlayerScreen(
                                 val current = index == queueIndex
                                 val dragging = index == dragIndex
                                 val myIndex by rememberUpdatedState(index)
+                                val dismiss = rememberSwipeToDismissBoxState(
+                                    confirmValueChange = { value ->
+                                        if (value == SwipeToDismissBoxValue.EndToStart) {
+                                            onRemoveFromQueue(index)
+                                            true
+                                        } else {
+                                            false
+                                        }
+                                    },
+                                )
+                                SwipeToDismissBox(
+                                    state = dismiss,
+                                    enableDismissFromStartToEnd = false,
+                                    backgroundContent = {
+                                        val p = dismiss.progress.coerceIn(0f, 1f)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(QueueRowHeight)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(MiuixTheme.colorScheme.error.copy(alpha = 0.16f * p))
+                                                .padding(horizontal = 18.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.End,
+                                        ) {
+                                            Icon(
+                                                Icons.Rounded.Delete,
+                                                contentDescription = "Hapus dari antrian",
+                                                tint = MiuixTheme.colorScheme.error.copy(alpha = p),
+                                                modifier = Modifier.size(19.dp),
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "Hapus",
+                                                color = MiuixTheme.colorScheme.error.copy(alpha = p),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            )
+                                        }
+                                    },
+                                ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -343,6 +391,7 @@ fun PlayerScreen(
                                         Text(s.artist, color = variant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
+                                }   // SwipeToDismissBox
                             }
                         }
                     }

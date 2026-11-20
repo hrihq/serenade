@@ -577,6 +577,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onToggleFavorite = { library.toggleFavorite(song) },
                     onJumpTo = engine::jumpTo,
                     onMoveInQueue = engine::moveInQueue,
+                    onRemoveFromQueue = engine::removeFromQueue,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
                     onShareSong = {
