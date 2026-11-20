@@ -288,6 +288,18 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Jaringan user kadang memblokir DNS youtube.com (error "Unable to resolve
   host") — bukan bug app; InnerTube pakai music.youtube.com.
 
+## Website (hrihq/serenade-site)
+
+- URL live: **https://hrihq.github.io/serenade-site/** (repo publik, Pages dari main/).
+- Lokal: `C:\Users\heri\serenade-site\index.html` (CSS+JS inline, tanpa build).
+- Deploy: push ke main → `.github/workflows/pages.yml` (upload-pages-artifact + deploy-pages).
+- APK TIDAK disimpan di repo: diunggah sebagai **release asset** dengan nama tetap
+  `serenade-modern.apk` / `serenade-legacy.apk` (tag versi, mis. v1.12). Halaman
+  memakai `releases/latest/download/<nama>` sehingga update versi cukup buat
+  release baru dengan dua nama file itu — link di situs tidak perlu diubah.
+- Saat ganti versi: perbarui angka versi di index.html (hero eyebrow, dl-facts),
+  FAQ bila ada fitur baru, lalu commit.
+
 ## Cara resume session baru
 
 1. Baca pos.md ini + `git -C C:\Users\heri\serenade log --oneline -8`.
