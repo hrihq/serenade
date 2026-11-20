@@ -161,10 +161,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = session?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
-            stopSelf()
-        }
+        // App di-swipe dari recent apps → musik HARUS berhenti.
+        // (Keluar app lewat home tidak memicu ini; playback latar tetap jalan.)
+        if (::engine.isInitialized) engine.stop()
+        stopSelf()
     }
 
     override fun onDestroy() {

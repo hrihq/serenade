@@ -1,14 +1,14 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.11 (2026-11-19).
+Terakhir diperbarui: v1.12 (2026-11-19).
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.11** (versionCode 15).
+- Versi saat ini: **1.12** (versionCode 16).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -101,7 +101,26 @@ Jangan tambahkan lagi login Google/TV kecuali user minta. Riwayat:
 Authorization API + device-flow TV dua-duanya gagal di jaringan user
 (DNS youtube.com diblokir + consent cancel). App sekarang tanpa akun.
 
-## Fitur v1.11 (terbaru)
+## Fitur v1.12 (terbaru)
+
+- **Fix swipe recent**: PlaybackService.onTaskRemoved dulu hanya stop
+  bila !playWhenReady → musik tetap jalan setelah app di-swipe. Sekarang
+  SELALU engine.stop() + stopSelf(). Keluar via home tetap background.
+- **Tab Story baru** (nav ke-4, ikon AutoAwesome): kartu musik melayang
+  dengan EFEK DEPTH — `data/DepthSegmenter.kt` (ML Kit Selfie
+  Segmentation 16.0.0-beta6, model bundled offline) menghasilkan mask
+  orang; render: foto → kartu → orang di depan (PorterDuff DST_IN).
+  `ui/features/story/DepthCardRenderer.kt` + `StoryScreen.kt`:
+  pilih foto, tambah 3–5 lagu (dialog cari InnerTube + lagu sedang
+  diputar), kartu BISA DI-DRAG (snapshotFlow posisi → preview live),
+  rotasi+bayangan = kesan 3D, slot default menyebar, ekspor 1080×1920.
+  Tanpa orang terdeteksi → kartu di atas foto + hint. Tanpa foto →
+  latar gradien gelap.
+- Tulisan "(gaya Spotify)" dihapus dari label settings cache otomatis.
+- Fitur kartu estetik v1.11 (AestheticCard*) DIHAPUS — digantikan tab
+  Story; tombol share player kembali ke kartu klasik SongShareImage.
+
+## Fitur v1.11
 
 - **Kartu estetik** (referensi gambar user: foto + floating player card):
   `ui/features/recap/AestheticCard.kt` (render Canvas 1080×1920) +

@@ -121,6 +121,7 @@ private enum class Tab(val title: String) {
     HOME("Beranda"),
     SEARCH("Cari"),
     LIBRARY("Library"),
+    STORY("Story"),
 }
 
 private sealed interface Overlay {
@@ -131,7 +132,6 @@ private sealed interface Overlay {
     data object Import : Overlay
     data object LocalMusic : Overlay
     data object NetEase : Overlay
-    data class ShareCard(val song: Song) : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -407,6 +407,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onOpenNetEase = { overlay = Overlay.NetEase },
                                         onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
+                                    Tab.STORY -> com.serenade.app.ui.features.story.StoryScreen(
+                                        currentSong = currentSong,
+                                        accent = shareAccent,
+                                        bottomPadding = bottomPad,
+                                    )
                                 }
                             }
                         }
@@ -530,6 +535,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Icons.Rounded.Home to Tab.HOME.title,
                                     Icons.Rounded.Search to Tab.SEARCH.title,
                                     Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
+                                    Icons.Rounded.AutoAwesome to Tab.STORY.title,
                                 ),
                                 selectedIndex = tab,
                                 onSelect = {
@@ -578,7 +584,13 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onJumpTo = engine::jumpTo,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
-                    onShareSong = { overlay = Overlay.ShareCard(song) },
+                    onShareSong = {
+                        val accent = shareAccent
+                        uiScope.launch {
+                            val bmp = runCatching { SongShareImage.render(context, song, accent) }.getOrNull()
+                            if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null, "${song.title} — ${song.artist}")
+                        }
+                    },
                 )
             }
         }
@@ -710,22 +722,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 onClose = { overlay = null },
                 onPlay = playSongs,
             )
-        }
-
-        // ── Overlay: kartu estetik (lagu + foto + template) ──
-        AnimatedVisibility(
-            visible = overlay is Overlay.ShareCard,
-            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
-            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
-        ) {
-            val current = lastOverlay
-            if (current is Overlay.ShareCard) {
-                com.serenade.app.ui.features.recap.AestheticCardScreen(
-                    song = current.song,
-                    accent = shareAccent,
-                    onClose = { overlay = null },
-                )
-            }
         }
 
         // ── Overlay: NetEase FLAC ──

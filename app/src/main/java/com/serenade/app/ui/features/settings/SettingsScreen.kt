@@ -335,7 +335,7 @@ fun SettingsScreen(
         SettingsSection(title = "Penyimpanan", icon = { Icon(Icons.Rounded.Storage, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp)) {
                 SwitchRow(
-                    "Cache otomatis (gaya Spotify)",
+                    "Cache otomatis",
                     "Lagu yang diputar otomatis tersimpan untuk offline — maks ${OfflineStore.MAX_AUTO} lagu, cache lama diganti. Unduhan manual tidak dihapus.",
                     autoCache,
                     offline::setAutoCache,
