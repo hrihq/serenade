@@ -11,8 +11,8 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 16
-        versionName = "1.12"
+        versionCode = 17
+        versionName = "1.13"
         vectorDrawables { useSupportLibrary = true }
         // ML Kit membawa native lib besar; hanya ARM (buang x86 emulator).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -94,9 +94,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.core:core-ktx:1.17.0")
-
-    // ── Depth efek Story: segmentasi orang on-device (model bundled, offline) ──
-    implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
 
     // ── MVVM ──
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")

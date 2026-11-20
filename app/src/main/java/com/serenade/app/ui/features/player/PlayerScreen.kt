@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -61,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,12 +77,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.serenade.app.data.Lyrics
@@ -94,6 +100,9 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class PlayerMode { Artwork, Lyrics, Queue }
+
+/** Tinggi baris antrian — dipakai untuk hitung posisi saat drag. */
+private val QueueRowHeight = 60.dp
 
 @Composable
 fun PlayerScreen(
@@ -117,6 +126,7 @@ fun PlayerScreen(
     onCycleRepeat: () -> Unit,
     onToggleFavorite: () -> Unit,
     onJumpTo: (Int) -> Unit,
+    onMoveInQueue: (Int, Int) -> Unit = { _, _ -> },
     slideDir: Int = 1,
     onAddToPlaylist: () -> Unit = {},
     onShareSong: () -> Unit = {},
@@ -227,39 +237,102 @@ fun PlayerScreen(
                         }
                     }
                     PlayerMode.Lyrics -> LyricsPanel(song = song, positionMs = positionMs, onSeek = onSeek)
-                    PlayerMode.Queue -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(vertical = 8.dp),
-                    ) {
-                        itemsIndexed(queue, key = { i, s -> "q-$i-${s.videoId}" }) { index, s ->
-                            val current = index == queueIndex
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(if (current) primary.copy(alpha = 0.12f) else Color.Transparent)
-                                    .clickable { onJumpTo(index) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
+                    PlayerMode.Queue -> {
+                        val rowPx = with(LocalDensity.current) { QueueRowHeight.toPx() }
+                        var dragIndex by remember { mutableStateOf(-1) }
+                        var dragDelta by remember { mutableFloatStateOf(0f) }
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(vertical = 8.dp),
+                        ) {
+                            item {
                                 Text(
-                                    text = "${index + 1}",
-                                    fontSize = 12.sp,
-                                    color = if (current) primary else variant,
-                                    modifier = Modifier.size(24.dp),
-                                    textAlign = TextAlign.Center,
+                                    "Geser ikon di kiri untuk mengubah urutan — lagu berikutnya mengikuti urutan ini.",
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp,
+                                    color = variant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 )
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        s.title,
-                                        color = if (current) primary else onSurface,
-                                        fontSize = 14.sp,
-                                        fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                            }
+                            itemsIndexed(queue, key = { _, s -> "q-${s.videoId}" }) { index, s ->
+                                val current = index == queueIndex
+                                val dragging = index == dragIndex
+                                val myIndex by rememberUpdatedState(index)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(QueueRowHeight)
+                                        .zIndex(if (dragging) 1f else 0f)
+                                        .graphicsLayer { translationY = if (dragging) dragDelta else 0f }
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(
+                                            when {
+                                                current -> primary.copy(alpha = 0.12f)
+                                                dragging -> variant.copy(alpha = 0.10f)
+                                                else -> Color.Transparent
+                                            },
+                                        )
+                                        .clickable(enabled = dragIndex < 0) { onJumpTo(index) }
+                                        .padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.DragHandle,
+                                        contentDescription = "Geser untuk mengubah urutan",
+                                        tint = if (dragging) primary else variant,
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .pointerInput(Unit) {
+                                                detectDragGestures(
+                                                    onDragStart = {
+                                                        dragIndex = myIndex
+                                                        dragDelta = 0f
+                                                    },
+                                                    onDrag = { change, d ->
+                                                        change.consume()
+                                                        dragDelta += d.y
+                                                        // Tukar posisi begitu geseran melewati
+                                                        // separuh tinggi baris tetangga.
+                                                        var from = dragIndex
+                                                        if (from >= 0) {
+                                                            while (dragDelta > rowPx * 0.6f && from < queue.lastIndex) {
+                                                                onMoveInQueue(from, from + 1)
+                                                                from++
+                                                                dragDelta -= rowPx
+                                                                dragIndex = from
+                                                            }
+                                                            while (dragDelta < -rowPx * 0.6f && from > 0) {
+                                                                onMoveInQueue(from, from - 1)
+                                                                from--
+                                                                dragDelta += rowPx
+                                                                dragIndex = from
+                                                            }
+                                                        }
+                                                    },
+                                                    onDragEnd = { dragIndex = -1; dragDelta = 0f },
+                                                    onDragCancel = { dragIndex = -1; dragDelta = 0f },
+                                                )
+                                            },
                                     )
-                                    Text(s.artist, color = variant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        text = "${index + 1}",
+                                        fontSize = 12.sp,
+                                        color = if (current) primary else variant,
+                                        modifier = Modifier.size(22.dp),
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            s.title,
+                                            color = if (current) primary else onSurface,
+                                            fontSize = 14.sp,
+                                            fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(s.artist, color = variant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                             }
                         }

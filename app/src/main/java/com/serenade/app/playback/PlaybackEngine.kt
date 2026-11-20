@@ -177,6 +177,45 @@ class PlaybackEngine(
         rebuildOrder(keepCurrent = true)
     }
 
+    /** Pindahkan lagu di antrian (drag di layar Antrian). */
+    fun moveInQueue(from: Int, to: Int) {
+        val q = _queue.value
+        if (from !in q.indices || to !in q.indices || from == to) return
+        val m = q.toMutableList()
+        val moved = m.removeAt(from)
+        m.add(to, moved)
+        val cur = _index.value
+        // Indeks lagu yang sedang diputar ikut bergeser saat ditimpa.
+        _index.value = when {
+            cur == from -> to
+            from < cur && to >= cur -> cur - 1
+            from > cur && to <= cur -> cur + 1
+            else -> cur
+        }
+        _queue.value = m
+        rebuildOrder(keepCurrent = true)
+    }
+
+    /** Sisipkan lagu tepat setelah lagu yang sedang diputar. */
+    fun playNext(song: Song) {
+        val cur = currentSong
+        if (cur == null || _queue.value.isEmpty()) { playSong(song); return }
+        val m = _queue.value.toMutableList()
+        m.removeAll { it.videoId == song.videoId }
+        val curAt = m.indexOfFirst { it.videoId == cur.videoId }.coerceAtLeast(0)
+        m.add((curAt + 1).coerceAtMost(m.size), song)
+        _queue.value = m
+        _index.value = m.indexOfFirst { it.videoId == cur.videoId }.coerceAtLeast(0)
+        rebuildOrder(keepCurrent = true)
+        // Shuffle aktif sekalipun: lagu baru tetap dipaksa jadi yang berikutnya.
+        val inserted = m.indexOfFirst { it.videoId == song.videoId }
+        val at = order.indexOf(_index.value)
+        if (inserted >= 0 && at >= 0) {
+            order = order.toMutableList().also { o -> o.remove(inserted); o.add(at + 1, inserted) }
+        }
+        prefetchNext()
+    }
+
     fun jumpTo(index: Int) {
         if (index !in _queue.value.indices) return
         _index.value = index

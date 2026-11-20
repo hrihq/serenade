@@ -468,6 +468,46 @@ fun SettingsScreen(
                         color = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 2.dp),
                     )
+                    var dlStatus by remember { mutableStateOf<String?>(null) }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(if (dlStatus == null) primary else variant.copy(alpha = 0.4f))
+                            .pressClickable(onClick = {
+                                if (dlStatus == null) {
+                                    dlStatus = "Menyiapkan unduhan..."
+                                    scope.launch {
+                                        dlStatus = com.serenade.app.data.ApkInstaller.downloadAndInstall(
+                                            context = context,
+                                            url = latest.apkUrl,
+                                        ) { pct -> dlStatus = "Mengunduh... $pct%" }
+                                    }
+                                }
+                            }),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            Text(
+                                dlStatus ?: "Unduh & pasang v${latest.latest}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (dlStatus == null) {
+                                    MiuixTheme.colorScheme.onPrimary
+                                } else {
+                                    MiuixTheme.colorScheme.onSurface
+                                },
+                            )
+                        }
+                    }
+                    // Bila unduhan gagal, pesannya muncul di sini (status = teks error).
+                    if (dlStatus != null && (dlStatus!!.startsWith("Gagal") || dlStatus!!.startsWith("Unduhan gagal") || dlStatus!!.startsWith("Tidak bisa") || dlStatus!!.startsWith("Berkas"))) {
+                        Text(
+                            dlStatus!!,
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
                     Row(
                         Modifier
                             .fillMaxWidth()

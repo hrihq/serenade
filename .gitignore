@@ -12,3 +12,11 @@ local.properties
 .kotlin/
 
 apk/
+
+# APK hasil unduhan lokal dari CI + dump debug
+apk-*/
+rerun.json
+search.json
+sr.json
+uhr.json
+web.html

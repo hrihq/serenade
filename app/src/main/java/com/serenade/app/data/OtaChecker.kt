@@ -17,7 +17,8 @@ import java.net.URL
 object OtaChecker {
 
     private const val OWNER = "hrihq"
-    private const val REPO = "serenade"
+    // APK dipublikasikan di release repo situs (serenade-modern.apk / serenade-legacy.apk).
+    private const val REPO = "serenade-site"
     private const val URL = "https://api.github.com/repos/$OWNER/$REPO/releases/latest"
     private const val UA = "Serenade"
 
@@ -28,6 +29,7 @@ object OtaChecker {
             val latest: String,
             val changelog: String,
             val htmlUrl: String,
+            val apkUrl: String,
         ) : Status()
     }
 
@@ -59,13 +61,14 @@ object OtaChecker {
             val json = conn.inputStream.reader(Charsets.UTF_8).readText()
             val root = JSONObject(json)
             val tag = root.optString("tag_name", "")
+            val apk = pickApk(root.optJSONArray("assets"))
             val html = root.optString("html_url", "")
             val body = root.optString("body", "")
             if (tag.isEmpty()) return@withContext Status.UpToDate
             val latest = normalize(tag)
             val current = currentVersion(context)
             return@withContext if (compare(latest, current) > 0) {
-                Status.UpdateAvailable(latest, body.trim().ifEmpty { "Rilis $latest" }, html)
+                Status.UpdateAvailable(latest, body.trim().ifEmpty { "Rilis $latest" }, html, apk.ifEmpty { html })
             } else {
                 Status.UpToDate
             }
@@ -74,6 +77,25 @@ object OtaChecker {
             // ditampilkan, jangan bunyi exception ke layar.
             Status.UpToDate
         }
+    }
+
+    /**
+     * Pilih berkas APK yang cocok dengan perangkat: varian kaca untuk Android 13+,
+     * varian solid untuk 10–12. Jatuh ke APK pertama bila nama tak dikenal.
+     */
+    private fun pickApk(assets: org.json.JSONArray?): String {
+        if (assets == null) return ""
+        val wanted = if (android.os.Build.VERSION.SDK_INT >= 33) "serenade-modern.apk" else "serenade-legacy.apk"
+        var first = ""
+        for (i in 0 until assets.length()) {
+            val a = assets.optJSONObject(i) ?: continue
+            val name = a.optString("name", "")
+            val url = a.optString("browser_download_url", "")
+            if (!name.endsWith(".apk", ignoreCase = true)) continue
+            if (first.isEmpty()) first = url
+            if (name.equals(wanted, ignoreCase = true)) return url
+        }
+        return first
     }
 
     private fun currentVersion(context: Context): String {

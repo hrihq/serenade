@@ -122,7 +122,6 @@ private enum class Tab(val title: String) {
     HOME("Beranda"),
     SEARCH("Cari"),
     LIBRARY("Library"),
-    STORY("Story"),
 }
 
 private sealed interface Overlay {
@@ -408,11 +407,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onOpenNetEase = { overlay = Overlay.NetEase },
                                         onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
-                                    Tab.STORY -> com.serenade.app.ui.features.story.StoryScreen(
-                                        currentSong = currentSong,
-                                        accent = shareAccent,
-                                        bottomPadding = bottomPad,
-                                    )
                                 }
                             }
                         }
@@ -536,7 +530,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Icons.Rounded.Home to Tab.HOME.title,
                                     Icons.Rounded.Search to Tab.SEARCH.title,
                                     Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
-                                    Icons.Rounded.PhotoCamera to Tab.STORY.title,
                                 ),
                                 selectedIndex = tab,
                                 onSelect = {
@@ -583,6 +576,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onCycleRepeat = engine::cycleRepeat,
                     onToggleFavorite = { library.toggleFavorite(song) },
                     onJumpTo = engine::jumpTo,
+                    onMoveInQueue = engine::moveInQueue,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
                     onShareSong = {
@@ -791,6 +785,14 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 },
                 onCreateNew = { createPlaylistMode = true },
                 onDismiss = { addSongTarget = null; songMenuPlaylist = null },
+                onPlayNext = {
+                    engine.playNext(addTarget)
+                    addSongTarget = null
+                },
+                onAddToQueue = {
+                    engine.appendToQueue(listOf(addTarget))
+                    addSongTarget = null
+                },
                 onRemove = songMenuPlaylist?.let { pl ->
                     {
                         library.removeFromPlaylist(pl.id, addTarget.videoId)
