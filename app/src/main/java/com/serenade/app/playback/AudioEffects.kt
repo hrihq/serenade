@@ -4,7 +4,6 @@ import android.content.Context
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,12 +61,12 @@ class AudioEffects(context: Context) {
             }
         })
         val id = player.audioSessionId
-        if (id != C.AUDIO_SESSION_ID_GENERATE) bind(id)
+        if (id > 0) bind(id)
     }
 
     private fun bind(sessionId: Int) {
         release()
-        if (sessionId == C.AUDIO_SESSION_ID_GENERATE || sessionId == 0) return
+        if (sessionId <= 0) return
         runCatching {
             val eq = Equalizer(0, sessionId)
             equalizer = eq
