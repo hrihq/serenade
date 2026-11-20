@@ -25,12 +25,15 @@ import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
@@ -51,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenade.app.data.NetEase
 import com.serenade.app.data.OfflineStore
 import com.serenade.app.playback.AudioEffects
 import com.serenade.app.ui.components.pressClickable
@@ -289,6 +293,59 @@ fun SettingsScreen(
                     ) {
                         Text("Hapus semua unduhan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.error)
                     }
+                }
+            }
+        }
+
+        // ── NetEase: sumber FLAC/hi-res ──
+        SettingsSection(title = "NetEase (FLAC)", icon = { Icon(Icons.Rounded.HighQuality, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Sumber FLAC & hi-res dari NetEase Cloud Music. Butuh cookie MUSIC_U akun VIP — tanpa cookie dapat MP3 320k. Cari lagunya di Library → NetEase FLAC.",
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = variant,
+                )
+                Spacer(Modifier.height(10.dp))
+                var neCookie by remember { mutableStateOf(NetEase.musicU()) }
+                var neSaved by remember { mutableStateOf(false) }
+                OutlinedTextField(
+                    value = neCookie,
+                    onValueChange = { neCookie = it; neSaved = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("MUSIC_U=… (tempel cookie atau nilainya)", fontSize = 12.5.sp, color = variant) },
+                    minLines = 2,
+                    maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = primary,
+                        unfocusedBorderColor = variant.copy(alpha = 0.3f),
+                        focusedTextColor = onSurface,
+                        unfocusedTextColor = onSurface,
+                        cursorColor = primary,
+                    ),
+                    textStyle = androidx.compose.ui.text.TextStyle(fontSize = 12.5.sp),
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(primary)
+                            .pressClickable(onClick = { NetEase.setMusicU(neCookie); neCookie = NetEase.musicU(); neSaved = true })
+                            .padding(horizontal = 18.dp, vertical = 9.dp),
+                    ) {
+                        Text("Simpan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onPrimary)
+                    }
+                    Text(
+                        when {
+                            neSaved -> "Tersimpan"
+                            NetEase.hasCookie() -> "Cookie aktif"
+                            else -> "Belum ada cookie"
+                        },
+                        fontSize = 12.sp,
+                        color = if (neSaved || NetEase.hasCookie()) primary else variant,
+                    )
                 }
             }
         }

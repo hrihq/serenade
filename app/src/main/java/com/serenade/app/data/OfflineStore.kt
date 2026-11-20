@@ -190,8 +190,16 @@ class OfflineStore(private val context: Context) {
     fun deleteAll() = delete(_saved.value.keys.toList())
 
     private suspend fun downloadOne(song: Song, onFraction: (Float) -> Unit): Unit = withContext(Dispatchers.IO) {
-        val stream = StreamResolver.resolve(song.videoId)
-        val ext = if (stream.mimeType.contains("webm")) "webm" else "m4a"
+        val stream = if (song.videoId.startsWith("ne:")) {
+            NetEase.resolve(song.videoId.removePrefix("ne:"))
+        } else {
+            StreamResolver.resolve(song.videoId)
+        }
+        val ext = when {
+            stream.mimeType.contains("flac") -> "flac"
+            stream.mimeType.contains("webm") -> "webm"
+            else -> "m4a"
+        }
         val target = File(dir, "${song.videoId}.$ext")
         val part = File(dir, "${song.videoId}.$ext.part")
         // Resume: bila ada .part dari percobaan sebelumnya, minta Range.

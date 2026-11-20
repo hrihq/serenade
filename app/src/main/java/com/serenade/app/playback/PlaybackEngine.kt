@@ -196,9 +196,15 @@ class PlaybackEngine(
             try {
                 // Mode offline: file lokal menang — tanpa resolve, tanpa jaringan.
                 // Lagu lokal perangkat (FLAC dll): langsung dari content URI.
+                // Lagu NetEase (ne:<id>): resolve via eapi (FLAC bila VIP).
                 val local = offline.fileFor(song.videoId)
                 val deviceUri = song.localUri.takeIf { it.isNotBlank() }
-                val stream = if (local == null && deviceUri == null) StreamResolver.resolve(song.videoId) else null
+                val neId = song.videoId.takeIf { it.startsWith("ne:") }?.removePrefix("ne:")
+                val stream = when {
+                    local != null || deviceUri != null -> null
+                    neId != null -> com.serenade.app.data.NetEase.resolve(neId)
+                    else -> StreamResolver.resolve(song.videoId)
+                }
                 consecutiveFailures = 0
                 val item = MediaItem.Builder()
                     .setUri(
@@ -247,7 +253,15 @@ class PlaybackEngine(
         val nextIdx = peekNextIndex() ?: return
         val song = _queue.value.getOrNull(nextIdx) ?: return
         if (offline.fileFor(song.videoId) != null || song.localUri.isNotBlank()) return
-        scope.launch { runCatching { StreamResolver.resolve(song.videoId) } }
+        scope.launch {
+            runCatching {
+                if (song.videoId.startsWith("ne:")) {
+                    com.serenade.app.data.NetEase.resolve(song.videoId.removePrefix("ne:"))
+                } else {
+                    StreamResolver.resolve(song.videoId)
+                }
+            }
+        }
     }
 
     private fun rebuildOrder(keepCurrent: Boolean) {

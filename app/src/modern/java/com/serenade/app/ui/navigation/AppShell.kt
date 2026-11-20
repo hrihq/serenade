@@ -130,6 +130,7 @@ private sealed interface Overlay {
     data object History : Overlay
     data object Import : Overlay
     data object LocalMusic : Overlay
+    data object NetEase : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -385,6 +386,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onOpenHistory = { overlay = Overlay.History },
                                         onOpenImport = { overlay = Overlay.Import },
                                         onOpenLocalMusic = { overlay = Overlay.LocalMusic },
+                                        onOpenNetEase = { overlay = Overlay.NetEase },
                                         onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
                                 }
@@ -684,6 +686,23 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 isPlaying = isPlaying,
                 onClose = { overlay = null },
                 onPlay = playSongs,
+            )
+        }
+
+        // ── Overlay: NetEase FLAC ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.NetEase,
+            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
+            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
+        ) {
+            com.serenade.app.ui.features.netease.NetEaseScreen(
+                currentVideoId = currentSong?.videoId,
+                isPlaying = isPlaying,
+                favorites = favIds,
+                onClose = { overlay = null },
+                onPlay = playSongs,
+                onToggleFavorite = toggleFav,
+                onMore = { addSongTarget = it; songMenuPlaylist = null },
             )
         }
 

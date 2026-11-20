@@ -1,14 +1,14 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.9 (2026-11-19).
+Terakhir diperbarui: v1.10 (2026-11-19).
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.9** (versionCode 12).
+- Versi saat ini: **1.10** (versionCode 13).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -101,7 +101,27 @@ Jangan tambahkan lagi login Google/TV kecuali user minta. Riwayat:
 Authorization API + device-flow TV dua-duanya gagal di jaringan user
 (DNS youtube.com diblokir + consent cancel). App sekarang tanpa akun.
 
-## Fitur v1.9 (terbaru)
+## Fitur v1.10 (terbaru)
+
+- **Sumber NetEase Cloud Music (FLAC/hi-res)** — `data/NetEase.kt`,
+  port protokol eapi dari Music163Api-Go (XiaoMengXinX), TERVERIFIKASI
+  live (search/detail/url code 200):
+  - eapi: payload `path-36cd479b6b5-{json}-36cd479b6b5-{md5}`,
+    AES-128-ECB key `e82ckenh8dichen8` → hex kapital → POST
+    `music.163.com/eapi/<path>` body `params=…`; cookie os=Android,
+    appver=9.3.40, deviceId, MUSIC_U (VIP) atau MUSIC_A anonim.
+  - search `/api/v1/search/song/get` + artwork batch
+    `/api/v3/song/detail`; stream `/api/song/enhance/player/url/v1`
+    level hires→lossless→higher→standard (fallback otomatis).
+  - **FLAC butuh cookie MUSIC_U akun VIP** (Pengaturan → NetEase,
+    terima tempelan cookie utuh). Tanpa cookie: MP3 320k (terverifikasi).
+  - UI: Library → kartu "NetEase FLAC" → NetEaseScreen (cari, putar
+    semua, favorit, titik tiga = opsi lagu termasuk unduh offline).
+  - videoId "ne:<id>"; PlaybackEngine & OfflineStore cabang ne: →
+    NetEase.resolve; unduhan FLAC ext .flac; cache URL 20 menit.
+  - Referensi: github.com/XiaoMengXinX/Music163bot-Go + Music163Api-Go.
+
+## Fitur v1.9
 
 - **Equalizer + Bass Boost + Virtualizer** (`playback/AudioEffects.kt`):
   efek audio sistem terikat audio session ExoPlayer (re-bind otomatis via
