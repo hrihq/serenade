@@ -68,6 +68,116 @@ fun LibraryScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
     ) {
+        // ── Playlist lokal ──
+        item(key = "pl-head") { SectionTitle("Playlist") }
+        item(key = "pl-row") {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item(key = "pl-create") {
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .pressClickable(onCreatePlaylist),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier
+                                .size(112.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = "Buat playlist",
+                                tint = MiuixTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp),
+                            )
+                        }
+                        Text(
+                            "Buat baru",
+                            modifier = Modifier.padding(top = 7.dp),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                itemsIndexed(playlists, key = { i, p -> "pl-$i-${p.id}" }) { _, pl ->
+                    Column(
+                        modifier = Modifier
+                            .width(112.dp)
+                            .pressClickable(onClick = { onOpenLocalPlaylist(pl.id) }),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(112.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(MiuixTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val cover = pl.coverPath
+                            val firstThumb = pl.songs.firstOrNull()?.thumbnail.orEmpty()
+                            when {
+                                cover.isNotBlank() -> coil.compose.AsyncImage(
+                                    model = java.io.File(cover),
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                firstThumb.isNotBlank() -> coil.compose.AsyncImage(
+                                    model = firstThumb,
+                                    contentDescription = null,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                else -> Icon(
+                                    Icons.Rounded.QueueMusic,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.size(38.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            pl.name,
+                            modifier = Modifier.padding(top = 7.dp),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "${pl.songs.size} lagu",
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+        }
+
+        // ── Favorit ──
+        item(key = "fav-header") { SectionTitle("Favorit (${favorites.size})") }
+        if (favorites.isEmpty()) {
+            item(key = "fav-empty") { EmptyState("Belum ada favorit — ketuk ikon hati di lagu mana pun") }
+        } else {
+            itemsIndexed(favorites, key = { i, s -> "fav-$i-${s.videoId}" }) { index, song ->
+                SongRow(
+                    song = song,
+                    isCurrent = song.videoId == currentVideoId,
+                    isPlaying = isPlaying,
+                    isFavorite = true,
+                    onClick = { onPlay(favorites, index) },
+                    onToggleFavorite = { onToggleFavorite(song) },
+                    onMore = { onMore(song) },
+                )
+            }
+        }
+
         // ── Recap pendengaran ──
         item(key = "recap-card") {
             Row(
@@ -256,116 +366,6 @@ fun LibraryScreen(
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-
-        // ── Playlist lokal ──
-        item(key = "pl-head") { SectionTitle("Playlist") }
-        item(key = "pl-row") {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "pl-create") {
-                    Column(
-                        modifier = Modifier
-                            .width(112.dp)
-                            .pressClickable(onCreatePlaylist),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Box(
-                            Modifier
-                                .size(112.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(MiuixTheme.colorScheme.surfaceContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Add,
-                                contentDescription = "Buat playlist",
-                                tint = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.size(32.dp),
-                            )
-                        }
-                        Text(
-                            "Buat baru",
-                            modifier = Modifier.padding(top = 7.dp),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-                itemsIndexed(playlists, key = { i, p -> "pl-$i-${p.id}" }) { _, pl ->
-                    Column(
-                        modifier = Modifier
-                            .width(112.dp)
-                            .pressClickable(onClick = { onOpenLocalPlaylist(pl.id) }),
-                    ) {
-                        Box(
-                            Modifier
-                                .size(112.dp)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(MiuixTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            val cover = pl.coverPath
-                            val firstThumb = pl.songs.firstOrNull()?.thumbnail.orEmpty()
-                            when {
-                                cover.isNotBlank() -> coil.compose.AsyncImage(
-                                    model = java.io.File(cover),
-                                    contentDescription = null,
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                firstThumb.isNotBlank() -> coil.compose.AsyncImage(
-                                    model = firstThumb,
-                                    contentDescription = null,
-                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                else -> Icon(
-                                    Icons.Rounded.QueueMusic,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(38.dp),
-                                )
-                            }
-                        }
-                        Text(
-                            pl.name,
-                            modifier = Modifier.padding(top = 7.dp),
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            "${pl.songs.size} lagu",
-                            fontSize = 11.5.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                    }
-                }
-            }
-        }
-
-        // ── Favorit ──
-        item(key = "fav-header") { SectionTitle("Favorit (${favorites.size})") }
-        if (favorites.isEmpty()) {
-            item(key = "fav-empty") { EmptyState("Belum ada favorit — ketuk ikon hati di lagu mana pun") }
-        } else {
-            itemsIndexed(favorites, key = { i, s -> "fav-$i-${s.videoId}" }) { index, song ->
-                SongRow(
-                    song = song,
-                    isCurrent = song.videoId == currentVideoId,
-                    isPlaying = isPlaying,
-                    isFavorite = true,
-                    onClick = { onPlay(favorites, index) },
-                    onToggleFavorite = { onToggleFavorite(song) },
-                    onMore = { onMore(song) },
                 )
             }
         }

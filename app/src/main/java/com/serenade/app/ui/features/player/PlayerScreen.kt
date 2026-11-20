@@ -262,8 +262,17 @@ fun PlayerScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(QueueRowHeight)
+                                        .animateItem()
                                         .zIndex(if (dragging) 1f else 0f)
-                                        .graphicsLayer { translationY = if (dragging) dragDelta else 0f }
+                                        .graphicsLayer {
+                                            translationY = if (dragging) dragDelta else 0f
+                                            val lifted = if (dragging) 1.03f else 1f
+                                            scaleX = lifted
+                                            scaleY = lifted
+                                            shape = RoundedCornerShape(12.dp)
+                                            shadowElevation = if (dragging) 14.dp.toPx() else 0f
+                                            alpha = if (dragging) 0.98f else 1f
+                                        }
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(
                                             when {
@@ -379,6 +388,7 @@ fun PlayerScreen(
                     }
                 }
                 AnimatedLikeButton(
+                    songKey = song.videoId,
                     isFavorite = isFavorite,
                     onClick = onToggleFavorite,
                 )

@@ -429,6 +429,7 @@ fun SettingsScreen(
                 AboutRow("Versi aplikasi", com.serenade.app.BuildConfig.VERSION_NAME)
                 var ota by remember { mutableStateOf<com.serenade.app.data.OtaChecker.Status>(com.serenade.app.data.OtaChecker.Status.UpToDate) }
                 var checking by remember { mutableStateOf(false) }
+                var checked by remember { mutableStateOf(false) }
                 val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 Row(
@@ -440,7 +441,7 @@ fun SettingsScreen(
                             checking = true
                             scope.launch {
                                 try { ota = com.serenade.app.data.OtaChecker.check(context) }
-                                finally { checking = false }
+                                finally { checking = false; checked = true }
                             }
                         }),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -458,6 +459,14 @@ fun SettingsScreen(
                             color = if (!checking) MiuixTheme.colorScheme.onPrimary else variant,
                         )
                     }
+                }
+                if (checked && ota is com.serenade.app.data.OtaChecker.Status.UpToDate) {
+                    Text(
+                        "Belum tersedia update — v${com.serenade.app.BuildConfig.VERSION_NAME} " +
+                            "masih versi terbaru.",
+                        fontSize = 12.5.sp,
+                        color = variant,
+                    )
                 }
                 if (ota is com.serenade.app.data.OtaChecker.Status.UpdateAvailable) {
                     val latest = ota as com.serenade.app.data.OtaChecker.Status.UpdateAvailable

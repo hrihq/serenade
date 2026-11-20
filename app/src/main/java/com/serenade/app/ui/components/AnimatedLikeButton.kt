@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,26 +47,23 @@ fun AnimatedLikeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     iconSize: Dp = 26.dp,
+    songKey: Any? = null,
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val haptic = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
 
-    var prev by remember { mutableStateOf(isFavorite) }
-    val burst = remember { Animatable(0f) }
-    val scale = remember { Animatable(1f) }
+    // Animasi DI-RESET tiap lagu berubah (remember(songKey)) dan hanya dipicu oleh
+    // ketukan pengguna, bukan oleh perubahan state. Dengan begitu hati tidak pernah
+    // tertinggal dalam keadaan membesar saat lagu diganti cepat.
+    val burst = remember(songKey) { Animatable(0f) }
+    val scale = remember(songKey) { Animatable(1f) }
 
-    LaunchedEffect(isFavorite) {
-        if (isFavorite && !prev) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            launch {
-                scale.animateTo(1.35f, spring(dampingRatio = 0.4f, stiffness = 900f))
-                scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f))
-            }
-            burst.snapTo(0f)
-            burst.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
-        }
-        prev = isFavorite
+    LaunchedEffect(songKey) {
+        // Jaga-jaga: pastikan nilai dasar saat pindah lagu.
+        scale.snapTo(1f)
+        burst.snapTo(0f)
     }
 
     val tint by animateColorAsState(
@@ -78,7 +76,27 @@ fun AnimatedLikeButton(
         modifier = modifier
             .size(iconSize + 22.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .clickable {
+                val becomingFavorite = !isFavorite
+                onClick()
+                if (becomingFavorite) {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    scope.launch {
+                        try {
+                            launch {
+                                burst.snapTo(0f)
+                                burst.animateTo(1f, tween(520, easing = FastOutSlowInEasing))
+                            }
+                            scale.animateTo(1.35f, spring(dampingRatio = 0.4f, stiffness = 900f))
+                            scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 400f))
+                        } finally {
+                            // Dibatalkan (ganti lagu / ketuk cepat) → kembalikan ke dasar.
+                            scale.snapTo(1f)
+                            burst.snapTo(0f)
+                        }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.matchParentSize()) {
