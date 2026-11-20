@@ -38,7 +38,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +52,6 @@ import com.serenade.app.data.Song
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.SongRow
 import com.serenade.app.ui.components.pressClickable
-import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Layar playlist buatan pengguna: putar, acak, unduh offline, ganti nama, hapus. */
@@ -74,9 +72,9 @@ fun LocalPlaylistScreen(
     onSetCover: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
     val saved by offline.saved.collectAsState()
     val batch by offline.progress.collectAsState()
+    val lastError by offline.lastError.collectAsState()
     val savedCount = playlist.songs.count { it.videoId in saved.keys }
     val allSaved = playlist.songs.isNotEmpty() && savedCount == playlist.songs.size
 
@@ -246,47 +244,71 @@ fun LocalPlaylistScreen(
                 item(key = "offline") {
                     val b = batch
                     val downloading = b != null
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(bottom = 6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                if (allSaved) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (allSaved) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                )
+                                .pressClickable(onClick = {
+                                    when {
+                                        downloading -> offline.cancel()
+                                        !allSaved -> offline.startDownload(playlist.songs)
+                                    }
+                                })
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        ) {
+                            Icon(
+                                imageVector = when {
+                                    downloading -> Icons.Rounded.Close
+                                    allSaved -> Icons.Rounded.DownloadDone
+                                    else -> Icons.Rounded.Download
+                                },
+                                contentDescription = null,
+                                tint = if (allSaved) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
                             )
-                            .pressClickable(onClick = {
-                                when {
-                                    downloading -> offline.cancel()
-                                    !allSaved -> scope.launch { offline.downloadAll(playlist.songs) }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = when {
+                                        downloading -> "Mengunduh ${b?.done ?: 0}/${b?.total ?: 0} • ${b?.percent ?: 0}% — ketuk untuk batal"
+                                        allSaved -> "Semua lagu tersedia offline"
+                                        savedCount > 0 -> "Unduh offline • $savedCount/${playlist.songs.size} tersimpan"
+                                        else -> "Unduh offline (${playlist.songs.size} lagu)"
+                                    },
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (allSaved) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (downloading) {
+                                    Text(
+                                        text = b?.current.orEmpty(),
+                                        fontSize = 11.5.sp,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                            })
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                downloading -> Icons.Rounded.Close
-                                allSaved -> Icons.Rounded.DownloadDone
-                                else -> Icons.Rounded.Download
-                            },
-                            contentDescription = null,
-                            tint = if (allSaved) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = when {
-                                downloading -> "Mengunduh ${b?.done ?: 0}/${b?.total ?: 0} — ketuk untuk batal"
-                                allSaved -> "Semua lagu tersedia offline"
-                                savedCount > 0 -> "Unduh offline • $savedCount/${playlist.songs.size} tersimpan"
-                                else -> "Unduh offline (${playlist.songs.size} lagu)"
-                            },
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = if (allSaved) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                        )
+                            }
+                        }
+                        val err = lastError
+                        if (err != null && !downloading) {
+                            Text(
+                                text = err,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = MiuixTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+                            )
+                        }
                     }
                 }
             }

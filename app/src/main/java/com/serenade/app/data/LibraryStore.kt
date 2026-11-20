@@ -28,6 +28,15 @@ class LibraryStore(context: Context) {
     private val _events = MutableStateFlow<List<PlayEvent>>(emptyList())
     val events: StateFlow<List<PlayEvent>> = _events
 
+    // Menit didengar REAL (akumulasi waktu player benar-benar berbunyi),
+    // bukan perkalian durasi lagu. Per bulan: kunci "YYYY-MM".
+    private val listenFile = File(context.filesDir, "listen.json")
+    private val _listenMs = MutableStateFlow(0L)
+    val listenMs: StateFlow<Long> = _listenMs
+    private val _listenMonths = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val listenMonths: StateFlow<Map<String, Long>> = _listenMonths
+    private var unsavedListenMs = 0L
+
     init {
         runCatching {
             if (file.exists()) {
@@ -82,6 +91,41 @@ class LibraryStore(context: Context) {
                     _events.value = list
                 }
             }
+        }
+        runCatching {
+            if (listenFile.exists()) {
+                val obj = JSONObject(listenFile.readText())
+                _listenMs.value = obj.optLong("totalMs")
+                val mo = obj.optJSONObject("months")
+                if (mo != null) {
+                    val map = HashMap<String, Long>()
+                    for (k in mo.keys()) map[k] = mo.optLong(k)
+                    _listenMonths.value = map
+                }
+            }
+        }
+    }
+
+    /** Tambah waktu dengar real (ms). Dipanggil tick player saat berbunyi. */
+    fun addListenMs(ms: Long) {
+        if (ms <= 0) return
+        _listenMs.value += ms
+        val cal = java.util.Calendar.getInstance()
+        val key = "${cal.get(java.util.Calendar.YEAR)}-${(cal.get(java.util.Calendar.MONTH) + 1).toString().padStart(2, '0')}"
+        _listenMonths.value = _listenMonths.value + (key to ((_listenMonths.value[key] ?: 0L) + ms))
+        unsavedListenMs += ms
+        // Tulis ke disk tiap ~15 detik akumulasi (hemat I/O).
+        if (unsavedListenMs >= 15_000) {
+            unsavedListenMs = 0
+            persistListen()
+        }
+    }
+
+    private fun persistListen() {
+        runCatching {
+            val mo = JSONObject()
+            _listenMonths.value.forEach { (k, v) -> mo.put(k, v) }
+            listenFile.writeText(JSONObject().put("totalMs", _listenMs.value).put("months", mo).toString())
         }
     }
 

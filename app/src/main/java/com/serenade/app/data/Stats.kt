@@ -55,6 +55,18 @@ object Stats {
     fun totalMinutes(events: List<PlayEvent>): Int =
         (events.sumOf { it.song.durationSec.toLong() } / 60).toInt()
 
+    /** Menit didengar REAL dari akumulasi waktu player (LibraryStore). */
+    fun realMinutes(totalMs: Long, months: Map<String, Long>, period: RecapPeriod, now: Long = System.currentTimeMillis()): Int {
+        val cal = Calendar.getInstance().apply { timeInMillis = now }
+        val year = cal.get(Calendar.YEAR)
+        val ms = when (period) {
+            RecapPeriod.ALL -> totalMs
+            RecapPeriod.YEAR -> months.filterKeys { it.startsWith("$year-") }.values.sum()
+            RecapPeriod.MONTH -> months["$year-${(cal.get(Calendar.MONTH) + 1).toString().padStart(2, '0')}"] ?: 0L
+        }
+        return (ms / 60_000).toInt()
+    }
+
     fun uniqueArtists(events: List<PlayEvent>): Int =
         events.map { it.song.artist.ifBlank { "Unknown" } }.distinct().size
 

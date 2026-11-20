@@ -74,6 +74,8 @@ private val MONTHS_FULL = listOf(
 @Composable
 fun RecapScreen(
     events: List<PlayEvent>,
+    listenMs: Long,
+    listenMonths: Map<String, Long>,
     onBack: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
     onOpenStory: (RecapPeriod) -> Unit,
@@ -86,7 +88,7 @@ fun RecapScreen(
     val container = MiuixTheme.colorScheme.surfaceContainer
 
     val plays = Stats.totalPlays(filtered)
-    val minutes = Stats.totalMinutes(filtered)
+    val minutes = Stats.realMinutes(listenMs, listenMonths, period)
     val artists = Stats.uniqueArtists(filtered)
     val topArtists = remember(filtered) { Stats.topArtists(filtered, 5) }
     val topSongs = remember(filtered) { Stats.topSongs(filtered, 5) }
@@ -106,7 +108,7 @@ fun RecapScreen(
         sharing = true
         scope.launch {
             val bmp = runCatching {
-                RecapShareImage.render(context, events, period, primary.toArgb())
+                RecapShareImage.render(context, events, period, primary.toArgb(), listenMs, listenMonths)
             }.getOrNull()
             if (bmp != null) RecapShareImage.share(context, bmp, target)
             sharing = false

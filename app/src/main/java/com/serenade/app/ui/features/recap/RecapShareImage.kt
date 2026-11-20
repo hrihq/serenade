@@ -63,10 +63,12 @@ object RecapShareImage {
         events: List<PlayEvent>,
         period: RecapPeriod,
         accent: Int,
+        listenTotalMs: Long = 0L,
+        listenMonths: Map<String, Long> = emptyMap(),
     ): Bitmap = withContext(Dispatchers.IO) {
         val filtered = Stats.filter(events, period)
         val plays = Stats.totalPlays(filtered)
-        val minutes = Stats.totalMinutes(filtered)
+        val minutes = Stats.realMinutes(listenTotalMs, listenMonths, period)
         val artists = Stats.uniqueArtists(filtered)
         val top = Stats.topSongs(filtered, 5)
 

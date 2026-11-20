@@ -91,6 +91,8 @@ private sealed interface Slide {
 fun RecapStoryScreen(
     events: List<PlayEvent>,
     period: RecapPeriod,
+    listenMs: Long,
+    listenMonths: Map<String, Long>,
     onClose: () -> Unit,
     onPlaySong: (Song) -> Unit = {},
 ) {
@@ -100,7 +102,7 @@ fun RecapStoryScreen(
 
     val filtered = remember(events, period) { Stats.filter(events, period) }
     val plays = Stats.totalPlays(filtered)
-    val minutes = Stats.totalMinutes(filtered)
+    val minutes = Stats.realMinutes(listenMs, listenMonths, period)
     val artists = Stats.uniqueArtists(filtered)
     val topSongs = remember(filtered) { Stats.topSongs(filtered, 5) }
     val topArtists = remember(filtered) { Stats.topArtists(filtered, 5) }
@@ -134,7 +136,7 @@ fun RecapStoryScreen(
         sharing = true
         scope.launch {
             val bmp = runCatching {
-                RecapShareImage.render(context, events, period, accent.toArgb())
+                RecapShareImage.render(context, events, period, accent.toArgb(), listenMs, listenMonths)
             }.getOrNull()
             if (bmp != null) RecapShareImage.share(context, bmp, target)
             sharing = false

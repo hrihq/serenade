@@ -85,6 +85,7 @@ class PlaybackEngine(
     private var order: List<Int> = emptyList()
     private var orderPos: Int = 0
     private var playJob: Job? = null
+    private var highlightJob: Job? = null
     private var consecutiveFailures = 0
     private var radioAppending = false
 
@@ -99,7 +100,11 @@ class PlaybackEngine(
                     val d = player.duration
                     if (d > 0) _durationMs.value = d
                 }
-                if (state == Player.STATE_ENDED) handleEnded()
+                if (state == Player.STATE_ENDED) {
+                    // Hitung putar HANYA bila lagu selesai sampai habis.
+                    currentSong?.let { library.recordPlay(it) }
+                    handleEnded()
+                }
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -109,10 +114,17 @@ class PlaybackEngine(
                 if (consecutiveFailures < 3) next() else _resolving.value = false
             }
         })
-        // Poll posisi untuk seekbar UI.
+        // Poll posisi untuk seekbar UI + akumulasi menit dengar REAL
+        // (wall-clock selama player benar-benar berbunyi; buffering/pause
+        // tidak dihitung karena isPlaying=false).
         scope.launch {
+            var lastTick = System.currentTimeMillis()
             while (true) {
+                val now = System.currentTimeMillis()
+                val dt = now - lastTick
+                lastTick = now
                 if (_isPlaying.value) {
+                    library.addListenMs(dt.coerceAtMost(1500))
                     _positionMs.value = player.currentPosition.coerceAtLeast(0)
                     val d = player.duration
                     if (d > 0) _durationMs.value = d
@@ -131,6 +143,29 @@ class PlaybackEngine(
     }
 
     fun playSong(song: Song) = playQueue(listOf(song), 0)
+
+    /**
+     * Putar lagu untuk recap story: mulai dari TENGAH lagu (bagian yang
+     * biasanya paling dikenali), bukan dari awal. Seek menunggu durasi
+     * asli diketahui dari player.
+     */
+    fun playHighlight(song: Song) {
+        playQueue(listOf(song), 0)
+        highlightJob?.cancel()
+        highlightJob = scope.launch {
+            // Tunggu player READY (durasi asli diketahui) baru seek ke tengah.
+            var waited = 0
+            while (waited < 20_000 && player.playbackState != Player.STATE_READY) {
+                delay(200)
+                waited += 200
+                if (currentSong?.videoId != song.videoId) return@launch
+            }
+            if (currentSong?.videoId == song.videoId && player.playbackState == Player.STATE_READY) {
+                val d = player.duration
+                if (d > 10_000) seekTo(d / 2)
+            }
+        }
+    }
 
     fun appendToQueue(songs: List<Song>) {
         val cur = _queue.value
@@ -155,7 +190,6 @@ class PlaybackEngine(
         _positionMs.value = 0
         _durationMs.value = if (song.durationSec > 0) song.durationSec * 1000L else 0L
         library.addHistory(song)
-        library.recordPlay(song)
         playJob = scope.launch {
             try {
                 // Mode offline: file lokal menang — tanpa resolve, tanpa jaringan.

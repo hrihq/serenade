@@ -1,9 +1,12 @@
 package com.serenade.app.data
 
 import android.content.Context
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,17 +33,23 @@ class OfflineStore(context: Context) {
         val atMs: Long,
     )
 
-    /** Progres batch unduhan: (selesai, total, judul lagu saat ini). Null = idle. */
-    data class Batch(val done: Int, val total: Int, val current: String)
+    /** Progres batch: (selesai, total, judul aktif, persen file aktif). Null = idle. */
+    data class Batch(val done: Int, val total: Int, val current: String, val percent: Int)
 
     private val dir = File(context.filesDir, "offline").apply { mkdirs() }
     private val indexFile = File(context.filesDir, "offline.json")
+    // Scope APPLICATION: unduhan tidak mati saat layar UI ditutup/dipindah.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val _saved = MutableStateFlow<Map<String, Entry>>(emptyMap())
     val saved: StateFlow<Map<String, Entry>> = _saved
 
     private val _progress = MutableStateFlow<Batch?>(null)
     val progress: StateFlow<Batch?> = _progress
+
+    /** Pesan kegagalan batch terakhir (null bila sukses penuh / belum ada). */
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError
 
     @Volatile
     private var cancelled = false
@@ -78,30 +87,43 @@ class OfflineStore(context: Context) {
     fun totalBytes(): Long = _saved.value.values.sumOf { it.bytes }
 
     /**
-     * Unduh daftar lagu berurutan (satu per satu, hemat kuota & baterai).
-     * Lagu yang sudah tersimpan dilewati. Aman dipanggil ulang.
+     * Mulai unduh daftar lagu (berurutan, satu per satu). Lagu yang sudah
+     * tersimpan dilewati. Aman dipanggil ulang; berjalan di scope aplikasi
+     * sehingga tidak tergantung layar UI yang memanggil.
      */
-    suspend fun downloadAll(songs: List<Song>) {
+    fun startDownload(songs: List<Song>) {
         if (batchRunning) return
         val todo = songs.filter { fileFor(it.videoId) == null }.distinctBy { it.videoId }
         if (todo.isEmpty()) return
         batchRunning = true
         cancelled = false
-        try {
-            todo.forEachIndexed { i, song ->
-                if (cancelled) return@forEachIndexed
-                _progress.value = Batch(i, todo.size, song.title)
-                runCatching { downloadOne(song) }
-                _progress.value = Batch(i + 1, todo.size, song.title)
+        _lastError.value = null
+        scope.launch {
+            var failed = 0
+            try {
+                todo.forEachIndexed { i, song ->
+                    if (cancelled) return@forEachIndexed
+                    _progress.value = Batch(i, todo.size, song.title, 0)
+                    val ok = runCatching { downloadOne(song, i, todo.size) }.isSuccess
+                    if (!ok) failed++
+                    _progress.value = Batch(i + 1, todo.size, song.title, 100)
+                }
+            } finally {
+                batchRunning = false
+                _progress.value = null
+                if (failed > 0 && !cancelled) {
+                    _lastError.value = "$failed lagu gagal diunduh (stream/jaringan). Ketuk unduh lagi untuk mencoba ulang."
+                }
             }
-        } finally {
-            batchRunning = false
-            _progress.value = null
         }
     }
 
     fun cancel() {
         cancelled = true
+    }
+
+    fun clearError() {
+        _lastError.value = null
     }
 
     fun delete(videoIds: Collection<String>) {
@@ -115,7 +137,7 @@ class OfflineStore(context: Context) {
 
     fun deleteAll() = delete(_saved.value.keys.toList())
 
-    private suspend fun downloadOne(song: Song): Unit = withContext(Dispatchers.IO) {
+    private suspend fun downloadOne(song: Song, idx: Int, total: Int): Unit = withContext(Dispatchers.IO) {
         val stream = StreamResolver.resolve(song.videoId)
         val ext = if (stream.mimeType.contains("webm")) "webm" else "m4a"
         val target = File(dir, "${song.videoId}.$ext")
@@ -128,6 +150,9 @@ class OfflineStore(context: Context) {
             conn.setRequestProperty("User-Agent", UA)
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            val fullSize = conn.contentLengthLong
+            var written = 0L
+            var lastUpdate = 0L
             conn.inputStream.use { input ->
                 part.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
@@ -136,12 +161,20 @@ class OfflineStore(context: Context) {
                         val n = input.read(buf)
                         if (n <= 0) break
                         out.write(buf, 0, n)
+                        written += n
+                        val now = System.currentTimeMillis()
+                        if (now - lastUpdate > 300) {
+                            lastUpdate = now
+                            val pct = if (fullSize > 0) ((written * 100) / fullSize).toInt().coerceIn(0, 99) else 0
+                            _progress.value = Batch(idx, total, song.title, pct)
+                        }
                     }
                 }
             }
         } finally {
             conn.disconnect()
         }
+        if (cancelled) { part.delete(); throw kotlinx.coroutines.CancellationException("batal") }
         if (part.length() < 50_000) {
             part.delete()
             throw IllegalStateException("File terlalu kecil — stream ditolak")

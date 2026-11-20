@@ -256,7 +256,7 @@ fun ImportPlaylistScreen(
                                     .pressClickable(onClick = {
                                         when {
                                             b != null -> offline.cancel()
-                                            !allSaved -> scope.launch { offline.downloadAll(res.songs) }
+                                            !allSaved -> offline.startDownload(res.songs)
                                         }
                                     })
                                     .padding(vertical = 12.dp),
@@ -276,7 +276,7 @@ fun ImportPlaylistScreen(
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         when {
-                                            b != null -> "Mengunduh ${b.done}/${b.total} — ketuk untuk batal"
+                                            b != null -> "Mengunduh ${b.done}/${b.total} • ${b.percent}% — ketuk untuk batal"
                                             allSaved -> "Tersimpan offline"
                                             else -> "Unduh offline"
                                         },

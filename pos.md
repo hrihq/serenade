@@ -112,12 +112,25 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   mode Teks". (Playlist user 1r5Aui5LP5I55MQNZ3oUkL = privat/404.)
 - **Mode offline** (`data/OfflineStore.kt`): unduh audio lagu ke
   `filesDir/offline/<videoId>.m4a|webm` + indeks `offline.json`.
-  Tombol "Unduh offline" di layar playlist lokal & kartu hasil impor;
-  progres x/y + ketuk untuk batal; badge DownloadDone di SongRow;
-  menu "Hapus unduhan offline". PlaybackEngine.playCurrent: file lokal
-  menang atas stream (Uri.fromFile, tanpa resolve/jaringan); prefetch
-  dilewati untuk lagu offline. Unduhan berurutan, skip yang sudah ada,
-  file <50KB ditolak (halaman error), indeks yatim dibersihkan saat load.
+  Unduhan di scope APPLICATION (tidak mati saat pindah layar/tutup
+  dialog); progres detail x/y + persen + judul lagu aktif; pesan gagal
+  bila ada lagu gagal (retry = ketuk unduh lagi). Tombol "Unduh offline"
+  di layar playlist lokal & kartu hasil impor; menu titik tiga lagu =
+  "Opsi lagu" (unduh/hapus offline + tambah playlist + hapus dari
+  playlist bila dari playlist lokal); badge DownloadDone di SongRow;
+  menu "Hapus unduhan offline" di playlist. PlaybackEngine.playCurrent:
+  file lokal menang atas stream (Uri.fromFile, tanpa resolve/jaringan);
+  prefetch dilewati untuk lagu offline. File <50KB ditolak, indeks yatim
+  dibersihkan saat load.
+- **Statistik real**: menit didengar = akumulasi wall-clock player
+  berbunyi (LibraryStore.addListenMs, listen.json per bulan "YYYY-MM"),
+  bukan durasi×jumlah. Putar dihitung HANYA saat lagu selesai
+  (STATE_ENDED → recordPlay), bukan saat mulai. Recap layar/story/gambar
+  pakai Stats.realMinutes(totalMs, months, period).
+- **Recap story memutar lagu dari TENGAH** (engine.playHighlight: tunggu
+  STATE_READY lalu seek durasi/2) tiap slide lagu teratas.
+- **Branding dibersihkan**: Settings "Tentang" hanya "Versi aplikasi"
+  (nama app/sumber musik/lrclib/NewPipeExtractor dihapus).
 - **Share lagu tanpa branding**: kartu SongShareImage buang logo+teks
   "Serenade", pill jadi "Sedang diputar", footer "YouTube Music •
   Serenade" dihapus; caption intent = "Judul — Artis" (bukan nama app).

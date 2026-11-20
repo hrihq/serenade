@@ -165,6 +165,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val recentSearches by library.recentSearches.collectAsState()
     val playlists by library.playlists.collectAsState()
     val events by library.events.collectAsState()
+    val listenMs by library.listenMs.collectAsState()
+    val listenMonths by library.listenMonths.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
 
@@ -178,7 +180,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     var createPlaylistMode by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<LocalPlaylist?>(null) }
     var deleteTarget by remember { mutableStateOf<LocalPlaylist?>(null) }
-    var removeAllTarget by remember { mutableStateOf<Pair<LocalPlaylist, Song>?>(null) }
+    var songMenuPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
 
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
@@ -360,7 +362,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onClearRecent = library::clearSearches,
                                         onPlay = playSongs,
                                         onToggleFavorite = toggleFav,
-                                        onMore = { addSongTarget = it },
+                                        onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
                                     Tab.LIBRARY -> LibraryScreen(
                                         favorites = favorites,
@@ -377,7 +379,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onOpenRecap = { overlay = Overlay.Recap },
                                         onOpenHistory = { overlay = Overlay.History },
                                         onOpenImport = { overlay = Overlay.Import },
-                                        onMore = { addSongTarget = it },
+                                        onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
                                 }
                             }
@@ -603,6 +605,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         ) {
             RecapScreen(
                 events = events,
+                listenMs = listenMs,
+                listenMonths = listenMonths,
                 onBack = { overlay = null },
                 onPlay = playSongs,
                 onOpenStory = { overlay = Overlay.RecapStory(it) },
@@ -620,8 +624,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 RecapStoryScreen(
                     events = events,
                     period = current.period,
+                    listenMs = listenMs,
+                    listenMonths = listenMonths,
                     onClose = { overlay = null },
-                    onPlaySong = { song -> engine.playQueue(listOf(song), 0) },
+                    onPlaySong = { song -> engine.playHighlight(song) },
                 )
             }
         }
@@ -674,7 +680,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         onPlay = playSongs,
                         onShufflePlay = shufflePlay,
                         onToggleFavorite = toggleFav,
-                        onMore = { song -> removeAllTarget = pl to song },
+                        onMore = { song -> addSongTarget = song; songMenuPlaylist = pl },
                         onRename = { renameTarget = pl },
                         onDelete = { deleteTarget = pl },
                         onSetCover = {
@@ -696,12 +702,20 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             AddToPlaylistDialog(
                 song = addTarget,
                 playlists = playlists,
+                offline = app.offline,
                 onAdd = { id ->
                     library.addToPlaylist(id, addTarget)
                     addSongTarget = null
                 },
                 onCreateNew = { createPlaylistMode = true },
-                onDismiss = { addSongTarget = null },
+                onDismiss = { addSongTarget = null; songMenuPlaylist = null },
+                onRemove = songMenuPlaylist?.let { pl ->
+                    {
+                        library.removeFromPlaylist(pl.id, addTarget.videoId)
+                        addSongTarget = null
+                        songMenuPlaylist = null
+                    }
+                },
             )
         }
 
@@ -755,20 +769,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             )
         }
 
-        // ── Dialog: hapus lagu dari playlist ──
-        val remTarget = removeAllTarget
-        if (remTarget != null) {
-            ConfirmDialog(
-                title = "Hapus dari playlist?",
-                text = "\"${remTarget.second.title}\" akan dikeluarkan dari ${remTarget.first.name}.",
-                confirmLabel = "Hapus",
-                onConfirm = {
-                    library.removeFromPlaylist(remTarget.first.id, remTarget.second.videoId)
-                    removeAllTarget = null
-                },
-                onDismiss = { removeAllTarget = null },
-            )
-        }
     }
 }
 
