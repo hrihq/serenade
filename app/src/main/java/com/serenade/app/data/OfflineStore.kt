@@ -33,6 +33,8 @@ class OfflineStore(private val context: Context) {
         val artist: String,
         val bytes: Long,
         val atMs: Long,
+        /** true = cache otomatis (gaya Spotify, bisa di-evict); false = unduhan manual. */
+        val auto: Boolean = false,
     )
 
     /** Progres batch: (selesai, total, judul aktif, persen file aktif). Null = idle. */
@@ -40,8 +42,17 @@ class OfflineStore(private val context: Context) {
 
     private val dir = File(context.filesDir, "offline").apply { mkdirs() }
     private val indexFile = File(context.filesDir, "offline.json")
+    private val oprefs = context.getSharedPreferences("serenade_offline", Context.MODE_PRIVATE)
     // Scope APPLICATION: unduhan tidak mati saat layar UI ditutup/dipindah.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _autoCache = MutableStateFlow(oprefs.getBoolean("auto_cache", true))
+    val autoCache: StateFlow<Boolean> = _autoCache
+
+    fun setAutoCache(on: Boolean) {
+        _autoCache.value = on
+        oprefs.edit().putBoolean("auto_cache", on).apply()
+    }
 
     private val _saved = MutableStateFlow<Map<String, Entry>>(emptyMap())
     val saved: StateFlow<Map<String, Entry>> = _saved
@@ -77,7 +88,7 @@ class OfflineStore(private val context: Context) {
                     // Buang indeks yatim (file hilang / rusak).
                     val f = File(dir, name)
                     if (!f.exists() || f.length() < 50_000) { f.delete(); continue }
-                    map[vid] = Entry(vid, name, o.optString("title"), o.optString("artist"), f.length(), o.optLong("atMs"))
+                    map[vid] = Entry(vid, name, o.optString("title"), o.optString("artist"), f.length(), o.optLong("atMs"), o.optBoolean("auto"))
                 }
                 _saved.value = map
             }
@@ -174,6 +185,31 @@ class OfflineStore(private val context: Context) {
         cancelled = true
     }
 
+    /**
+     * Cache otomatis gaya Spotify: lagu yang mulai diputar diunduh di
+     * latar belakang supaya bisa diputar lagi tanpa internet. Dibatasi
+     * MAX_AUTO lagu — cache lama di-evict (LRU); unduhan manual tidak
+     * pernah di-evict. Silent (tanpa notifikasi/progres UI).
+     */
+    fun autoCacheSong(song: Song) {
+        if (!_autoCache.value) return
+        if (song.localUri.isNotBlank()) return
+        if (fileFor(song.videoId) != null) return
+        if (batchRunning) return // unduhan manual sedang jalan: jangan ganggu
+        scope.launch {
+            runCatching {
+                downloadOne(song, onFraction = {}, auto = true, respectCancel = false)
+                evictAuto()
+            }
+        }
+    }
+
+    private fun evictAuto() {
+        val autos = _saved.value.values.filter { it.auto }.sortedBy { it.atMs }
+        val excess = autos.size - MAX_AUTO
+        if (excess > 0) delete(autos.take(excess).map { it.videoId })
+    }
+
     fun clearError() {
         _lastError.value = null
     }
@@ -189,7 +225,12 @@ class OfflineStore(private val context: Context) {
 
     fun deleteAll() = delete(_saved.value.keys.toList())
 
-    private suspend fun downloadOne(song: Song, onFraction: (Float) -> Unit): Unit = withContext(Dispatchers.IO) {
+    private suspend fun downloadOne(
+        song: Song,
+        onFraction: (Float) -> Unit,
+        auto: Boolean = false,
+        respectCancel: Boolean = true,
+    ): Unit = withContext(Dispatchers.IO) {
         val stream = if (song.videoId.startsWith("ne:")) {
             NetEase.resolve(song.videoId.removePrefix("ne:"))
         } else {
@@ -225,7 +266,7 @@ class OfflineStore(private val context: Context) {
                 java.io.FileOutputStream(part, append).use { out ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
-                        if (cancelled) throw kotlinx.coroutines.CancellationException("batal")
+                        if (respectCancel && cancelled) throw kotlinx.coroutines.CancellationException("batal")
                         val n = input.read(buf)
                         if (n <= 0) break
                         out.write(buf, 0, n)
@@ -237,13 +278,13 @@ class OfflineStore(private val context: Context) {
         } finally {
             conn.disconnect()
         }
-        if (cancelled) { part.delete(); throw kotlinx.coroutines.CancellationException("batal") }
+        if (respectCancel && cancelled) { part.delete(); throw kotlinx.coroutines.CancellationException("batal") }
         if (part.length() < 50_000) {
             part.delete()
             throw IllegalStateException("File terlalu kecil — stream ditolak")
         }
         part.renameTo(target)
-        val entry = Entry(song.videoId, target.name, song.title, song.artist, target.length(), System.currentTimeMillis())
+        val entry = Entry(song.videoId, target.name, song.title, song.artist, target.length(), System.currentTimeMillis(), auto)
         _saved.value = _saved.value + (song.videoId to entry)
         persist()
     }
@@ -258,7 +299,8 @@ class OfflineStore(private val context: Context) {
                         .put("fileName", e.fileName)
                         .put("title", e.title)
                         .put("artist", e.artist)
-                        .put("atMs", e.atMs),
+                        .put("atMs", e.atMs)
+                        .put("auto", e.auto),
                 )
             }
             indexFile.writeText(arr.toString())
@@ -268,5 +310,7 @@ class OfflineStore(private val context: Context) {
     companion object {
         private const val UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
+        /** Batas cache otomatis (gaya Spotify); unduhan manual tak dihitung. */
+        const val MAX_AUTO = 60
     }
 }

@@ -103,6 +103,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 
 ## Fitur v1.10 (terbaru)
 
+- **Offline gaya Spotify**: lagu yang mulai diputar otomatis di-cache
+  (OfflineStore.autoCacheSong, silent, maks 60 lagu LRU — Entry.auto;
+  unduhan manual permanen tak di-evict). Toggle "Cache otomatis" di
+  Settings → Penyimpanan + jumlah cache. Tanpa internet: player pakai
+  file lokal; error jelas "belum tersimpan offline". Unduhan massal
+  kini lewat DownloadSelectionDialog (pilih lagu, bukan langsung semua).
 - **Background gambar pilihan pengguna**: Pengaturan → Tampilan →
   "Background aplikasi" (Ganti gambar / Hapus). PickVisualMedia →
   salin ke filesDir/background.jpg → ThemeState.bgImage (persisten).

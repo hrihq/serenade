@@ -231,12 +231,19 @@ class PlaybackEngine(
                 if (stream != null && stream.durationSec > 0) _durationMs.value = stream.durationSec * 1000L
                 startService()
                 prefetchNext()
+                // Cache otomatis gaya Spotify: lagu yang diputar tersimpan
+                // untuk offline (dibatasi, LRU; unduhan manual tak di-evict).
+                if (stream != null) offline.autoCacheSong(song)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 // Dibatalkan karena ganti lagu / stop — bukan error, jangan ditampilkan.
                 throw e
             } catch (e: Exception) {
                 _resolving.value = false
-                _error.value = "Gagal mengambil stream: ${e.message?.take(80) ?: "error"}"
+                _error.value = if (!isOnline()) {
+                    "Tidak ada internet — lagu ini belum tersimpan offline."
+                } else {
+                    "Gagal mengambil stream: ${e.message?.take(80) ?: "error"}"
+                }
                 consecutiveFailures++
                 if (consecutiveFailures < 3 && _queue.value.size > 1) {
                     delay(800)
@@ -409,6 +416,12 @@ class PlaybackEngine(
         _positionMs.value = 0
         _durationMs.value = 0
         context.stopService(Intent(context, PlaybackService::class.java))
+    }
+
+    private fun isOnline(): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager ?: return false
+        val n = cm.activeNetwork ?: return false
+        return cm.getNetworkCapabilities(n)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
     private fun startService() {

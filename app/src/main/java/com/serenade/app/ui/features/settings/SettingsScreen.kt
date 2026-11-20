@@ -83,6 +83,7 @@ fun SettingsScreen(
     val virtOn by effects.virtOn.collectAsState()
     val virtStrength by effects.virtStrength.collectAsState()
     val autoplay by effects.autoplayRadio.collectAsState()
+    val autoCache by offline.autoCache.collectAsState()
     val saved by offline.saved.collectAsState()
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
     val primary = MiuixTheme.colorScheme.primary
@@ -333,8 +334,17 @@ fun SettingsScreen(
         // ── Penyimpanan ──
         SettingsSection(title = "Penyimpanan", icon = { Icon(Icons.Rounded.Storage, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp)) {
+                SwitchRow(
+                    "Cache otomatis (gaya Spotify)",
+                    "Lagu yang diputar otomatis tersimpan untuk offline — maks ${OfflineStore.MAX_AUTO} lagu, cache lama diganti. Unduhan manual tidak dihapus.",
+                    autoCache,
+                    offline::setAutoCache,
+                )
+                Spacer(Modifier.height(14.dp))
                 val mb = saved.values.sumOf { it.bytes } / (1024.0 * 1024.0)
+                val autoCount = saved.values.count { it.auto }
                 AboutRow("Lagu offline", "${saved.size} lagu • ${String.format(java.util.Locale.US, "%.1f", mb)} MB")
+                AboutRow("Cache otomatis", "$autoCount lagu")
                 if (saved.isNotEmpty()) {
                     Spacer(Modifier.height(12.dp))
                     Box(
