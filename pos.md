@@ -130,18 +130,20 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   spotify.link/spotify.app.link diikuti redirect-nya. Playlist privat →
   embed 404 → pesan error jelas: "Jadikan publik di Spotify atau pakai
   mode Teks". (Playlist user 1r5Aui5LP5I55MQNZ3oUkL = privat/404.)
-- **Mode offline** (`data/OfflineStore.kt`): unduh audio lagu ke
-  `filesDir/offline/<videoId>.m4a|webm` + indeks `offline.json`.
-  Unduhan di scope APPLICATION (tidak mati saat pindah layar/tutup
-  dialog); progres detail x/y + persen + judul lagu aktif; pesan gagal
-  bila ada lagu gagal (retry = ketuk unduh lagi). Tombol "Unduh offline"
-  di layar playlist lokal & kartu hasil impor; menu titik tiga lagu =
-  "Opsi lagu" (unduh/hapus offline + tambah playlist + hapus dari
-  playlist bila dari playlist lokal); badge DownloadDone di SongRow;
-  menu "Hapus unduhan offline" di playlist. PlaybackEngine.playCurrent:
-  file lokal menang atas stream (Uri.fromFile, tanpa resolve/jaringan);
-  prefetch dilewati untuk lagu offline. File <50KB ditolak, indeks yatim
-  dibersihkan saat load.
+- **Mode offline** (`data/OfflineStore.kt` + `playback/DownloadService.kt`):
+  unduh audio ke `filesDir/offline/<videoId>.m4a|webm` + indeks
+  `offline.json`. Unduhan di FOREGROUND SERVICE (dataSync) + notifikasi
+  progres + tombol Batal → tetap jalan saat app ditutup/layar mati.
+  3 lagu PARALEL (semaphore), progres agregat x/y + persen; resume
+  HTTP Range dari file .part (tidak ulang dari nol). Progress bar
+  animasi (LinearProgressIndicator) di pill playlist & kartu impor.
+  Tombol "Unduh offline" di layar playlist lokal & kartu hasil impor;
+  menu titik tiga lagu = "Opsi lagu" (unduh/hapus offline + tambah
+  playlist + hapus dari playlist bila dari playlist lokal); badge
+  DownloadDone di SongRow; menu "Hapus unduhan offline" di playlist.
+  PlaybackEngine.playCurrent: file lokal menang atas stream
+  (Uri.fromFile, tanpa resolve/jaringan); prefetch dilewati untuk lagu
+  offline. File <50KB ditolak, indeks yatim dibersihkan saat load.
 - **Statistik real**: menit didengar = akumulasi wall-clock player
   berbunyi (LibraryStore.addListenMs, listen.json per bulan "YYYY-MM"),
   bukan durasi×jumlah. Putar dihitung HANYA saat lagu selesai

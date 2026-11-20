@@ -1,12 +1,14 @@
 package com.serenade.app.data
 
 import android.content.Context
+import com.serenade.app.playback.DownloadService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,7 +24,7 @@ import java.net.URL
  * URL stream di-resolve lewat StreamResolver (NewPipeExtractor) tepat
  * sebelum diunduh — URL googlevideo berlaku ~6 jam, cukup untuk transfer.
  */
-class OfflineStore(context: Context) {
+class OfflineStore(private val context: Context) {
 
     data class Entry(
         val videoId: String,
@@ -57,6 +59,11 @@ class OfflineStore(context: Context) {
     @Volatile
     private var batchRunning = false
 
+    private var pending: List<Song> = emptyList()
+
+    @Volatile
+    private var lastPublish = 0L
+
     init {
         runCatching {
             if (indexFile.exists()) {
@@ -87,33 +94,78 @@ class OfflineStore(context: Context) {
     fun totalBytes(): Long = _saved.value.values.sumOf { it.bytes }
 
     /**
-     * Mulai unduh daftar lagu (berurutan, satu per satu). Lagu yang sudah
-     * tersimpan dilewati. Aman dipanggil ulang; berjalan di scope aplikasi
-     * sehingga tidak tergantung layar UI yang memanggil.
+     * Mulai unduh daftar lagu. Berjalan di DownloadService (foreground +
+     * notifikasi) supaya TETAP JALAN saat aplikasi ditutup / layar mati.
+     * 3 lagu paralel; file .part di-resume lewat HTTP Range (tidak ulang
+     * dari nol bila terputus). Aman dipanggil ulang.
      */
     fun startDownload(songs: List<Song>) {
         if (batchRunning) return
         val todo = songs.filter { fileFor(it.videoId) == null }.distinctBy { it.videoId }
         if (todo.isEmpty()) return
+        pending = todo
         batchRunning = true
         cancelled = false
         _lastError.value = null
-        scope.launch {
-            var failed = 0
-            try {
-                todo.forEachIndexed { i, song ->
-                    if (cancelled) return@forEachIndexed
-                    _progress.value = Batch(i, todo.size, song.title, 0)
-                    val ok = runCatching { downloadOne(song, i, todo.size) }.isSuccess
-                    if (!ok) failed++
-                    _progress.value = Batch(i + 1, todo.size, song.title, 100)
+        _progress.value = Batch(0, todo.size, "", 0)
+        val started = runCatching {
+            context.startForegroundService(android.content.Intent(context, DownloadService::class.java))
+        }.isSuccess
+        if (!started) {
+            // Fallback bila service gagal start: tetap unduh di scope app.
+            scope.launch { runBatch() }
+        }
+    }
+
+    /** Dipanggil oleh DownloadService. Paralel 3, progres agregat. */
+    suspend fun runBatch() {
+        val todo = pending
+        if (todo.isEmpty()) {
+            batchRunning = false
+            _progress.value = null
+            return
+        }
+        val done = java.util.concurrent.atomic.AtomicInteger(0)
+        val failed = java.util.concurrent.atomic.AtomicInteger(0)
+        val active = java.util.concurrent.ConcurrentHashMap<String, Float>()
+        var lastTitle = ""
+        fun publish(force: Boolean = false) {
+            val now = System.currentTimeMillis()
+            if (!force && now - lastPublish < 250) return
+            lastPublish = now
+            val frac = active.values.sum()
+            val pct = (((done.get() + frac) / todo.size) * 100).toInt().coerceIn(0, 99)
+            _progress.value = Batch(done.get(), todo.size, lastTitle, pct)
+        }
+        try {
+            kotlinx.coroutines.coroutineScope {
+                val sem = kotlinx.coroutines.sync.Semaphore(3)
+                todo.forEach { song ->
+                    launch {
+                        sem.withPermit {
+                            if (cancelled) return@withPermit
+                            lastTitle = song.title
+                            active[song.videoId] = 0f
+                            publish(force = true)
+                            val ok = runCatching {
+                                downloadOne(song) { frac ->
+                                    active[song.videoId] = frac
+                                    publish()
+                                }
+                            }.isSuccess
+                            active.remove(song.videoId)
+                            if (ok) done.incrementAndGet() else failed.incrementAndGet()
+                            publish(force = true)
+                        }
+                    }
                 }
-            } finally {
-                batchRunning = false
-                _progress.value = null
-                if (failed > 0 && !cancelled) {
-                    _lastError.value = "$failed lagu gagal diunduh (stream/jaringan). Ketuk unduh lagi untuk mencoba ulang."
-                }
+            }
+        } finally {
+            batchRunning = false
+            pending = emptyList()
+            _progress.value = null
+            if (failed.get() > 0 && !cancelled) {
+                _lastError.value = "${failed.get()} lagu gagal diunduh (stream/jaringan). Ketuk unduh lagi untuk mencoba ulang."
             }
         }
     }
@@ -137,24 +189,32 @@ class OfflineStore(context: Context) {
 
     fun deleteAll() = delete(_saved.value.keys.toList())
 
-    private suspend fun downloadOne(song: Song, idx: Int, total: Int): Unit = withContext(Dispatchers.IO) {
+    private suspend fun downloadOne(song: Song, onFraction: (Float) -> Unit): Unit = withContext(Dispatchers.IO) {
         val stream = StreamResolver.resolve(song.videoId)
         val ext = if (stream.mimeType.contains("webm")) "webm" else "m4a"
         val target = File(dir, "${song.videoId}.$ext")
         val part = File(dir, "${song.videoId}.$ext.part")
+        // Resume: bila ada .part dari percobaan sebelumnya, minta Range.
+        var existing = if (part.exists()) part.length() else 0L
         val conn = URL(stream.url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 30_000
             conn.readTimeout = 60_000
             conn.instanceFollowRedirects = true
             conn.setRequestProperty("User-Agent", UA)
+            if (existing > 0) conn.setRequestProperty("Range", "bytes=$existing-")
             val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("HTTP $code")
-            val fullSize = conn.contentLengthLong
-            var written = 0L
-            var lastUpdate = 0L
+            if (code == 200 && existing > 0) {
+                // Server mengabaikan Range → mulai ulang file.
+                existing = 0
+                part.delete()
+            }
+            if (code != 200 && code != 206) throw IllegalStateException("HTTP $code")
+            val append = code == 206
+            val fullSize = if (append) existing + conn.contentLengthLong else conn.contentLengthLong
+            var written = existing
             conn.inputStream.use { input ->
-                part.outputStream().use { out ->
+                java.io.FileOutputStream(part, append).use { out ->
                     val buf = ByteArray(64 * 1024)
                     while (true) {
                         if (cancelled) throw kotlinx.coroutines.CancellationException("batal")
@@ -162,12 +222,7 @@ class OfflineStore(context: Context) {
                         if (n <= 0) break
                         out.write(buf, 0, n)
                         written += n
-                        val now = System.currentTimeMillis()
-                        if (now - lastUpdate > 300) {
-                            lastUpdate = now
-                            val pct = if (fullSize > 0) ((written * 100) / fullSize).toInt().coerceIn(0, 99) else 0
-                            _progress.value = Batch(idx, total, song.title, pct)
-                        }
+                        if (fullSize > 0) onFraction((written.toFloat() / fullSize).coerceIn(0f, 1f))
                     }
                 }
             }

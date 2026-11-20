@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -285,6 +286,18 @@ fun ImportPlaylistScreen(
                                         color = if (allSaved) primary else onSurface,
                                     )
                                 }
+                            }
+                            if (b != null) {
+                                Spacer(Modifier.height(10.dp))
+                                LinearProgressIndicator(
+                                    progress = { b.percent / 100f },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(50)),
+                                    color = primary,
+                                    trackColor = primary.copy(alpha = 0.15f),
+                                )
                             }
                         }
                     }
