@@ -1,7 +1,13 @@
 package com.serenade.app.ui.features.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -97,6 +103,7 @@ fun SettingsScreen(
     val autoplay by effects.autoplayRadio.collectAsState()
     val smooth by effects.smoothTransition.collectAsState()
     val autoCache by offline.autoCache.collectAsState()
+    val autoMax by offline.maxAuto.collectAsState()
     val saved by offline.saved.collectAsState()
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
     val primary = MiuixTheme.colorScheme.primary
@@ -356,10 +363,35 @@ fun SettingsScreen(
             Column(Modifier.padding(16.dp)) {
                 SwitchRow(
                     "Cache otomatis",
-                    "Lagu yang diputar otomatis tersimpan untuk offline — maks ${OfflineStore.MAX_AUTO} lagu, cache lama diganti. Unduhan manual tidak dihapus.",
+                    "Lagu yang diputar otomatis tersimpan untuk offline — maks $autoMax lagu, cache lama diganti. Unduhan manual tidak dihapus.",
                     autoCache,
                     offline::setAutoCache,
                 )
+                if (autoCache) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("Batas cache", fontSize = 12.5.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5, 10, 25, 50).forEach { n ->
+                            val selected = n == autoMax
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer)
+                                    .pressClickable { offline.setMaxAuto(n) }
+                                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "$n lagu",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(14.dp))
                 val mb = saved.values.sumOf { it.bytes } / (1024.0 * 1024.0)
                 val autoCount = saved.values.count { it.auto }
@@ -435,7 +467,62 @@ fun SettingsScreen(
             }
         }
 
-        // ── Tentang ──
+        // ── YouTube Music (opsional) ──
+        val context = LocalContext.current
+                SettingsSection(title = "YouTube Music", icon = { Icon(Icons.Rounded.HighQuality, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Hubungkan akun YouTube Music untuk musik video / stream dari YouTube tanpa login Google.",
+                            fontSize = 12.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        var ytToken by remember { mutableStateOf("") }
+                        var ytSaved by remember { mutableStateOf(false) }
+                        OutlinedTextField(
+                            value = ytToken,
+                            onValueChange = { ytToken = it; ytSaved = false },
+                            label = { Text("Token akses YouTube Music") },
+                            placeholder = { Text("Paste token dari music.youtube.com") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (!ytSaved) primary else variant.copy(alpha = 0.4f))
+                                    .pressClickable {
+                                        val token = ytToken.trim().removePrefix("Bearer").trim()
+                                        if (token.isNotEmpty()) {
+                                            com.serenade.app.data.YouTubeSession.saveTokens(context, token, null)
+                                            ytSaved = true
+                                        }
+                                    }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("Simpan", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (!ytSaved) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface)
+                            }
+                            if (ytSaved) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MiuixTheme.colorScheme.surfaceContainer)
+                                        .pressClickable {
+                                            com.serenade.app.data.YouTubeSession.clear(context)
+                                            ytToken = ""
+                                            ytSaved = false
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text("Putus", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurface)
+                                }
+                            }
+                        }
+                    }
+                }
+// ── Tentang ──
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 AboutRow("Versi aplikasi", com.serenade.app.BuildConfig.VERSION_NAME)
@@ -463,7 +550,15 @@ fun SettingsScreen(
                             .clip(RoundedCornerShape(50))
                             .background(if (!checking) primary else variant.copy(alpha = 0.4f))
                             .padding(horizontal = 14.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
+                        if (checking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(12.dp),
+                                strokeWidth = 2.dp,
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
                         Text(
                             if (checking) "Memeriksa..." else "Periksa pembaruan",
                             fontSize = 12.5.sp,
@@ -473,12 +568,18 @@ fun SettingsScreen(
                     }
                 }
                 if (checked && ota is com.serenade.app.data.OtaChecker.Status.UpToDate) {
-                    Text(
-                        "Belum tersedia update — v${com.serenade.app.BuildConfig.VERSION_NAME} " +
-                            "masih versi terbaru.",
-                        fontSize = 12.5.sp,
-                        color = variant,
-                    )
+                    AnimatedVisibility(
+                        visible = true,
+                        enter = fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 3 },
+                        exit = fadeOut(tween(160)) + slideOutVertically(tween(160)) { it / 3 },
+                    ) {
+                        Text(
+                            "Belum tersedia update — v${com.serenade.app.BuildConfig.VERSION_NAME} " +
+                                "masih versi terbaru.",
+                            fontSize = 12.5.sp,
+                            color = variant,
+                        )
+                    }
                 }
                 if (ota is com.serenade.app.data.OtaChecker.Status.UpdateAvailable) {
                     val latest = ota as com.serenade.app.data.OtaChecker.Status.UpdateAvailable

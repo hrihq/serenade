@@ -550,11 +550,13 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         // ── Overlay: player penuh (masuk halus, tanpa pantulan) ──
         AnimatedVisibility(
             visible = overlay is Overlay.Player,
-            enter = slideInVertically(tween(340, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(240)),
-            exit = slideOutVertically(tween(280, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(220)),
+            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180)),
+            exit = slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(150)),
         ) {
             val song = currentSong
             if (song != null) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
                 PlayerScreen(
                     song = song,
                     isPlaying = isPlaying,
@@ -588,6 +590,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         }
                     },
                 )
+                }
+                }
             }
         }
 
@@ -621,26 +625,35 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         // ── Overlay: pengaturan ──
         AnimatedVisibility(
             visible = overlay is Overlay.Settings,
-            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
-            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) + slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 6 },
+            exit = fadeOut(tween(150, easing = FastOutSlowInEasing)) + slideOutVertically(tween(150, easing = FastOutSlowInEasing)) { it / 6 },
         ) {
-            SettingsScreen(
-                themeState = themeState,
-                effects = app.effects,
-                offline = app.offline,
-                onClose = { overlay = null },
-                onPickBackground = {
-                    bgPicker.launch(
-                        androidx.activity.result.PickVisualMediaRequest(
-                            ActivityResultContracts.PickVisualMedia.ImageOnly,
-                        ),
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = 20.dp)
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                ) {
+                    SettingsScreen(
+                        themeState = themeState,
+                        effects = app.effects,
+                        offline = app.offline,
+                        onClose = { overlay = null },
+                        onPickBackground = {
+                            bgPicker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly,
+                                ),
+                            )
+                        },
+                        onClearBackground = {
+                            themeState.selectBgImage("")
+                            runCatching { java.io.File(context.filesDir, "background.jpg").delete() }
+                        },
                     )
-                },
-                onClearBackground = {
-                    themeState.selectBgImage("")
-                    runCatching { java.io.File(context.filesDir, "background.jpg").delete() }
-                },
-            )
+                }
+            }
         }
 
         // ── Overlay: recap pendengaran ──

@@ -76,10 +76,11 @@ fun Artwork(
     size: Dp,
     modifier: Modifier = Modifier,
     corner: Dp = 12.dp,
+    height: Dp = size,
 ) {
     Box(
         modifier = modifier
-            .size(size)
+            .size(size, height)
             .clip(RoundedCornerShape(corner))
             .background(MiuixTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
@@ -93,7 +94,7 @@ fun Artwork(
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(size),
+                modifier = Modifier.size(size, height),
             )
         } else {
             Icon(

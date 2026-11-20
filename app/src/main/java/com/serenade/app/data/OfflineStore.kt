@@ -49,9 +49,18 @@ class OfflineStore(private val context: Context) {
     private val _autoCache = MutableStateFlow(oprefs.getBoolean("auto_cache", true))
     val autoCache: StateFlow<Boolean> = _autoCache
 
+    private val _maxAuto = MutableStateFlow(oprefs.getInt("auto_cache_max", MAX_AUTO))
+    val maxAuto: StateFlow<Int> = _maxAuto
+
     fun setAutoCache(on: Boolean) {
         _autoCache.value = on
         oprefs.edit().putBoolean("auto_cache", on).apply()
+    }
+
+    fun setMaxAuto(n: Int) {
+        _maxAuto.value = n.coerceIn(3, 50)
+        oprefs.edit().putInt("auto_cache_max", _maxAuto.value).apply()
+        evictAuto()
     }
 
     private val _saved = MutableStateFlow<Map<String, Entry>>(emptyMap())
@@ -206,7 +215,7 @@ class OfflineStore(private val context: Context) {
 
     private fun evictAuto() {
         val autos = _saved.value.values.filter { it.auto }.sortedBy { it.atMs }
-        val excess = autos.size - MAX_AUTO
+        val excess = autos.size - _maxAuto.value
         if (excess > 0) delete(autos.take(excess).map { it.videoId })
     }
 

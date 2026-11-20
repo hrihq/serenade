@@ -90,13 +90,19 @@ object SongShareImage {
             c.drawRoundRect(RectF(230f, 380f, 850f, 1000f), 44f, 44f, ph)
         }
 
-        // Judul + artis.
-        val titlePaint = paint(62f, white, bold = true)
-        val title = TextUtils.ellipsize(song.title, TextPaint(titlePaint), 940f, TextUtils.TruncateAt.END).toString()
-        c.drawText(title, (w - titlePaint.measureText(title)) / 2f, 1150f, titlePaint)
+        // Judul + artis: judul maksimal 2 baris biar judul panjang terbaca.
+        val titlePaint = paint(58f, white, bold = true)
+        val titleText = TextUtils.ellipsize(song.title, TextPaint(titlePaint), 940f, TextUtils.TruncateAt.END).toString()
+        val titleLines = wrapTitle(titleText, titlePaint, 940f)
+        val lineH = 68f
+        var titleY = if (titleLines.size > 1) 1120f else 1150f
+        titleLines.forEach { line ->
+            c.drawText(line, (w - titlePaint.measureText(line)) / 2f, titleY, titlePaint)
+            titleY += lineH
+        }
         val artistPaint = paint(40f, gray)
         val artist = TextUtils.ellipsize(song.artist, TextPaint(artistPaint), 940f, TextUtils.TruncateAt.END).toString()
-        c.drawText(artist, (w - artistPaint.measureText(artist)) / 2f, 1226f, artistPaint)
+        c.drawText(artist, (w - artistPaint.measureText(artist)) / 2f, titleY + 22f, artistPaint)
 
         // Pill aksen.
         val pillText = "Sedang diputar"
@@ -108,6 +114,20 @@ object SongShareImage {
         c.drawText(pillText, (w - pillPaint.measureText(pillText)) / 2f, 1340f, pillPaint)
 
         bmp
+    }
+
+    private fun wrapTitle(text: String, paint: Paint, maxWidth: Float): List<String> {
+        if (paint.measureText(text) <= maxWidth) return listOf(text)
+        val words = text.split(" ")
+        val out = ArrayList<String>(2)
+        var line = ""
+        for (word in words) {
+            val candidate = if (line.isEmpty()) word else "$line $word"
+            if (paint.measureText(candidate) <= maxWidth) line = candidate
+            else if (line.isNotEmpty()) { out.add(line); line = word } else { line = word }
+        }
+        if (line.isNotEmpty()) out.add(line)
+        return if (out.size <= 2) out else listOf(out.first(), out.drop(1).joinToString(" ") + "\u2026")
     }
 
     private fun rounded(src: Bitmap, size: Int, radius: Float): Bitmap {

@@ -33,7 +33,8 @@ Fitur dan sumber musik di kedua varian identik. Kode glass ada di
   MP3 320 kbps; dengan cookie akun VIP, kualitas lossless aktif.
 - **Lirik sinkron** dari lrclib.net: baris aktif membesar dengan glow lembut,
   ketuk baris untuk melompat ke bagian lagu itu.
-- **Offline**: cache otomatis untuk lagu yang sering diputar (maks 60, LRU) dan
+- **Offline**: cache otomatis untuk lagu yang sering diputar (batas bisa dipilih
+  sendiri: 5/10/25/50, LRU) dan
   unduhan permanen. Tiga unduhan paralel di layanan latar depan, tetap jalan
   saat aplikasi ditutup, bisa dilanjutkan dari posisi terakhir.
 - **Lagu lokal**: pindai audio perangkat (termasuk FLAC) dan putar bersama

@@ -27,7 +27,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenade.app.data.InnerTube
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.Artwork
@@ -132,6 +137,32 @@ fun HomeScreen(
                 }
             }
 
+            item(key = "artist-shelf") {
+                val artist = remember { mutableStateOf("Hindia") }
+                var artistSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+                LaunchedEffect(artist.value) {
+                    artistSongs = InnerTube.searchSongs(artist.value).take(12)
+                }
+                Column {
+                    SectionTitle("Lagu artis • ${artist.value}")
+                    if (artistSongs.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            itemsIndexed(artistSongs, key = { _, s -> "as-${s.videoId}" }) { index, song ->
+                                SongCard(
+                                    song = song,
+                                    onClick = { onPlaySongs(artistSongs, index) },
+                                    modifier = Modifier.animateItem(),
+                                    index = index,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             if (favoritesCount > 0) {
                 item(key = "fav-quick") {
                     FavoritesQuickCard(count = favoritesCount, onClick = onPlayFavorites)
@@ -152,6 +183,7 @@ fun HomeScreen(
                                 song = song,
                                 onClick = { onPlaySongs(shelf.songs, index) },
                                 modifier = Modifier.animateItem(),
+                                index = index,
                             )
                         }
                     }
@@ -241,16 +273,31 @@ private fun FavoritesQuickCard(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    // Kartu lagu: artwork KOTAK membulat (bukan bulat) + teks rata kiri —
-    // lebih tenang dilihat daripada deretan lingkaran.
+private fun SongCard(
+    song: Song,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    index: Int = 0,
+) {
+    // Kartu lagu: artwork dengan tinggi/radius bervariasi + teks rata kiri.
+    val variant = (song.title.hashCode() + index) % 3
+    val artH = when (variant) {
+        0 -> 150.dp
+        1 -> 132.dp
+        else -> 166.dp
+    }
+    val corner = when (variant) {
+        0 -> 18.dp
+        1 -> 30.dp
+        else -> 24.dp
+    }
     Column(
         modifier = modifier
             .width(150.dp)
             .padding(bottom = 4.dp)
             .pressClickable(onClick),
     ) {
-        Artwork(song.thumbnail, 150.dp, corner = 18.dp)
+        Artwork(song.thumbnail, 150.dp, corner = corner, height = artH)
         Text(
             text = song.title,
             modifier = Modifier.padding(top = 9.dp),

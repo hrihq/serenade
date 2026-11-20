@@ -94,7 +94,9 @@ class PlaybackEngine(
     private var highlightMode = false
 
     // Peralihan halus antar lagu (volume ramp), bisa dimatikan di Pengaturan → Audio.
-    private val fadeMs = 700L
+    private val fadeOutMs = 3400L
+    private val fadeInMs = 2400L
+    private val fadePollMs = 100L
     private var fadeJob: Job? = null
 
     init {
@@ -145,16 +147,13 @@ class PlaybackEngine(
                     // sehingga lagu berikutnya masuk tanpa hentakan.
                     if (effects.smoothTransition.value && fadeJob?.isActive != true && d > 0) {
                         val remaining = d - player.currentPosition
-                        player.volume = if (remaining in 1..fadeMs) {
-                            (remaining.toFloat() / fadeMs).coerceIn(0.06f, 1f)
-                        } else {
-                            1f
-                        }
+                        val t = (remaining.toFloat() / fadeOutMs).coerceIn(0f, 1f)
+                        player.volume = if (remaining in 1..fadeOutMs) t * t else 1f
                     } else if (!effects.smoothTransition.value) {
                         player.volume = 1f
                     }
                 }
-                delay(500)
+                delay(fadePollMs)
             }
         }
         effects.attach(player)
@@ -342,7 +341,7 @@ class PlaybackEngine(
         }
     }
 
-    /** Naikkan volume dari 0 → 1 selama [fadeMs]; dibatalkan dengan aman. */
+    /** Naikkan volume dari 0 → 1 selama [fadeInMs]; dibatalkan dengan aman. */
     private fun fadeIn() {
         fadeJob?.cancel()
         if (!effects.smoothTransition.value) {
@@ -351,11 +350,12 @@ class PlaybackEngine(
         }
         fadeJob = scope.launch {
             try {
-                val steps = 12
+                val steps = 28
                 player.volume = 0f
                 repeat(steps) { i ->
-                    player.volume = (i + 1).toFloat() / steps
-                    delay(fadeMs / steps)
+                    val t = (i + 1).toFloat() / steps
+                    player.volume = 1f - (1f - t) * (1f - t)
+                    delay(fadeInMs / steps)
                 }
                 player.volume = 1f
             } finally {

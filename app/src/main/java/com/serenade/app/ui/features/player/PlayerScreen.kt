@@ -682,6 +682,8 @@ private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
                                 fontWeight = if (isActive) FontWeight.Bold else if (dist == 1) FontWeight.Medium else FontWeight.Normal,
                                 lineHeight = (sizeSp * 1.35f).sp,
                                 textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -699,6 +701,8 @@ private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
                     fontSize = 15.sp,
                     lineHeight = 26.sp,
                     textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
