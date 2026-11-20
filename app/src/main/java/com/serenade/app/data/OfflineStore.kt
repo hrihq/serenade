@@ -159,10 +159,10 @@ class OfflineStore(private val context: Context) {
                             active[song.videoId] = 0f
                             publish(force = true)
                             val ok = runCatching {
-                                downloadOne(song) { frac ->
+                                downloadOne(song, onFraction = { frac ->
                                     active[song.videoId] = frac
                                     publish()
-                                }
+                                })
                             }.isSuccess
                             active.remove(song.videoId)
                             if (ok) done.incrementAndGet() else failed.incrementAndGet()
