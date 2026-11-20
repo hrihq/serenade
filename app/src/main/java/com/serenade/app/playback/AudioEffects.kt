@@ -69,8 +69,8 @@ class AudioEffects(context: Context) {
     }
 
     private fun bind(sessionId: Int) {
-        release()
         if (sessionId <= 0) return
+        release()
         runCatching {
             val eq = Equalizer(0, sessionId)
             equalizer = eq
