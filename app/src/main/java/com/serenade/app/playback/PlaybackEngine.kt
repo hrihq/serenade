@@ -35,6 +35,7 @@ class PlaybackEngine(
     private val context: Context,
     private val library: LibraryStore,
     private val offline: com.serenade.app.data.OfflineStore,
+    private val effects: AudioEffects,
 ) {
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(
@@ -132,6 +133,7 @@ class PlaybackEngine(
                 delay(500)
             }
         }
+        effects.attach(player)
     }
 
     fun playQueue(songs: List<Song>, startIndex: Int) {
@@ -193,11 +195,19 @@ class PlaybackEngine(
         playJob = scope.launch {
             try {
                 // Mode offline: file lokal menang — tanpa resolve, tanpa jaringan.
+                // Lagu lokal perangkat (FLAC dll): langsung dari content URI.
                 val local = offline.fileFor(song.videoId)
-                val stream = if (local == null) StreamResolver.resolve(song.videoId) else null
+                val deviceUri = song.localUri.takeIf { it.isNotBlank() }
+                val stream = if (local == null && deviceUri == null) StreamResolver.resolve(song.videoId) else null
                 consecutiveFailures = 0
                 val item = MediaItem.Builder()
-                    .setUri(if (local != null) Uri.fromFile(local) else Uri.parse(stream!!.url))
+                    .setUri(
+                        when {
+                            local != null -> Uri.fromFile(local)
+                            deviceUri != null -> Uri.parse(deviceUri)
+                            else -> Uri.parse(stream!!.url)
+                        },
+                    )
                     .setMediaId(song.videoId)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
@@ -236,7 +246,7 @@ class PlaybackEngine(
     private fun prefetchNext() {
         val nextIdx = peekNextIndex() ?: return
         val song = _queue.value.getOrNull(nextIdx) ?: return
-        if (offline.fileFor(song.videoId) != null) return
+        if (offline.fileFor(song.videoId) != null || song.localUri.isNotBlank()) return
         scope.launch { runCatching { StreamResolver.resolve(song.videoId) } }
     }
 
@@ -299,6 +309,7 @@ class PlaybackEngine(
     }
 
     private fun autoplayRadio() {
+        if (!effects.autoplayRadio.value) return
         if (radioAppending) return
         val last = currentSong ?: return
         radioAppending = true

@@ -126,6 +126,7 @@ private sealed interface Overlay {
     data object Recap : Overlay
     data object History : Overlay
     data object Import : Overlay
+    data object LocalMusic : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -379,6 +380,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onOpenRecap = { overlay = Overlay.Recap },
                                         onOpenHistory = { overlay = Overlay.History },
                                         onOpenImport = { overlay = Overlay.Import },
+                                        onOpenLocalMusic = { overlay = Overlay.LocalMusic },
                                         onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
                                 }
@@ -593,6 +595,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         ) {
             SettingsScreen(
                 themeState = themeState,
+                effects = app.effects,
+                offline = app.offline,
                 onClose = { overlay = null },
             )
         }
@@ -657,6 +661,20 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 offline = app.offline,
                 onBack = { overlay = null },
                 onOpenPlaylist = { overlay = Overlay.LocalPlaylist(it) },
+            )
+        }
+
+        // ── Overlay: lagu lokal perangkat (FLAC dll) ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.LocalMusic,
+            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
+            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
+        ) {
+            com.serenade.app.ui.features.local.LocalMusicScreen(
+                currentVideoId = currentSong?.videoId,
+                isPlaying = isPlaying,
+                onClose = { overlay = null },
+                onPlay = playSongs,
             )
         }
 

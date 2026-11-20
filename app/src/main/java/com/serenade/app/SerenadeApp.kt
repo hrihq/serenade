@@ -16,6 +16,8 @@ class SerenadeApp : Application() {
         private set
     lateinit var offline: com.serenade.app.data.OfflineStore
         private set
+    lateinit var effects: com.serenade.app.playback.AudioEffects
+        private set
     lateinit var engine: PlaybackEngine
         private set
 
@@ -27,7 +29,8 @@ class SerenadeApp : Application() {
         YouTubeSession.load(this)
         library = LibraryStore(this)
         offline = com.serenade.app.data.OfflineStore(this)
-        engine = PlaybackEngine(this, library, offline)
+        effects = com.serenade.app.playback.AudioEffects(this)
+        engine = PlaybackEngine(this, library, offline, effects)
 
         // Sinkronisasi widget home screen: tick 450ms saat memutar,
         // 5 detik saat idle — dan hanya bila ada widget terpasang.

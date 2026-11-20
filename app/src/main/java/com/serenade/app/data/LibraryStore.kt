@@ -83,6 +83,7 @@ class LibraryStore(context: Context) {
                                     o.optString("album"),
                                     o.optInt("durationSec"),
                                     o.optString("thumbnail"),
+                                    o.optString("localUri"),
                                 ),
                                 o.optLong("atMs"),
                             ),
@@ -270,7 +271,8 @@ class LibraryStore(context: Context) {
                     .put("artist", s.artist)
                     .put("album", s.album)
                     .put("durationSec", s.durationSec)
-                    .put("thumbnail", s.thumbnail),
+                    .put("thumbnail", s.thumbnail)
+                    .put("localUri", s.localUri),
             )
         }
         return arr
@@ -291,6 +293,7 @@ class LibraryStore(context: Context) {
                     o.optString("album"),
                     o.optInt("durationSec"),
                     o.optString("thumbnail"),
+                    o.optString("localUri"),
                 ),
             )
         }

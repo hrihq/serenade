@@ -2,6 +2,7 @@ package com.serenade.app.ui.features.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,31 +24,63 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenade.app.data.OfflineStore
+import com.serenade.app.playback.AudioEffects
 import com.serenade.app.ui.components.pressClickable
+import com.serenade.app.ui.features.playlist.ConfirmDialog
 import com.serenade.app.ui.theme.LiquidAccentColor
 import com.serenade.app.ui.theme.ThemeState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Pengaturan bergaya kartu berkelompok: tampilan, tentang. */
+/** Pengaturan bergaya kartu berkelompok: tampilan, audio, pemutaran, penyimpanan. */
 @Composable
 fun SettingsScreen(
     themeState: ThemeState,
+    effects: AudioEffects,
+    offline: OfflineStore,
     onClose: () -> Unit,
 ) {
+    val eqOn by effects.eqOn.collectAsState()
+    val eqPreset by effects.eqPreset.collectAsState()
+    val eqBands by effects.eqBands.collectAsState()
+    val eqInfo by effects.eqInfo.collectAsState()
+    val bassOn by effects.bassOn.collectAsState()
+    val bassStrength by effects.bassStrength.collectAsState()
+    val virtOn by effects.virtOn.collectAsState()
+    val virtStrength by effects.virtStrength.collectAsState()
+    val autoplay by effects.autoplayRadio.collectAsState()
+    val saved by offline.saved.collectAsState()
+    var confirmDeleteDownloads by remember { mutableStateOf(false) }
+    val primary = MiuixTheme.colorScheme.primary
+    val onSurface = MiuixTheme.colorScheme.onSurface
+    val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Column(
         Modifier
             .fillMaxSize()
@@ -170,6 +203,96 @@ fun SettingsScreen(
             }
         }
 
+        // ── Audio: equalizer, bass boost, virtualizer ──
+        SettingsSection(title = "Audio", icon = { Icon(Icons.Rounded.GraphicEq, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+            Column(Modifier.padding(16.dp)) {
+                SwitchRow("Equalizer", "Atur nada per frekuensi", eqOn, effects::setEqOn)
+                if (eqOn) {
+                    val info = eqInfo
+                    if (info == null) {
+                        Text(
+                            "Equalizer tidak tersedia di perangkat ini.",
+                            fontSize = 12.sp,
+                            color = variant,
+                            modifier = Modifier.padding(top = 8.dp),
+                        )
+                    } else {
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            PresetChip("Custom", eqPreset == -1) { effects.setEqPreset(-1) }
+                            info.presetNames.forEachIndexed { i, name ->
+                                PresetChip(name, eqPreset == i) { effects.setEqPreset(i) }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        info.bandFreqsHz.forEachIndexed { b, hz ->
+                            val level = eqBands.getOrElse(b) { 0 }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (hz >= 1000) "${hz / 1000}kHz" else "${hz}Hz",
+                                    fontSize = 11.5.sp,
+                                    color = variant,
+                                    modifier = Modifier.width(46.dp),
+                                )
+                                Slider(
+                                    value = level.toFloat(),
+                                    onValueChange = { effects.setBand(b, it.toInt()) },
+                                    valueRange = info.minLevel.toFloat()..info.maxLevel.toFloat(),
+                                    colors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary),
+                                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                                )
+                                Text(
+                                    "${if (level >= 0) "+" else ""}${level / 100}dB",
+                                    fontSize = 11.5.sp,
+                                    color = variant,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.width(44.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+                SwitchRow("Bass boost", "Perkuat nada rendah", bassOn, effects::setBassOn)
+                if (bassOn) StrengthSlider(bassStrength, effects::setBassStrength)
+                Spacer(Modifier.height(16.dp))
+                SwitchRow("Virtualizer", "Efek suara surround", virtOn, effects::setVirtOn)
+                if (virtOn) StrengthSlider(virtStrength, effects::setVirtStrength)
+            }
+        }
+
+        // ── Pemutaran ──
+        SettingsSection(title = "Pemutaran", icon = { Icon(Icons.Rounded.Tune, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+            Column(Modifier.padding(16.dp)) {
+                SwitchRow("Radio otomatis", "Lanjut lagu serupa saat antrian habis", autoplay, effects::setAutoplayRadio)
+            }
+        }
+
+        // ── Penyimpanan ──
+        SettingsSection(title = "Penyimpanan", icon = { Icon(Icons.Rounded.Storage, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+            Column(Modifier.padding(16.dp)) {
+                val mb = saved.values.sumOf { it.bytes } / (1024.0 * 1024.0)
+                AboutRow("Lagu offline", "${saved.size} lagu • ${String.format(java.util.Locale.US, "%.1f", mb)} MB")
+                if (saved.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(50))
+                            .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
+                            .pressClickable(onClick = { confirmDeleteDownloads = true })
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("Hapus semua unduhan", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+
         // ── Tentang ──
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -178,6 +301,16 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(32.dp))
+    }
+
+    if (confirmDeleteDownloads) {
+        ConfirmDialog(
+            title = "Hapus semua unduhan?",
+            text = "${saved.size} lagu offline akan dihapus dari aplikasi. Lagu itu butuh internet lagi sampai diunduh ulang.",
+            confirmLabel = "Hapus",
+            onConfirm = { offline.deleteAll(); confirmDeleteDownloads = false },
+            onDismiss = { confirmDeleteDownloads = false },
+        )
     }
 }
 
@@ -218,5 +351,70 @@ private fun AboutRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(label, fontSize = 13.5.sp, color = MiuixTheme.colorScheme.onSurface)
         Text(value, fontSize = 13.5.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
+}
+
+@Composable
+private fun SwitchRow(label: String, sub: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface)
+            Text(sub, fontSize = 11.5.sp, lineHeight = 16.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = MiuixTheme.colorScheme.primary,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun StrengthSlider(value: Int, onChange: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt()) },
+            valueRange = 0f..1000f,
+            colors = SliderDefaults.colors(
+                thumbColor = MiuixTheme.colorScheme.primary,
+                activeTrackColor = MiuixTheme.colorScheme.primary,
+            ),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            "${value / 10}%",
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.End,
+            modifier = Modifier.width(42.dp),
+        )
+    }
+}
+
+@Composable
+private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(50))
+            .background(
+                if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
+                else MiuixTheme.colorScheme.surfaceContainerHigh,
+            )
+            .pressClickable(onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+    ) {
+        Text(
+            label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
     }
 }

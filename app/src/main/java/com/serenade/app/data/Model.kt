@@ -1,6 +1,6 @@
 package com.serenade.app.data
 
-/** Lagu dari katalog YouTube Music. */
+/** Lagu dari katalog YouTube Music, atau file lokal (localUri terisi). */
 data class Song(
     val videoId: String,
     val title: String,
@@ -8,6 +8,8 @@ data class Song(
     val album: String = "",
     val durationSec: Int = 0,
     val thumbnail: String = "",
+    /** URI content:// file audio lokal (MediaStore); kosong = lagu katalog. */
+    val localUri: String = "",
 )
 
 /** Referensi playlist / album dari beranda. */

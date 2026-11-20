@@ -1,14 +1,14 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.8 (2026-11-19).
+Terakhir diperbarui: v1.9 (2026-11-19).
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.8** (versionCode 11).
+- Versi saat ini: **1.9** (versionCode 12).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -101,7 +101,27 @@ Jangan tambahkan lagi login Google/TV kecuali user minta. Riwayat:
 Authorization API + device-flow TV dua-duanya gagal di jaringan user
 (DNS youtube.com diblokir + consent cancel). App sekarang tanpa akun.
 
-## Fitur v1.8 (terbaru)
+## Fitur v1.9 (terbaru)
+
+- **Equalizer + Bass Boost + Virtualizer** (`playback/AudioEffects.kt`):
+  efek audio sistem terikat audio session ExoPlayer (re-bind otomatis via
+  onAudioSessionIdChanged). Settings → Audio: switch EQ + preset chips +
+  slider per band (dB), bass & virtualizer switch + strength. Persisten
+  di SharedPreferences "serenade_settings". Perangkat tanpa efek →
+  pesan "tidak tersedia" (semua API dibungkus runCatching).
+- **Settings baru**: Pemutaran → "Radio otomatis" (gate autoplayRadio);
+  Penyimpanan → jumlah+MB lagu offline + "Hapus semua unduhan"
+  (ConfirmDialog). Tentang hanya "Versi aplikasi".
+- **Support FLAC = lagu lokal perangkat** (`data/LocalMusic.kt` +
+  `ui/features/local/LocalMusicScreen.kt`): YouTube tidak stream FLAC,
+  jadi FLAC diputar dari file lokal. MediaStore scan (izin
+  READ_MEDIA_AUDIO / READ_EXTERNAL_STORAGE≤32), badge format
+  (FLAC di-highlight), "Putar semua". Song.localUri baru (persist di
+  library.json); PlaybackEngine: localUri → MediaItem content URI tanpa
+  resolve; prefetch skip. Entry: Library → kartu "Lagu lokal".
+  videoId lagu lokal = "local:<mediaId>".
+
+## Fitur v1.8
 
 - **Impor Spotify diperbaiki**: halaman embed Spotify berubah ke Next.js —
   JSON lama `<script id="resource">` hilang. Parser baru baca
