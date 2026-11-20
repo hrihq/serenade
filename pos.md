@@ -110,6 +110,9 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   dengan EFEK DEPTH — `data/DepthSegmenter.kt` (ML Kit Selfie
   Segmentation 16.0.0-beta6, model bundled offline) menghasilkan mask
   orang; render: foto → kartu → orang di depan (PorterDuff DST_IN).
+  PENTING: SegmentationMask.getBuffer() = ByteBuffer (float confidence,
+  nativeOrder, baca via getFloat()), BUKAN FloatBuffer; enableRawSizeMask
+  → mask 256×256 lalu di-scale ke ukuran foto.
   `ui/features/story/DepthCardRenderer.kt` + `StoryScreen.kt`:
   pilih foto, tambah 3–5 lagu (dialog cari InnerTube + lagu sedang
   diputar), kartu BISA DI-DRAG (snapshotFlow posisi → preview live),

@@ -21,20 +21,23 @@ object DepthSegmenter {
         runCatching {
             val options = SelfieSegmenterOptions.Builder()
                 .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
+                .enableRawSizeMask()
                 .build()
             val client = Segmentation.getClient(options)
             try {
                 val mask = Tasks.await(client.process(InputImage.fromBitmap(photo, 0)))
                 val mw = mask.width
                 val mh = mask.height
-                val buf = mask.buffer
+                // getBuffer() = ByteBuffer berisi float confidence (native order).
+                val buf: java.nio.ByteBuffer = mask.buffer
+                buf.order(java.nio.ByteOrder.nativeOrder())
                 val px = IntArray(mw * mh)
                 var covered = 0
                 for (i in px.indices) {
-                    val conf = if (buf.hasRemaining()) buf.get() else 0f
+                    val conf: Float = if (buf.remaining() >= 4) buf.float else 0f
                     // Kurva halus: <0.3 transparan, >0.7 opaque, linear di antaranya.
-                    val t = (conf - 0.3f) / 0.4f
-                    val clamped = if (t < 0f) 0f else if (t > 1f) 1f else t
+                    val t: Float = (conf - 0.3f) / 0.4f
+                    val clamped: Float = if (t < 0f) 0f else if (t > 1f) 1f else t
                     val a = (clamped * 255f).toInt()
                     if (a > 128) covered++
                     px[i] = (a shl 24) or 0x00FFFFFF
