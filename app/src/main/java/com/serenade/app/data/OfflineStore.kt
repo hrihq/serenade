@@ -311,6 +311,6 @@ class OfflineStore(private val context: Context) {
         private const val UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
         /** Batas cache otomatis (gaya Spotify); unduhan manual tak dihitung. */
-        const val MAX_AUTO = 60
+        const val MAX_AUTO = 10
     }
 }
