@@ -223,10 +223,10 @@ object RecapShareImage {
      * Bagikan gambar. [targetPackage] null = chooser sistem;
      * "com.instagram.android" / "com.whatsapp" = langsung ke app bila ada.
      */
-    fun share(context: Context, bmp: Bitmap, targetPackage: String?) {
+    fun share(context: Context, bmp: Bitmap, targetPackage: String?, caption: String = "Recap musik saya dari Serenade") {
         val dir = java.io.File(context.cacheDir, "recap")
         dir.mkdirs()
-        val file = java.io.File(dir, "serenade-share.png")
+        val file = java.io.File(dir, "share.png")
         java.io.FileOutputStream(file).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val uri = androidx.core.content.FileProvider.getUriForFile(
             context, "${context.packageName}.fileprovider", file,
@@ -234,8 +234,8 @@ object RecapShareImage {
         val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(android.content.Intent.EXTRA_STREAM, uri)
-            putExtra(android.content.Intent.EXTRA_TEXT, "Recap musik saya dari Serenade")
-            clipData = android.content.ClipData.newRawUri("Serenade", uri)
+            putExtra(android.content.Intent.EXTRA_TEXT, caption)
+            clipData = android.content.ClipData.newRawUri("Bagikan", uri)
             addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val target = targetPackage?.takeIf {

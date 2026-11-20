@@ -2,7 +2,6 @@ package com.serenade.app.ui.features.recap
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
@@ -15,7 +14,6 @@ import android.text.TextUtils
 import androidx.core.graphics.drawable.toBitmap
 import coil.Coil
 import coil.request.ImageRequest
-import com.serenade.app.R
 import com.serenade.app.data.Song
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -73,12 +71,7 @@ object SongShareImage {
                 letterSpacing = spacing
             }
 
-        // Header.
-        val logo = runCatching {
-            BitmapFactory.decodeResource(context.resources, R.drawable.serenade_icon)
-        }.getOrNull()
-        if (logo != null) c.drawBitmap(rounded(logo, 64, 16f), 72f, 84f, null)
-        c.drawText("Serenade", 156f, 128f, paint(36f, white))
+        // Header: tanpa branding — hanya label "NOW PLAYING".
         val np = paint(28f, gray, spacing = 0.22f)
         val npText = "NOW PLAYING"
         c.drawText(npText, 1008f - np.measureText(npText), 126f, np)
@@ -106,18 +99,13 @@ object SongShareImage {
         c.drawText(artist, (w - artistPaint.measureText(artist)) / 2f, 1226f, artistPaint)
 
         // Pill aksen.
-        val pillText = "Sedang diputar di Serenade"
+        val pillText = "Sedang diputar"
         val pillPaint = paint(30f, accent)
         val pw = pillPaint.measureText(pillText) + 88f
         val accentSoft = (accent and 0x00FFFFFF) or 0x2E000000
         val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accentSoft }
         c.drawRoundRect(RectF((w - pw) / 2f, 1290f, (w + pw) / 2f, 1366f), 38f, 38f, pillBg)
         c.drawText(pillText, (w - pillPaint.measureText(pillText)) / 2f, 1340f, pillPaint)
-
-        // Footer.
-        val foot = paint(28f, Color.parseColor("#6E6E73"))
-        val fmsg = "YouTube Music • Serenade"
-        c.drawText(fmsg, (w - foot.measureText(fmsg)) / 2f, 1830f, foot)
 
         bmp
     }

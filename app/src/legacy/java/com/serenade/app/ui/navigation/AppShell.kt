@@ -549,7 +549,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         val accent = shareAccent
                         uiScope.launch {
                             val bmp = runCatching { SongShareImage.render(context, song, accent) }.getOrNull()
-                            if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null)
+                            if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null, "${song.title} — ${song.artist}")
                         }
                     },
                 )

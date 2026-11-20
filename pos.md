@@ -118,6 +118,10 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   menang atas stream (Uri.fromFile, tanpa resolve/jaringan); prefetch
   dilewati untuk lagu offline. Unduhan berurutan, skip yang sudah ada,
   file <50KB ditolak (halaman error), indeks yatim dibersihkan saat load.
+- **Share lagu tanpa branding**: kartu SongShareImage buang logo+teks
+  "Serenade", pill jadi "Sedang diputar", footer "YouTube Music •
+  Serenade" dihapus; caption intent = "Judul — Artis" (bukan nama app).
+  Recap tetap ber-branding (fitur terpisah).
 
 ## Fitur v1.7
 
