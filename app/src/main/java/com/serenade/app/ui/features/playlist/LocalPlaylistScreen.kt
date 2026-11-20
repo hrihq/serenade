@@ -75,6 +75,7 @@ fun LocalPlaylistScreen(
     onSetCover: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    var showDownloadPicker by remember { mutableStateOf(false) }
     val saved by offline.saved.collectAsState()
     val batch by offline.progress.collectAsState()
     val lastError by offline.lastError.collectAsState()
@@ -260,7 +261,7 @@ fun LocalPlaylistScreen(
                                 .pressClickable(onClick = {
                                     when {
                                         downloading -> offline.cancel()
-                                        !allSaved -> offline.startDownload(playlist.songs)
+                                        !allSaved -> showDownloadPicker = true
                                     }
                                 })
                                 .padding(horizontal = 16.dp, vertical = 11.dp),
@@ -343,5 +344,17 @@ fun LocalPlaylistScreen(
                 )
             }
         }
+    }
+
+    if (showDownloadPicker) {
+        DownloadSelectionDialog(
+            songs = playlist.songs,
+            savedIds = saved.keys,
+            onDownload = { chosen ->
+                showDownloadPicker = false
+                offline.startDownload(chosen)
+            },
+            onDismiss = { showDownloadPicker = false },
+        )
     }
 }

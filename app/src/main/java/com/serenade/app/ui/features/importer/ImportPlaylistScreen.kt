@@ -49,6 +49,7 @@ import com.serenade.app.data.LibraryStore
 import com.serenade.app.data.OfflineStore
 import com.serenade.app.data.PlaylistImport
 import com.serenade.app.ui.components.pressClickable
+import com.serenade.app.ui.features.playlist.DownloadSelectionDialog
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -83,6 +84,7 @@ fun ImportPlaylistScreen(
     var result by remember { mutableStateOf<PlaylistImport.ImportResult?>(null) }
     var createdId by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf("") }
+    var showDownloadPicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val saved by offline.saved.collectAsState()
     val batch by offline.progress.collectAsState()
@@ -257,7 +259,7 @@ fun ImportPlaylistScreen(
                                     .pressClickable(onClick = {
                                         when {
                                             b != null -> offline.cancel()
-                                            !allSaved -> offline.startDownload(res.songs)
+                                            !allSaved -> showDownloadPicker = true
                                         }
                                     })
                                     .padding(vertical = 12.dp),
@@ -349,5 +351,18 @@ fun ImportPlaylistScreen(
             }
             Spacer(Modifier.height(40.dp))
         }
+    }
+
+    val r = result
+    if (showDownloadPicker && r != null) {
+        DownloadSelectionDialog(
+            songs = r.songs,
+            savedIds = saved.keys,
+            onDownload = { chosen ->
+                showDownloadPicker = false
+                offline.startDownload(chosen)
+            },
+            onDismiss = { showDownloadPicker = false },
+        )
     }
 }

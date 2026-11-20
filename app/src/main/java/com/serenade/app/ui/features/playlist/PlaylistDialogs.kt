@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -91,6 +94,108 @@ fun ConfirmDialog(
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(confirmLabel, color = MiuixTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+        },
+    )
+}
+
+@Composable
+fun DownloadSelectionDialog(
+    songs: List<Song>,
+    savedIds: Set<String>,
+    onDownload: (List<Song>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var selected by remember {
+        mutableStateOf(songs.filter { it.videoId !in savedIds }.map { it.videoId }.toSet())
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(24.dp),
+        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+        title = {
+            Text("Pilih lagu untuk diunduh", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
+        },
+        text = {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        if (selected.size == songs.count { it.videoId !in savedIds }) "Kosongkan pilihan" else "Pilih semua",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clickable {
+                                val downloadable = songs.filter { it.videoId !in savedIds }.map { it.videoId }.toSet()
+                                selected = if (selected.containsAll(downloadable)) emptySet() else downloadable
+                            }
+                            .padding(vertical = 4.dp, horizontal = 2.dp),
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    Text(
+                        "${selected.size} dipilih",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                LazyColumn(
+                    Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                ) {
+                    itemsIndexed(songs, key = { i, s -> "dl-$i-${s.videoId}" }) { _, song ->
+                        val already = song.videoId in savedIds
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable(enabled = !already) {
+                                    selected = if (song.videoId in selected) selected - song.videoId else selected + song.videoId
+                                }
+                                .padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            androidx.compose.material3.Checkbox(
+                                checked = already || song.videoId in selected,
+                                onCheckedChange = null,
+                                enabled = !already,
+                                colors = androidx.compose.material3.CheckboxDefaults.colors(
+                                    checkedColor = MiuixTheme.colorScheme.primary,
+                                ),
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    song.title,
+                                    fontSize = 13.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = if (already) MiuixTheme.colorScheme.onSurfaceVariantSummary else MiuixTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    song.artist + if (already) " • sudah tersimpan" else "",
+                                    fontSize = 11.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onDownload(songs.filter { it.videoId in selected }) },
+                enabled = selected.isNotEmpty(),
+            ) {
+                Text("Unduh (${selected.size})", color = MiuixTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
