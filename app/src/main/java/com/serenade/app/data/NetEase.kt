@@ -130,7 +130,7 @@ object NetEase {
                 val resp = runCatching { eapi("/api/song/enhance/player/url/v1", body) }.getOrNull()
                 val d = resp?.optJSONArray("data")?.optJSONObject(0)
                 val url = d?.optString("url").orEmpty()
-                if (url.isNotBlank() && url != "null") {
+                if (d != null && url.isNotBlank() && url != "null") {
                     val type = d.optString("type").lowercase()
                     val mime = when {
                         type.contains("flac") -> "audio/flac"
