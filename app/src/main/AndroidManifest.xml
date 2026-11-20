@@ -46,6 +46,11 @@
             </intent-filter>
         </service>
 
+        <!-- Aksi "Unduh" dari notifikasi pembaruan -->
+        <receiver
+            android:name=".data.OtaInstallReceiver"
+            android:exported="false" />
+
         <!-- Unduhan offline tetap jalan saat app ditutup -->
         <service
             android:name=".playback.DownloadService"

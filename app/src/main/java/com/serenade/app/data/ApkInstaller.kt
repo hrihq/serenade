@@ -19,6 +19,23 @@ import kotlinx.coroutines.withContext
 object ApkInstaller {
 
     /**
+     * Daftarkan unduhan APK ke DownloadManager. Notifikasi sistemnya sendiri
+     * yang menawarkan pemasangan setelah selesai — dipakai dari notifikasi
+     * pembaruan (tanpa membuka aktivitas dari latar belakang).
+     */
+    fun enqueue(context: Context, url: String): Long {
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val name = "serenade-${System.currentTimeMillis()}.apk"
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle("Serenade")
+            .setDescription("Mengunduh pembaruan...")
+            .setMimeType("application/vnd.android.package-archive")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
+        return dm.enqueue(request)
+    }
+
+    /**
      * @param onProgress persen 0..100 (dipanggil saat berubah).
      * @return pesan error untuk ditampilkan, atau null bila pemasang terbuka.
      */
@@ -30,14 +47,7 @@ object ApkInstaller {
         var result: String? = null
         try {
             val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val name = "serenade-${System.currentTimeMillis()}.apk"
-            val request = DownloadManager.Request(Uri.parse(url))
-                .setTitle("Serenade")
-                .setDescription("Mengunduh pembaruan...")
-                .setMimeType("application/vnd.android.package-archive")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-            val id = dm.enqueue(request)
+            val id = enqueue(context, url)
 
             var lastPct = -1
             var finished = false

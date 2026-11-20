@@ -33,6 +33,17 @@ class SerenadeApp : Application() {
         effects = com.serenade.app.playback.AudioEffects(this)
         engine = PlaybackEngine(this, library, offline, effects)
 
+        // Cek pembaruan otomatis (maks 1x/24 jam) → notifikasi bila ada versi baru.
+        appScope.launch {
+            delay(4000) // biar tidak berebut dengan startup
+            runCatching {
+                val status = com.serenade.app.data.OtaChecker.autoCheck(this@SerenadeApp)
+                if (status is com.serenade.app.data.OtaChecker.Status.UpdateAvailable) {
+                    com.serenade.app.data.OtaNotifier.notifyUpdate(this@SerenadeApp, status)
+                }
+            }
+        }
+
         // Sinkronisasi widget home screen: tick 450ms saat memutar,
         // 5 detik saat idle — dan hanya bila ada widget terpasang.
         appScope.launch {

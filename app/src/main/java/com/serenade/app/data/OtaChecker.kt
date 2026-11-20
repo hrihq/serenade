@@ -83,6 +83,23 @@ object OtaChecker {
      * Pilih berkas APK yang cocok dengan perangkat: varian kaca untuk Android 13+,
      * varian solid untuk 10–12. Jatuh ke APK pertama bila nama tak dikenal.
      */
+    /**
+     * Cek otomatis untuk notifikasi: maksimal sekali per 24 jam dan hanya
+     * memberitahukan satu kali per versi. Dipanggil saat aplikasi dibuka.
+     */
+    suspend fun autoCheck(context: Context): Status {
+        val prefs = context.getSharedPreferences("ota", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("lastCheck", 0L) < 24L * 60 * 60 * 1000) return Status.UpToDate
+        prefs.edit().putLong("lastCheck", now).apply()
+        val s = check(context)
+        if (s is Status.UpdateAvailable) {
+            if (prefs.getString("notified", "") == s.latest) return Status.UpToDate
+            prefs.edit().putString("notified", s.latest).apply()
+        }
+        return s
+    }
+
     private fun pickApk(assets: org.json.JSONArray?): String {
         if (assets == null) return ""
         val wanted = if (android.os.Build.VERSION.SDK_INT >= 33) "serenade-modern.apk" else "serenade-legacy.apk"
