@@ -669,7 +669,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     listenMs = listenMs,
                     listenMonths = listenMonths,
                     onClose = { overlay = null },
-                    onPlaySong = { song -> engine.playHighlight(song) },
+                    onPlaySong = { song -> if (!engine.isPlaying.value) engine.playHighlight(song) },
                 )
             }
         }
