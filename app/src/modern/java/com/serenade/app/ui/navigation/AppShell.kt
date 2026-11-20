@@ -131,6 +131,7 @@ private sealed interface Overlay {
     data object Import : Overlay
     data object LocalMusic : Overlay
     data object NetEase : Overlay
+    data class ShareCard(val song: Song) : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -577,13 +578,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onJumpTo = engine::jumpTo,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
-                    onShareSong = {
-                        val accent = shareAccent
-                        uiScope.launch {
-                            val bmp = runCatching { SongShareImage.render(context, song, accent) }.getOrNull()
-                            if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null, "${song.title} — ${song.artist}")
-                        }
-                    },
+                    onShareSong = { overlay = Overlay.ShareCard(song) },
                 )
             }
         }
@@ -715,6 +710,22 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 onClose = { overlay = null },
                 onPlay = playSongs,
             )
+        }
+
+        // ── Overlay: kartu estetik (lagu + foto + template) ──
+        AnimatedVisibility(
+            visible = overlay is Overlay.ShareCard,
+            enter = fadeIn(LiquidMotion.snappy()) + slideInVertically(LiquidMotion.gentle()) { it / 6 },
+            exit = fadeOut(LiquidMotion.snappy()) + slideOutVertically(LiquidMotion.snappy()) { it / 6 },
+        ) {
+            val current = lastOverlay
+            if (current is Overlay.ShareCard) {
+                com.serenade.app.ui.features.recap.AestheticCardScreen(
+                    song = current.song,
+                    accent = shareAccent,
+                    onClose = { overlay = null },
+                )
+            }
         }
 
         // ── Overlay: NetEase FLAC ──

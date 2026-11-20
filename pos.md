@@ -1,14 +1,14 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.10 (2026-11-19).
+Terakhir diperbarui: v1.11 (2026-11-19).
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.10** (versionCode 13).
+- Versi saat ini: **1.11** (versionCode 15).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -101,7 +101,18 @@ Jangan tambahkan lagi login Google/TV kecuali user minta. Riwayat:
 Authorization API + device-flow TV dua-duanya gagal di jaringan user
 (DNS youtube.com diblokir + consent cancel). App sekarang tanpa akun.
 
-## Fitur v1.10 (terbaru)
+## Fitur v1.11 (terbaru)
+
+- **Kartu estetik** (referensi gambar user: foto + floating player card):
+  `ui/features/recap/AestheticCard.kt` (render Canvas 1080×1920) +
+  `AestheticCardScreen.kt`. Alur: tombol share di player → pilih
+  template (Klasik/Float/Kaca/Polaroid/Tipografi/Vinyl) → opsional foto
+  latar dari galeri (tanpa foto = artwork blur) → preview live →
+  Bagikan (caption "Judul — Artis", tanpa branding). Ikon
+  play/prev/next/heart/progress digambar path Canvas; posisi waktu
+  dummy 38% durasi. Overlay.ShareCard(song) di kedua flavor.
+
+## Fitur v1.10
 
 - **Offline gaya Spotify**: lagu yang mulai diputar otomatis di-cache
   (OfflineStore.autoCacheSong, silent, maks 60 lagu LRU — Entry.auto;
