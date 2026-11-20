@@ -306,3 +306,33 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 2. Cek CI run terakhir (GitHub API via token credential fill).
 3. Lihat folder apk/ — APK terbaru = versi terakhir yang dikirim ke user.
 4. Skill `youtube-music-streaming` untuk detail teknis pipeline.
+
+## v1.13 (rilis terbaru)
+
+- **Antrean bisa di-drag**: tab Antrian di player punya ikon geser (drag) untuk mengatur
+  urutan lagu berikutnya. `PlaybackEngine.moveInQueue(from,to)` menjaga indeks lagu
+  yang sedang diputar.
+- **Putar berikutnya / Tambah ke antrian**: ada di dialog opsi lagu (titik-tiga) →
+  `engine.playNext(song)` / `engine.appendToQueue(listOf(song))`. Tanpa harus memutar
+  lagunya dulu.
+- **Tab Story DIHAPUS** beserta ML Kit selfie segmentation (sering gagal di perangkat,
+  dan Auralys sumber inspirasinya ternyata tidak memakai segmentasi apa pun).
+  Efek samping bagus: APK turun dari 20,2/20,4 MB → **9,0/9,2 MB**.
+- **OTA dibetulkan**: `OtaChecker` kini menunjuk `hrihq/serenade-site` (repo `hrihq/serenade`
+  tidak punya release sama sekali) dan memilih berkas sesuai varian
+  (`serenade-modern.apk` untuk Android 13+, `serenade-legacy.apk` untuk 10–12).
+  Tombol baru "Unduh & pasang" memakai `DownloadManager` (data/ApkInstaller.kt) lalu
+  membuka pemasang paket; izin `REQUEST_INSTALL_PACKAGES` ditambahkan di manifest.
+- Rilis situs: **v1.13** (asset nama tetap) — tautan `releases/latest/download/...`
+  di website otomatis mengarah ke versi terbaru tanpa mengubah HTML.
+- CI: 5 run merah diperbaiki (TimeUnit, User-Agent OtaChecker, rememberCoroutineScope,
+  destructuring IntArray, Color.WHITE, state noPerson) → hijau.
+
+## Website (ringkas)
+
+- `serenade-site`: tema krem/amber ala pixelos.net, navbar pill melayang, font Apple
+  (SF + Inter), galeri 9 screenshot dengan tumpukan kartu gaya recent-apps (drag/roda/
+  panah/klik → lightbox), animasi mikro di seluruh UI.
+- Jebakan yang pernah mematikan seluruh JS: blok CSS ikut ter-insent ke dalam `<script>`
+  (Python `str.replace` tanpa batas jumlah mengganti SEMUA kemunculan komentar penanda).
+  Setelah mengedit HTML dengan skrip, selalu cek `new Function(script)` di browser.
