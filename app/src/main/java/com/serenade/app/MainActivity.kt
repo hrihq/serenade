@@ -7,20 +7,33 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.dp
 import com.serenade.app.ui.features.onboarding.OnboardingScreen
 import com.serenade.app.ui.navigation.AppShell
 import com.serenade.app.ui.theme.LiquidTheme
 import com.serenade.app.ui.theme.ThemeState
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +45,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val dark = themeState.dark ?: isSystemInDarkTheme()
+            // Layar buka: ikon aplikasi muncul halus lalu memudar ke konten.
+            var splash by rememberSaveable { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(850)
+                splash = false
+            }
+            Box(Modifier.fillMaxSize()) {
 
             // Edge-to-edge EKSPLISIT mengikuti tema aplikasi, bukan tema sistem.
             // Default enableEdgeToEdge() memilih scrim berdasarkan mode sistem:
@@ -59,6 +79,24 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     else -> AppShell(app = app, themeState = themeState)
+                }
+            }
+                AnimatedVisibility(
+                    visible = splash,
+                    exit = fadeOut(tween(300)) + scaleOut(tween(300), targetScale = 0.92f),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Color.Black),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_splash_static),
+                            contentDescription = null,
+                            modifier = Modifier.size(120.dp),
+                        )
+                    }
                 }
             }
         }

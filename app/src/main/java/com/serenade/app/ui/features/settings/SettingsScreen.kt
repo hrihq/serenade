@@ -378,7 +378,7 @@ fun SettingsScreen(
                                 Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.surfaceContainer)
-                                    .pressClickable { offline.setMaxAuto(n) }
+                                    .pressClickable(onClick = { offline.setMaxAuto(n) })
                                     .padding(horizontal = 14.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -491,13 +491,13 @@ fun SettingsScreen(
                                 Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(if (!ytSaved) primary else variant.copy(alpha = 0.4f))
-                                    .pressClickable {
+                                    .pressClickable(onClick = {
                                         val token = ytToken.trim().removePrefix("Bearer").trim()
                                         if (token.isNotEmpty()) {
                                             com.serenade.app.data.YouTubeSession.saveTokens(context, token, null)
                                             ytSaved = true
                                         }
-                                    }
+                                    })
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -508,11 +508,11 @@ fun SettingsScreen(
                                     Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(MiuixTheme.colorScheme.surfaceContainer)
-                                        .pressClickable {
+                                        .pressClickable(onClick = {
                                             com.serenade.app.data.YouTubeSession.clear(context)
                                             ytToken = ""
                                             ytSaved = false
-                                        }
+                                        })
                                         .padding(horizontal = 16.dp, vertical = 10.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
