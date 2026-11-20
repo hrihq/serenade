@@ -46,6 +46,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -528,7 +529,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Icons.Rounded.Home to Tab.HOME.title,
                                     Icons.Rounded.Search to Tab.SEARCH.title,
                                     Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
-                                    Icons.Rounded.AutoAwesome to Tab.STORY.title,
+                                    Icons.Rounded.PhotoCamera to Tab.STORY.title,
                                 ),
                                 selectedIndex = tab,
                                 onSelect = {

@@ -33,7 +33,9 @@ object DepthSegmenter {
                 for (i in px.indices) {
                     val conf = if (buf.hasRemaining()) buf.get() else 0f
                     // Kurva halus: <0.3 transparan, >0.7 opaque, linear di antaranya.
-                    val a = (((conf - 0.3f) / 0.4f).coerceIn(0f, 1f) * 255f).toInt()
+                    val t = (conf - 0.3f) / 0.4f
+                    val clamped = if (t < 0f) 0f else if (t > 1f) 1f else t
+                    val a = (clamped * 255f).toInt()
                     if (a > 128) covered++
                     px[i] = (a shl 24) or 0x00FFFFFF
                 }
