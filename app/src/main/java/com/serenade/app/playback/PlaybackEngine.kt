@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 class PlaybackEngine(
     private val context: Context,
     private val library: LibraryStore,
+    private val offline: com.serenade.app.data.OfflineStore,
 ) {
     val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(
@@ -157,10 +158,12 @@ class PlaybackEngine(
         library.recordPlay(song)
         playJob = scope.launch {
             try {
-                val stream = StreamResolver.resolve(song.videoId)
+                // Mode offline: file lokal menang — tanpa resolve, tanpa jaringan.
+                val local = offline.fileFor(song.videoId)
+                val stream = if (local == null) StreamResolver.resolve(song.videoId) else null
                 consecutiveFailures = 0
                 val item = MediaItem.Builder()
-                    .setUri(stream.url)
+                    .setUri(if (local != null) Uri.fromFile(local) else stream!!.url)
                     .setMediaId(song.videoId)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
@@ -175,7 +178,7 @@ class PlaybackEngine(
                 player.prepare()
                 player.playWhenReady = true
                 _resolving.value = false
-                if (stream.durationSec > 0) _durationMs.value = stream.durationSec * 1000L
+                if (stream != null && stream.durationSec > 0) _durationMs.value = stream.durationSec * 1000L
                 startService()
                 prefetchNext()
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -199,6 +202,7 @@ class PlaybackEngine(
     private fun prefetchNext() {
         val nextIdx = peekNextIndex() ?: return
         val song = _queue.value.getOrNull(nextIdx) ?: return
+        if (offline.fileFor(song.videoId) != null) return
         scope.launch { runCatching { StreamResolver.resolve(song.videoId) } }
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
@@ -126,6 +127,7 @@ fun SongRow(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
     onMore: (() -> Unit)? = null,
+    isOffline: Boolean = false,
 ) {
     val tint = if (isCurrent) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface
     Row(
@@ -145,6 +147,14 @@ fun SongRow(
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(14.dp),
+                    )
+                }
+                if (isOffline) {
+                    Icon(
+                        imageVector = Icons.Rounded.DownloadDone,
+                        contentDescription = "Tersimpan offline",
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(13.dp),
                     )
                 }
                 Text(

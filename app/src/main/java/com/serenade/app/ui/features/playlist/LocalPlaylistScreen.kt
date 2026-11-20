@@ -16,7 +16,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
@@ -31,9 +34,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,15 +48,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.LocalPlaylist
+import com.serenade.app.data.OfflineStore
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.SongRow
+import com.serenade.app.ui.components.pressClickable
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Layar playlist buatan pengguna: putar, acak, ganti nama, hapus. */
+/** Layar playlist buatan pengguna: putar, acak, unduh offline, ganti nama, hapus. */
 @Composable
 fun LocalPlaylistScreen(
     playlist: LocalPlaylist,
+    offline: OfflineStore,
     currentVideoId: String?,
     isPlaying: Boolean,
     favorites: Set<String>,
@@ -65,6 +74,11 @@ fun LocalPlaylistScreen(
     onSetCover: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val saved by offline.saved.collectAsState()
+    val batch by offline.progress.collectAsState()
+    val savedCount = playlist.songs.count { it.videoId in saved.keys }
+    val allSaved = playlist.songs.isNotEmpty() && savedCount == playlist.songs.size
 
     Column(
         Modifier
@@ -120,6 +134,15 @@ fun LocalPlaylistScreen(
                         },
                         onClick = { menuOpen = false; onRename() },
                     )
+                    if (savedCount > 0) {
+                        DropdownMenuItem(
+                            text = { Text("Hapus unduhan offline", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
+                            leadingIcon = {
+                                Icon(Icons.Rounded.DownloadDone, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
+                            },
+                            onClick = { menuOpen = false; offline.delete(playlist.songs.map { it.videoId }) },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text("Hapus playlist", fontSize = 14.sp, color = MiuixTheme.colorScheme.error) },
                         leadingIcon = {
@@ -219,6 +242,54 @@ fun LocalPlaylistScreen(
                     }
                 }
             }
+            if (playlist.songs.isNotEmpty()) {
+                item(key = "offline") {
+                    val b = batch
+                    val downloading = b != null
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 6.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (allSaved) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .pressClickable {
+                                when {
+                                    downloading -> offline.cancel()
+                                    !allSaved -> scope.launch { offline.downloadAll(playlist.songs) }
+                                }
+                            }
+                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        Icon(
+                            imageVector = when {
+                                downloading -> Icons.Rounded.Close
+                                allSaved -> Icons.Rounded.DownloadDone
+                                else -> Icons.Rounded.Download
+                            },
+                            contentDescription = null,
+                            tint = if (allSaved) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Text(
+                            text = when {
+                                downloading -> "Mengunduh ${b?.done ?: 0}/${b?.total ?: 0} — ketuk untuk batal"
+                                allSaved -> "Semua lagu tersedia offline"
+                                savedCount > 0 -> "Unduh offline • $savedCount/${playlist.songs.size} tersimpan"
+                                else -> "Unduh offline (${playlist.songs.size} lagu)"
+                            },
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (allSaved) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
             if (playlist.songs.isEmpty()) {
                 item(key = "empty") {
                     EmptyState("Playlist masih kosong — tambahkan lagu lewat ikon titik tiga di lagu mana pun")
@@ -233,6 +304,7 @@ fun LocalPlaylistScreen(
                     onClick = { onPlay(playlist.songs, index) },
                     onToggleFavorite = { onToggleFavorite(song) },
                     onMore = { onMore(song) },
+                    isOffline = song.videoId in saved.keys,
                 )
             }
         }

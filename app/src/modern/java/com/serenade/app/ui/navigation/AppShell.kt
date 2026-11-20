@@ -657,6 +657,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         ) {
             ImportPlaylistScreen(
                 library = library,
+                offline = app.offline,
                 onBack = { overlay = null },
                 onOpenPlaylist = { overlay = Overlay.LocalPlaylist(it) },
             )
@@ -674,6 +675,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 if (pl != null) {
                     LocalPlaylistScreen(
                         playlist = pl,
+                        offline = app.offline,
                         currentVideoId = currentSong?.videoId,
                         isPlaying = isPlaying,
                         favorites = favIds,

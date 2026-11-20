@@ -1,14 +1,14 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.7 (2026-11-19).
+Terakhir diperbarui: v1.8 (2026-11-19).
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.7** (versionCode 10).
+- Versi saat ini: **1.8** (versionCode 11).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -101,7 +101,25 @@ Jangan tambahkan lagi login Google/TV kecuali user minta. Riwayat:
 Authorization API + device-flow TV dua-duanya gagal di jaringan user
 (DNS youtube.com diblokir + consent cancel). App sekarang tanpa akun.
 
-## Fitur v1.7 (terbaru)
+## Fitur v1.8 (terbaru)
+
+- **Impor Spotify diperbaiki**: halaman embed Spotify berubah ke Next.js —
+  JSON lama `<script id="resource">` hilang. Parser baru baca
+  `__NEXT_DATA__ → props.pageProps.state.data.entity` (name + trackList
+  title/subtitle), format lama tetap jadi fallback. Link pendek
+  spotify.link/spotify.app.link diikuti redirect-nya. Playlist privat →
+  embed 404 → pesan error jelas: "Jadikan publik di Spotify atau pakai
+  mode Teks". (Playlist user 1r5Aui5LP5I55MQNZ3oUkL = privat/404.)
+- **Mode offline** (`data/OfflineStore.kt`): unduh audio lagu ke
+  `filesDir/offline/<videoId>.m4a|webm` + indeks `offline.json`.
+  Tombol "Unduh offline" di layar playlist lokal & kartu hasil impor;
+  progres x/y + ketuk untuk batal; badge DownloadDone di SongRow;
+  menu "Hapus unduhan offline". PlaybackEngine.playCurrent: file lokal
+  menang atas stream (Uri.fromFile, tanpa resolve/jaringan); prefetch
+  dilewati untuk lagu offline. Unduhan berurutan, skip yang sudah ada,
+  file <50KB ditolak (halaman error), indeks yatim dibersihkan saat load.
+
+## Fitur v1.7
 
 - **Impor playlist** (Library → Impor playlist): Spotify (embed page JSON),
   YT Music (InnerTube browse VLPL…), Apple Music (serialized-server-data),

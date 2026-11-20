@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 class SerenadeApp : Application() {
     lateinit var library: LibraryStore
         private set
+    lateinit var offline: com.serenade.app.data.OfflineStore
+        private set
     lateinit var engine: PlaybackEngine
         private set
 
@@ -24,7 +26,8 @@ class SerenadeApp : Application() {
         StreamResolver.init()
         YouTubeSession.load(this)
         library = LibraryStore(this)
-        engine = PlaybackEngine(this, library)
+        offline = com.serenade.app.data.OfflineStore(this)
+        engine = PlaybackEngine(this, library, offline)
 
         // Sinkronisasi widget home screen: tick 450ms saat memutar,
         // 5 detik saat idle — dan hanya bila ada widget terpasang.

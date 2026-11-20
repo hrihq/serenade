@@ -31,7 +31,7 @@ object PlaylistImport {
         require(input.isNotBlank()) { "Tempel link playlist atau daftar lagu dulu." }
 
         val detected = when {
-            input.contains("spotify.com", true) || input.contains("spotify.link", true) -> "spotify"
+            input.contains("spotify.com", true) || input.contains("spotify.link", true) || input.contains("spotify.app.link", true) -> "spotify"
             input.contains("music.youtube.com", true) || input.contains("youtube.com/playlist", true) -> "ytm"
             input.contains("music.apple.com", true) -> "apple"
             else -> source
@@ -68,17 +68,48 @@ object PlaylistImport {
         return ImportResult(name, songs, total)
     }
 
-    // ── Spotify: halaman embed publik memuat JSON resource ──
+    // ── Spotify: halaman embed publik (Next.js __NEXT_DATA__, format lama
+    //    <script id="resource"> masih didukung sebagai fallback) ──
     private suspend fun fetchSpotify(input: String): Pair<String, List<Pair<String, String>>> {
-        val id = Regex("playlist[/:]([A-Za-z0-9]+)").find(input)?.groupValues?.get(1)
-            ?: throw IllegalStateException("Link playlist Spotify tidak dikenali.")
+        // Link pendek spotify.link / spotify.app.link → ikuti redirect dulu.
+        val url = if (input.contains("spotify.link") || input.contains("spotify.app.link")) {
+            resolveRedirect(input.trim())
+        } else {
+            input
+        }
+        val id = Regex("playlist[/:]([A-Za-z0-9]+)").find(url)?.groupValues?.get(1)
+            ?: throw IllegalStateException("Link playlist Spotify tidak dikenali. Tempel link playlist (bukan lagu/album), atau pakai mode Teks.")
         val html = get("https://open.spotify.com/embed/playlist/$id")
+
+        // Format baru: __NEXT_DATA__ → props.pageProps.state.data.entity
+        val next = Regex("<script id=\"__NEXT_DATA__\" type=\"application/json\">(.*?)</script>", RegexOption.DOT_MATCHES_ALL)
+            .find(html)?.groupValues?.get(1)
+        if (next != null) {
+            val root = JSONObject(next)
+            val props = root.optJSONObject("props")?.optJSONObject("pageProps")
+            if (props != null && props.optInt("status", 200) == 404) {
+                throw IllegalStateException(
+                    "Playlist tidak ditemukan atau TIDAK PUBLIK. Di Spotify: buka playlist → titik tiga → 'Jadikan publik', lalu impor lagi. Alternatif: salin daftar lagu ke mode Teks.",
+                )
+            }
+            val entity = props?.optJSONObject("state")?.optJSONObject("data")?.optJSONObject("entity")
+            if (entity != null) {
+                val name = entity.optString("name", "Playlist Spotify")
+                return name to pairsFromTrackList(entity.optJSONArray("trackList"))
+            }
+        }
+
+        // Format lama: <script id="resource"> (di-escape HTML).
         val m = Regex("<script id=\"resource\" type=\"application/json\">([^<]+)</script>").find(html)
-            ?: throw IllegalStateException("Playlist Spotify tidak bisa dibaca (harus publik).")
+            ?: throw IllegalStateException("Playlist Spotify tidak bisa dibaca. Pastikan publik, atau pakai mode Teks.")
         val json = JSONObject(unescapeHtml(m.groupValues[1]))
         val name = json.optString("name", "Playlist Spotify")
+        return name to pairsFromTrackList(json.optJSONArray("trackList"))
+    }
+
+    private fun pairsFromTrackList(tracks: JSONArray?): List<Pair<String, String>> {
         val pairs = ArrayList<Pair<String, String>>()
-        val tracks = json.optJSONArray("trackList") ?: JSONArray()
+        if (tracks == null) return pairs
         for (i in 0 until tracks.length()) {
             val t = tracks.optJSONObject(i) ?: continue
             val title = t.optString("title").ifBlank { t.optString("name") }
@@ -87,7 +118,31 @@ object PlaylistImport {
             }
             if (title.isNotBlank()) pairs.add(title to artist)
         }
-        return name to pairs.take(60)
+        return pairs.take(100)
+    }
+
+    /** Ikuti redirect manual (spotify.link → open.spotify.com/playlist/…). */
+    private suspend fun resolveRedirect(start: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        var url = start
+        repeat(5) {
+            val conn = URL(url).openConnection() as HttpURLConnection
+            try {
+                conn.instanceFollowRedirects = false
+                conn.connectTimeout = 15_000
+                conn.readTimeout = 15_000
+                conn.setRequestProperty("User-Agent", UA)
+                val code = conn.responseCode
+                val loc = conn.getHeaderField("Location")
+                if (code in 300..399 && !loc.isNullOrBlank()) {
+                    url = if (loc.startsWith("http")) loc else URL(URL(url), loc).toString()
+                } else {
+                    return@withContext url
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+        url
     }
 
     // ── YouTube Music: langsung InnerTube browse (paling andal) ──

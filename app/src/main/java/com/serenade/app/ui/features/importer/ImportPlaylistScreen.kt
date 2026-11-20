@@ -20,7 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -29,6 +31,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.LibraryStore
+import com.serenade.app.data.OfflineStore
 import com.serenade.app.data.PlaylistImport
 import com.serenade.app.ui.components.pressClickable
 import kotlinx.coroutines.launch
@@ -62,6 +66,7 @@ private val SOURCES = listOf(
 @Composable
 fun ImportPlaylistScreen(
     library: LibraryStore,
+    offline: OfflineStore,
     onBack: () -> Unit,
     onOpenPlaylist: (String) -> Unit,
 ) {
@@ -78,6 +83,8 @@ fun ImportPlaylistScreen(
     var createdId by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    val saved by offline.saved.collectAsState()
+    val batch by offline.progress.collectAsState()
 
     fun start() {
         if (input.isBlank()) {
@@ -232,6 +239,51 @@ fun ImportPlaylistScreen(
                                     Icon(Icons.Rounded.LibraryMusic, null, tint = MiuixTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
                                     Text("Buka playlist", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onPrimary)
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            val b = batch
+                            val savedCount = res.songs.count { it.videoId in saved.keys }
+                            val allSaved = res.songs.isNotEmpty() && savedCount == res.songs.size
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (allSaved) primary.copy(alpha = 0.14f)
+                                        else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                    )
+                                    .pressClickable(onClick = {
+                                        when {
+                                            b != null -> offline.cancel()
+                                            !allSaved -> scope.launch { offline.downloadAll(res.songs) }
+                                        }
+                                    })
+                                    .padding(vertical = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        when {
+                                            b != null -> Icons.Rounded.Close
+                                            allSaved -> Icons.Rounded.DownloadDone
+                                            else -> Icons.Rounded.Download
+                                        },
+                                        null,
+                                        tint = if (allSaved) primary else onSurface,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        when {
+                                            b != null -> "Mengunduh ${b.done}/${b.total} — ketuk untuk batal"
+                                            allSaved -> "Tersimpan offline"
+                                            else -> "Unduh offline"
+                                        },
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (allSaved) primary else onSurface,
+                                    )
                                 }
                             }
                         }
