@@ -14,6 +14,8 @@ android {
         versionCode = 16
         versionName = "1.12"
         vectorDrawables { useSupportLibrary = true }
+        // ML Kit membawa native lib besar; hanya ARM (buang x86 emulator).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     // Dua APK terpisah (jangan digabung):
@@ -75,6 +77,8 @@ android {
         resources {
             excludes += setOf("META-INF/DEPENDENCIES", "META-INF/INDEX.LIST", "**/module-info.class")
         }
+        // Kompres .so di dalam APK (unduh lebih kecil; diekstrak saat install).
+        jniLibs { useLegacyPackaging = true }
     }
 }
 
