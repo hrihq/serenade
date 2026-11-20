@@ -256,12 +256,12 @@ fun LocalPlaylistScreen(
                                 if (allSaved) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
                                 else MiuixTheme.colorScheme.surfaceContainerHigh,
                             )
-                            .pressClickable {
+                            .pressClickable(onClick = {
                                 when {
                                     downloading -> offline.cancel()
                                     !allSaved -> scope.launch { offline.downloadAll(playlist.songs) }
                                 }
-                            }
+                            })
                             .padding(horizontal = 16.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(9.dp),

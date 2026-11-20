@@ -163,7 +163,7 @@ class PlaybackEngine(
                 val stream = if (local == null) StreamResolver.resolve(song.videoId) else null
                 consecutiveFailures = 0
                 val item = MediaItem.Builder()
-                    .setUri(if (local != null) Uri.fromFile(local) else stream!!.url)
+                    .setUri(if (local != null) Uri.fromFile(local) else Uri.parse(stream!!.url))
                     .setMediaId(song.videoId)
                     .setMediaMetadata(
                         MediaMetadata.Builder()
