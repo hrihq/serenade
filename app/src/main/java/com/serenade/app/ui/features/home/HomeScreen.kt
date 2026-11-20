@@ -51,6 +51,14 @@ import com.serenade.app.ui.components.pressClickable
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Calendar
 
+private object ArtistRotator {
+    private val names = listOf(
+        "Hindia", "Nadin Amizah", "Raisa", "Tulus", "Pamungkas", "Ardhito Pramono",
+    )
+    private var i = 0
+    fun next(): String = names[i++ % names.size]
+}
+
 private val MOODS = listOf(
     "Santai" to "lagu santai akustik indonesia",
     "Semangat" to "lagu semangat pop rock indonesia",
@@ -109,6 +117,33 @@ fun HomeScreen(
         ) {
             item(key = "greeting") { GreetingHeader() }
 
+            // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
+            item(key = "artist-shelf") {
+                val artist = remember { ArtistRotator.next() }
+                var artistSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+                LaunchedEffect(artist) {
+                    artistSongs = InnerTube.searchSongs(artist).take(12)
+                }
+                Column {
+                    SectionTitle("Lagu artis • $artist")
+                    if (artistSongs.isNotEmpty()) {
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 20.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            itemsIndexed(artistSongs, key = { _, s -> "as-${s.videoId}" }) { index, song ->
+                                SongCard(
+                                    song = song,
+                                    onClick = { onPlaySongs(artistSongs, index) },
+                                    modifier = Modifier.animateItem(),
+                                    index = index,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // ── Mood discovery: chip mood → langsung putar mix ──
             item(key = "moods") {
                 Column {
@@ -130,32 +165,6 @@ fun HomeScreen(
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "artist-shelf") {
-                val artist = remember { mutableStateOf("Hindia") }
-                var artistSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
-                LaunchedEffect(artist.value) {
-                    artistSongs = InnerTube.searchSongs(artist.value).take(12)
-                }
-                Column {
-                    SectionTitle("Lagu artis • ${artist.value}")
-                    if (artistSongs.isNotEmpty()) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        ) {
-                            itemsIndexed(artistSongs, key = { _, s -> "as-${s.videoId}" }) { index, song ->
-                                SongCard(
-                                    song = song,
-                                    onClick = { onPlaySongs(artistSongs, index) },
-                                    modifier = Modifier.animateItem(),
-                                    index = index,
                                 )
                             }
                         }

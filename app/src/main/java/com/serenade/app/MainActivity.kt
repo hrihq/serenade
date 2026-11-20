@@ -8,9 +8,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -27,6 +33,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.serenade.app.ui.features.onboarding.OnboardingScreen
@@ -83,6 +90,7 @@ class MainActivity : ComponentActivity() {
             }
                 AnimatedVisibility(
                     visible = splash,
+                    enter = scaleIn(tween(420), initialScale = 0.8f) + fadeIn(tween(300)),
                     exit = fadeOut(tween(300)) + scaleOut(tween(300), targetScale = 0.92f),
                 ) {
                     Box(
@@ -91,10 +99,26 @@ class MainActivity : ComponentActivity() {
                             .background(androidx.compose.ui.graphics.Color.Black),
                         contentAlignment = Alignment.Center,
                     ) {
+                        val pulse = rememberInfiniteTransition(label = "splashPulse")
+                        val pulseScale by pulse.animateFloat(
+                            initialValue = 0.94f,
+                            targetValue = 1.08f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(900, easing = LinearEasing),
+                                repeatMode = RepeatMode.Reverse,
+                            ),
+                            label = "pulseScale",
+                        )
                         Icon(
                             painter = painterResource(R.drawable.ic_splash_static),
                             contentDescription = null,
-                            modifier = Modifier.size(120.dp),
+                            tint = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier
+                                .size(120.dp)
+                                .graphicsLayer {
+                                    scaleX = pulseScale
+                                    scaleY = pulseScale
+                                },
                         )
                     }
                 }
