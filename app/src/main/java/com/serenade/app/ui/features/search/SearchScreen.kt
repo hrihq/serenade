@@ -220,6 +220,7 @@ fun SearchScreen(
                     }
                     itemsIndexed(state.results, key = { i, s -> "$i-${s.videoId}" }) { index, song ->
                         SongRow(
+                            modifier = Modifier.animateItem(),
                             song = song,
                             isCurrent = song.videoId == currentVideoId,
                             isPlaying = isPlaying,

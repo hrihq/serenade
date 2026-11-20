@@ -50,6 +50,10 @@ class AudioEffects(context: Context) {
     private val _autoplayRadio = MutableStateFlow(prefs.getBoolean("autoplay_radio", true))
     val autoplayRadio: StateFlow<Boolean> = _autoplayRadio
 
+    /** Peralihan halus antar lagu: volume turun di detik akhir, naik di awal lagu berikutnya. */
+    private val _smoothTransition = MutableStateFlow(prefs.getBoolean("smooth_transition", true))
+    val smoothTransition: StateFlow<Boolean> = _smoothTransition
+
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
@@ -167,6 +171,11 @@ class AudioEffects(context: Context) {
         _virtStrength.value = v
         prefs.edit().putInt("virt_strength", v).apply()
         runCatching { virtualizer?.setStrength(v.toShort()) }
+    }
+
+    fun setSmoothTransition(on: Boolean) {
+        _smoothTransition.value = on
+        prefs.edit().putBoolean("smooth_transition", on).apply()
     }
 
     fun setAutoplayRadio(on: Boolean) {

@@ -102,7 +102,13 @@ object OtaChecker {
 
     private fun pickApk(assets: org.json.JSONArray?): String {
         if (assets == null) return ""
-        val wanted = if (android.os.Build.VERSION.SDK_INT >= 33) "serenade-modern.apk" else "serenade-legacy.apk"
+        // Varian build menentukan berkas: pemasang legacy tidak pernah diarahkan
+        // ke APK modern (dan sebaliknya).
+        val wanted = if (com.serenade.app.BuildConfig.FLAVOR == "legacy") {
+            "serenade-legacy.apk"
+        } else {
+            "serenade-modern.apk"
+        }
         var first = ""
         for (i in 0 until assets.length()) {
             val a = assets.optJSONObject(i) ?: continue

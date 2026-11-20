@@ -663,8 +663,15 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     period = current.period,
                     listenMs = listenMs,
                     listenMonths = listenMonths,
-                    onClose = { overlay = null },
-                    onPlaySong = { song -> if (!engine.isPlaying.value) engine.playHighlight(song) },
+                    onClose = {
+                        // Selesai/keluar dari recap: hentikan pemutaran highlight.
+                        engine.stop()
+                        overlay = null
+                    },
+                    onPlaySong = { song ->
+                        // Setiap slide memutar lagunya sendiri (bukan hanya bila belum memutar).
+                        if (engine.currentSong?.videoId != song.videoId) engine.playHighlight(song)
+                    },
                 )
             }
         }

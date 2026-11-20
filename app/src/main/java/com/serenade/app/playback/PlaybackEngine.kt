@@ -90,6 +90,13 @@ class PlaybackEngine(
     private var consecutiveFailures = 0
     private var radioAppending = false
 
+    /** Putar untuk recap/story: setelah lagu habis, BERHENTI (jangan lanjut radio). */
+    private var highlightMode = false
+
+    // Peralihan halus antar lagu (volume ramp), bisa dimatikan di Pengaturan → Audio.
+    private val fadeMs = 700L
+    private var fadeJob: Job? = null
+
     init {
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -106,6 +113,11 @@ class PlaybackEngine(
                     currentSong?.let { library.recordPlay(it) }
                     handleEnded()
                 }
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Lagu baru mulai → volume naik perlahan dari 0.
+                fadeIn()
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -129,6 +141,18 @@ class PlaybackEngine(
                     _positionMs.value = player.currentPosition.coerceAtLeast(0)
                     val d = player.duration
                     if (d > 0) _durationMs.value = d
+                    // Peralihan halus: volume menurun di detik-detik terakhir lagu
+                    // sehingga lagu berikutnya masuk tanpa hentakan.
+                    if (effects.smoothTransition.value && fadeJob?.isActive != true && d > 0) {
+                        val remaining = d - player.currentPosition
+                        player.volume = if (remaining in 1..fadeMs) {
+                            (remaining.toFloat() / fadeMs).coerceIn(0.06f, 1f)
+                        } else {
+                            1f
+                        }
+                    } else if (!effects.smoothTransition.value) {
+                        player.volume = 1f
+                    }
                 }
                 delay(500)
             }
@@ -138,6 +162,7 @@ class PlaybackEngine(
 
     fun playQueue(songs: List<Song>, startIndex: Int) {
         if (songs.isEmpty()) return
+        highlightMode = false
         _queue.value = songs
         _index.value = startIndex.coerceIn(0, songs.lastIndex)
         rebuildOrder(keepCurrent = true)
@@ -153,6 +178,7 @@ class PlaybackEngine(
      */
     fun playHighlight(song: Song) {
         playQueue(listOf(song), 0)
+        highlightMode = true
         highlightJob?.cancel()
         highlightJob = scope.launch {
             // Tunggu player READY (durasi asli diketahui) baru seek ke tengah.
@@ -316,6 +342,28 @@ class PlaybackEngine(
         }
     }
 
+    /** Naikkan volume dari 0 → 1 selama [fadeMs]; dibatalkan dengan aman. */
+    private fun fadeIn() {
+        fadeJob?.cancel()
+        if (!effects.smoothTransition.value) {
+            player.volume = 1f
+            return
+        }
+        fadeJob = scope.launch {
+            try {
+                val steps = 12
+                player.volume = 0f
+                repeat(steps) { i ->
+                    player.volume = (i + 1).toFloat() / steps
+                    delay(fadeMs / steps)
+                }
+                player.volume = 1f
+            } finally {
+                player.volume = 1f
+            }
+        }
+    }
+
     private fun prefetchNext() {
         val nextIdx = peekNextIndex() ?: return
         val song = _queue.value.getOrNull(nextIdx) ?: return
@@ -358,6 +406,8 @@ class PlaybackEngine(
             orderPos = order.indexOf(nxt).coerceAtLeast(0)
             _index.value = nxt
             playCurrent()
+        } else if (highlightMode) {
+            stop()
         } else {
             // Ujung antrian: autoplay radio dari lagu terakhir.
             autoplayRadio()
@@ -383,6 +433,11 @@ class PlaybackEngine(
     }
 
     private fun handleEnded() {
+        if (highlightMode) {
+            // Recap/story: lagu habis = berhenti, jangan lanjut ke radio.
+            stop()
+            return
+        }
         when (_repeat.value) {
             2 -> { player.seekTo(0); player.play() }
             else -> next()
@@ -467,6 +522,8 @@ class PlaybackEngine(
     }
 
     fun stop() {
+        fadeJob?.cancel()
+        player.volume = 1f
         playJob?.cancel()
         player.stop()
         player.clearMediaItems()

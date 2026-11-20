@@ -91,6 +91,7 @@ fun SettingsScreen(
     val virtOn by effects.virtOn.collectAsState()
     val virtStrength by effects.virtStrength.collectAsState()
     val autoplay by effects.autoplayRadio.collectAsState()
+    val smooth by effects.smoothTransition.collectAsState()
     val autoCache by offline.autoCache.collectAsState()
     val saved by offline.saved.collectAsState()
     var confirmDeleteDownloads by remember { mutableStateOf(false) }
@@ -336,6 +337,13 @@ fun SettingsScreen(
         SettingsSection(title = "Pemutaran", icon = { Icon(Icons.Rounded.Tune, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp)) {
                 SwitchRow("Radio otomatis", "Lanjut lagu serupa saat antrian habis", autoplay, effects::setAutoplayRadio)
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Peralihan halus",
+                    "Volume turun di detik akhir, naik lagi di awal lagu berikutnya",
+                    smooth,
+                    effects::setSmoothTransition,
+                )
             }
         }
 
@@ -478,6 +486,15 @@ fun SettingsScreen(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                     var dlStatus by remember { mutableStateOf<String?>(null) }
+                    if (latest.changelog.isNotBlank()) {
+                        // Changelog dari badan rilis GitHub.
+                        Text(
+                            latest.changelog.trim().lines().take(10).joinToString("\n"),
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            color = variant,
+                        )
+                    }
                     Row(
                         Modifier
                             .fillMaxWidth()

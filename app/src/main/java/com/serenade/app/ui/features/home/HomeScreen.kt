@@ -139,15 +139,20 @@ fun HomeScreen(
             }
 
             val feed = state.feed ?: return@LazyColumn
-            itemsIndexed(feed.shelves, key = { i, s -> "shelf-$i-${s.title}" }) { _, shelf ->
+            itemsIndexed(feed.shelves, key = { _, s -> "shelf-${s.title}" }) { _, shelf ->
+                Spacer(Modifier.height(6.dp))
                 SectionTitle(shelf.title)
                 if (shelf.songs.isNotEmpty()) {
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        itemsIndexed(shelf.songs, key = { i, s -> "s-$i-${s.videoId}" }) { index, song ->
-                            SongCard(song = song, onClick = { onPlaySongs(shelf.songs, index) })
+                        itemsIndexed(shelf.songs, key = { _, s -> "s-${s.videoId}" }) { index, song ->
+                            SongCard(
+                                song = song,
+                                onClick = { onPlaySongs(shelf.songs, index) },
+                                modifier = Modifier.animateItem(),
+                            )
                         }
                     }
                 }
@@ -236,15 +241,16 @@ private fun FavoritesQuickCard(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SongCard(song: Song, onClick: () -> Unit) {
-    // Kartu lagu melingkar: artwork bulat + judul/artis di tengah bawah.
+private fun SongCard(song: Song, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // Kartu lagu: artwork KOTAK membulat (bukan bulat) + teks rata kiri —
+    // lebih tenang dilihat daripada deretan lingkaran.
     Column(
-        modifier = Modifier
-            .width(132.dp)
+        modifier = modifier
+            .width(150.dp)
+            .padding(bottom = 4.dp)
             .pressClickable(onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Artwork(song.thumbnail, 132.dp, corner = 66.dp)
+        Artwork(song.thumbnail, 150.dp, corner = 18.dp)
         Text(
             text = song.title,
             modifier = Modifier.padding(top = 9.dp),
@@ -253,7 +259,6 @@ private fun SongCard(song: Song, onClick: () -> Unit) {
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Text(
             text = song.artist,
@@ -261,7 +266,6 @@ private fun SongCard(song: Song, onClick: () -> Unit) {
             fontSize = 11.5.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
     }
 }

@@ -47,10 +47,15 @@ object OtaNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
+        val lines = status.changelog.trim().lines().filter { it.isNotBlank() }
+        val headline = lines.firstOrNull()?.take(120)
+            ?: "Versi baru tersedia — ketuk Unduh untuk memasang."
+
         val n = Notification.Builder(context, CHANNEL)
             .setSmallIcon(com.serenade.app.R.drawable.ic_launcher_monochrome)
             .setContentTitle("Pembaruan Serenade ${status.latest}")
-            .setContentText("Versi baru tersedia — ketuk Unduh untuk memasang.")
+            .setContentText(headline)
+            .setStyle(Notification.BigTextStyle().bigText(lines.take(6).joinToString("\n").ifBlank { headline }))
             .setAutoCancel(true)
             .setContentIntent(open)
             .addAction(0, "Unduh", download)   // ikon 0 = tanpa ikon, aman di semua API

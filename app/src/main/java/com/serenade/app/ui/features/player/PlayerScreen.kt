@@ -5,6 +5,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -15,6 +16,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -265,133 +268,131 @@ fun PlayerScreen(
                                 val current = index == queueIndex
                                 val dragging = index == dragIndex
                                 val myIndex by rememberUpdatedState(index)
-                                val dismiss = rememberSwipeToDismissBoxState(
-                                    confirmValueChange = { value ->
-                                        if (value == SwipeToDismissBoxValue.EndToStart) {
-                                            onRemoveFromQueue(index)
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    },
-                                )
-                                SwipeToDismissBox(
-                                    state = dismiss,
-                                    enableDismissFromStartToEnd = false,
-                                    backgroundContent = {
-                                        val p = dismiss.progress.coerceIn(0f, 1f)
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(QueueRowHeight)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MiuixTheme.colorScheme.error.copy(alpha = 0.16f * p))
-                                                .padding(horizontal = 18.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.End,
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.Delete,
-                                                contentDescription = "Hapus dari antrian",
-                                                tint = MiuixTheme.colorScheme.error.copy(alpha = p),
-                                                modifier = Modifier.size(19.dp),
-                                            )
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(
-                                                "Hapus",
-                                                color = MiuixTheme.colorScheme.error.copy(alpha = p),
-                                                fontSize = 13.sp,
-                                                fontWeight = FontWeight.Medium,
-                                            )
-                                        }
-                                    },
-                                ) {
-                                Row(
-                                    modifier = Modifier
+                                var offsetX by remember { mutableFloatStateOf(0f) }
+                                val swipeScope = rememberCoroutineScope()
+                                Box(
+                                    Modifier
                                         .fillMaxWidth()
                                         .height(QueueRowHeight)
                                         .animateItem()
-                                        .zIndex(if (dragging) 1f else 0f)
-                                        .graphicsLayer {
-                                            translationY = if (dragging) dragDelta else 0f
-                                            val lifted = if (dragging) 1.03f else 1f
-                                            scaleX = lifted
-                                            scaleY = lifted
-                                            shape = RoundedCornerShape(12.dp)
-                                            shadowElevation = if (dragging) 14.dp.toPx() else 0f
-                                            alpha = if (dragging) 0.98f else 1f
-                                        }
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            when {
-                                                current -> primary.copy(alpha = 0.12f)
-                                                dragging -> variant.copy(alpha = 0.10f)
-                                                else -> Color.Transparent
-                                            },
-                                        )
-                                        .clickable(enabled = dragIndex < 0) { onJumpTo(index) }
-                                        .padding(horizontal = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        .zIndex(if (dragging) 1f else 0f),
                                 ) {
-                                    Icon(
-                                        Icons.Rounded.DragHandle,
-                                        contentDescription = "Geser untuk mengubah urutan",
-                                        tint = if (dragging) primary else variant,
+                                    // Petunjuk "geser untuk hapus": hanya warna tema, tanpa ikon
+                                    // atau teks, dan hanya terlihat saat baris benar-benar digeser.
+                                    val swipeProgress = (-offsetX / rowPx).coerceIn(0f, 1f)
+                                    if (swipeProgress > 0.02f) {
+                                        Box(
+                                            Modifier
+                                                .matchParentSize()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(primary.copy(alpha = 0.28f * swipeProgress)),
+                                        )
+                                    }
+                                    Row(
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .fillMaxWidth()
+                                            .height(QueueRowHeight)
+                                            .graphicsLayer {
+                                                translationX = offsetX
+                                                val lifted = if (dragging) 1.03f else 1f
+                                                scaleX = lifted
+                                                scaleY = lifted
+                                                shape = RoundedCornerShape(12.dp)
+                                                shadowElevation = if (dragging) 14.dp.toPx() else 0f
+                                            }
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                when {
+                                                    current -> primary.copy(alpha = 0.12f)
+                                                    dragging -> variant.copy(alpha = 0.10f)
+                                                    else -> Color.Transparent
+                                                },
+                                            )
                                             .pointerInput(Unit) {
-                                                detectDragGestures(
-                                                    onDragStart = {
-                                                        dragIndex = myIndex
-                                                        dragDelta = 0f
-                                                    },
-                                                    onDrag = { change, d ->
+                                                detectHorizontalDragGestures(
+                                                    onHorizontalDrag = { change, dx ->
                                                         change.consume()
-                                                        dragDelta += d.y
-                                                        // Tukar posisi begitu geseran melewati
-                                                        // separuh tinggi baris tetangga.
-                                                        var from = dragIndex
-                                                        if (from >= 0) {
-                                                            while (dragDelta > rowPx * 0.6f && from < queue.lastIndex) {
-                                                                onMoveInQueue(from, from + 1)
-                                                                from++
-                                                                dragDelta -= rowPx
-                                                                dragIndex = from
-                                                            }
-                                                            while (dragDelta < -rowPx * 0.6f && from > 0) {
-                                                                onMoveInQueue(from, from - 1)
-                                                                from--
-                                                                dragDelta += rowPx
-                                                                dragIndex = from
+                                                        offsetX = (offsetX + dx).coerceIn(-rowPx * 1.1f, 0f)
+                                                    },
+                                                    onDragEnd = {
+                                                        swipeScope.launch {
+                                                            if (offsetX < -rowPx * 0.3f) {
+                                                                // Meluncur keluar dulu, baru dihapus dari antrian.
+                                                                animate(offsetX, -rowPx * 1.15f) { v, _ -> offsetX = v }
+                                                                onRemoveFromQueue(myIndex)
+                                                            } else {
+                                                                animate(offsetX, 0f) { v, _ -> offsetX = v }
                                                             }
                                                         }
                                                     },
-                                                    onDragEnd = { dragIndex = -1; dragDelta = 0f },
-                                                    onDragCancel = { dragIndex = -1; dragDelta = 0f },
+                                                    onDragCancel = {
+                                                        swipeScope.launch { animate(offsetX, 0f) { v, _ -> offsetX = v } }
+                                                    },
                                                 )
-                                            },
-                                    )
-                                    Text(
-                                        text = "${index + 1}",
-                                        fontSize = 12.sp,
-                                        color = if (current) primary else variant,
-                                        modifier = Modifier.size(22.dp),
-                                        textAlign = TextAlign.Center,
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            s.title,
-                                            color = if (current) primary else onSurface,
-                                            fontSize = 14.sp,
-                                            fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                            }
+                                            .clickable(enabled = dragIndex < 0) { onJumpTo(index) }
+                                            .padding(horizontal = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.DragHandle,
+                                            contentDescription = "Geser untuk mengubah urutan",
+                                            tint = if (dragging) primary else variant,
+                                            modifier = Modifier
+                                                .size(26.dp)
+                                                .pointerInput(Unit) {
+                                                    detectDragGestures(
+                                                        onDragStart = {
+                                                            dragIndex = myIndex
+                                                            dragDelta = 0f
+                                                        },
+                                                        onDrag = { change, d ->
+                                                            change.consume()
+                                                            dragDelta += d.y
+                                                            // Tukar posisi begitu geseran melewati
+                                                            // separuh tinggi baris tetangga.
+                                                            var from = dragIndex
+                                                            if (from >= 0) {
+                                                                while (dragDelta > rowPx * 0.6f && from < queue.lastIndex) {
+                                                                    onMoveInQueue(from, from + 1)
+                                                                    from++
+                                                                    dragDelta -= rowPx
+                                                                    dragIndex = from
+                                                                }
+                                                                while (dragDelta < -rowPx * 0.6f && from > 0) {
+                                                                    onMoveInQueue(from, from - 1)
+                                                                    from--
+                                                                    dragDelta += rowPx
+                                                                    dragIndex = from
+                                                                }
+                                                            }
+                                                        },
+                                                        onDragEnd = { dragIndex = -1; dragDelta = 0f },
+                                                        onDragCancel = { dragIndex = -1; dragDelta = 0f },
+                                                    )
+                                                },
                                         )
-                                        Text(s.artist, color = variant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(
+                                            text = "${index + 1}",
+                                            fontSize = 12.sp,
+                                            color = if (current) primary else variant,
+                                            modifier = Modifier.size(22.dp),
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Column(Modifier.weight(1f)) {
+                                            Text(
+                                                s.title,
+                                                color = if (current) primary else onSurface,
+                                                fontSize = 14.sp,
+                                                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(s.artist, color = variant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
                                 }
-                                }   // SwipeToDismissBox
                             }
                         }
                     }
