@@ -1,9 +1,11 @@
 package com.serenade.app.playback
 
 import android.content.Context
+import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
+import android.util.Log
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
  * tidak menyediakan efek tertentu; UI menampilkan "tidak tersedia".
  */
 class AudioEffects(context: Context) {
+
+    companion object {
+        private const val TAG = "SerenadeEQ"
+    }
 
     data class EqInfo(
         val bandFreqsHz: List<Int>,
@@ -63,6 +69,12 @@ class AudioEffects(context: Context) {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 bind(audioSessionId)
             }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                // Sebagian ROM baru mengizinkan efek ketika audio benar-benar
+                // mengalir. Bila belum terikat, coba lagi saat playback mulai.
+                if (isPlaying && _eqInfo.value == null) bind(player.audioSessionId)
+            }
         })
         val id = player.audioSessionId
         if (id > 0) bind(id)
@@ -71,34 +83,56 @@ class AudioEffects(context: Context) {
     private fun bind(sessionId: Int) {
         if (sessionId <= 0) return
         release()
-        runCatching {
-            val eq = Equalizer(0, sessionId)
+        val eq = createEffect(sessionId, "Equalizer") { Equalizer(0, it) }
+        if (eq != null) {
             equalizer = eq
-            val nBands = eq.numberOfBands.toInt()
-            val range = eq.bandLevelRange
-            val freqs = (0 until nBands).map { eq.getCenterFreq(it.toShort()) / 1000 }
-            val presets = (0 until eq.numberOfPresets.toInt()).map {
-                runCatching { eq.getPresetName(it.toShort()) }.getOrDefault("Preset ${it + 1}")
-            }
-            _eqInfo.value = EqInfo(freqs, range[0].toInt(), range[1].toInt(), presets)
-            if (_eqBands.value.size != nBands) {
-                _eqBands.value = (0 until nBands).map { eq.getBandLevel(it.toShort()).toInt() }
-            }
-            eq.enabled = _eqOn.value
-            applyEq()
+            runCatching {
+                val nBands = eq.numberOfBands.toInt()
+                val range = eq.bandLevelRange
+                val freqs = (0 until nBands).map { eq.getCenterFreq(it.toShort()) / 1000 }
+                val presets = (0 until eq.numberOfPresets.toInt()).map {
+                    runCatching { eq.getPresetName(it.toShort()) }.getOrDefault("Preset ${it + 1}")
+                }
+                _eqInfo.value = EqInfo(freqs, range[0].toInt(), range[1].toInt(), presets)
+                if (_eqBands.value.size != nBands) {
+                    _eqBands.value = (0 until nBands).map { eq.getBandLevel(it.toShort()).toInt() }
+                }
+                eq.enabled = _eqOn.value
+                applyEq()
+            }.onFailure { Log.w(TAG, "Equalizer baca properti gagal", it) }
         }
-        runCatching {
-            bassBoost = BassBoost(0, sessionId).apply {
+        bassBoost = createEffect(sessionId, "BassBoost") { BassBoost(0, it) }?.apply {
+            runCatching {
                 enabled = _bassOn.value
-                runCatching { setStrength(_bassStrength.value.toShort()) }
+                setStrength(_bassStrength.value.toShort())
             }
         }
-        runCatching {
-            virtualizer = Virtualizer(0, sessionId).apply {
+        virtualizer = createEffect(sessionId, "Virtualizer") { Virtualizer(0, it) }?.apply {
+            runCatching {
                 enabled = _virtOn.value
-                runCatching { setStrength(_virtStrength.value.toShort()) }
+                setStrength(_virtStrength.value.toShort())
             }
         }
+    }
+
+    /**
+     * Coba ikat efek ke audio session player. Bila perangkat menolak (umum di
+     * beberapa ROM yang mengunci efek per-session), jatuh ke output mix global
+     * (session 0) supaya equalizer tetap tersedia dan berfungsi.
+     */
+    private fun <T : AudioEffect> createEffect(
+        sessionId: Int,
+        name: String,
+        create: (Int) -> T,
+    ): T? {
+        val specific = runCatching { create(sessionId) }
+        if (specific.isSuccess) return specific.getOrNull()
+        Log.w(TAG, "$name session=$sessionId ditolak: ${specific.exceptionOrNull()?.message}; coba output mix")
+        val global = runCatching { create(0) }
+        if (global.isFailure) {
+            Log.e(TAG, "$name output-mix gagal: ${global.exceptionOrNull()?.message}")
+        }
+        return global.getOrNull()
     }
 
     private fun applyEq() {
