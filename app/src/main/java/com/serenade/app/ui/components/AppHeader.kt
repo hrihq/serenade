@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -65,6 +67,7 @@ fun AppHeader(
     onSettings: () -> Unit,
     onRecap: () -> Unit,
     onHistory: () -> Unit,
+    onListenTogether: () -> Unit,
 ) {
     var menuOpen by remember(title) { mutableStateOf(false) }
     val foreground = MiuixTheme.colorScheme.onSurface
@@ -99,6 +102,7 @@ fun AppHeader(
                     onSettings = onSettings,
                     onRecap = onRecap,
                     onHistory = onHistory,
+                    onListenTogether = onListenTogether,
                 )
             }
         }
@@ -112,6 +116,7 @@ private fun HeaderMenu(
     onSettings: () -> Unit,
     onRecap: () -> Unit,
     onHistory: () -> Unit,
+    onListenTogether: () -> Unit,
 ) {
     val visibility = remember { MutableTransitionState(false) }
     visibility.targetState = expanded
@@ -123,6 +128,7 @@ private fun HeaderMenu(
     val shape = RoundedCornerShape(22.dp)
     val actions = listOf(
         Triple("Pengaturan", Icons.Rounded.Settings, onSettings),
+        Triple("Listen Together", Icons.Rounded.People, onListenTogether),
         Triple("Recap musik", Icons.Rounded.BarChart, onRecap),
         Triple("Riwayat putar", Icons.Rounded.History, onHistory),
     )
@@ -135,10 +141,10 @@ private fun HeaderMenu(
     ) {
         AnimatedVisibility(
             visibleState = visibility,
-            enter = fadeIn(tween(150)) + scaleIn(
-                initialScale = 0.80f,
+            enter = fadeIn(tween(145)) + scaleIn(
+                initialScale = 0.72f,
                 transformOrigin = origin,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
             ),
             exit = fadeOut(tween(130)) + scaleOut(
                 targetScale = 0.89f,
@@ -147,15 +153,16 @@ private fun HeaderMenu(
             ),
         ) {
             Column(
-                Modifier.widthIn(min = 208.dp).shadow(10.dp, shape)
+                Modifier.widthIn(min = 176.dp).shadow(10.dp, shape)
                     .background(Brush.verticalGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainer)), shape)
                     .border(0.5.dp, colors.onSurface.copy(alpha = 0.12f), shape)
                     .padding(vertical = 5.dp),
             ) {
                 for ((label, icon, action) in actions) {
                     DropdownMenuItem(
-                        text = { Text(label, color = colors.onSurface) },
-                        leadingIcon = { Icon(icon, null, tint = colors.onSurface) },
+                        modifier = Modifier.height(42.dp),
+                        text = { Text(label, color = colors.onSurface, fontSize = 13.sp) },
+                        leadingIcon = { Icon(icon, null, modifier = Modifier.size(18.dp), tint = colors.onSurface) },
                         enabled = expanded,
                         onClick = { onDismiss(); action() },
                     )

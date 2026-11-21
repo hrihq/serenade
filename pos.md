@@ -1,15 +1,15 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Update 1.24 kini menambah header semua tab dan editor poster lagu (versionCode 29); Actions 44877708461 SUKSES untuk kedua APK, sudah diunduh. Migration 002 belum diterapkan di server. Belum diuji di HP atau dirilis lewat OTA. Lihat catatan paling akhir.
-Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Kode 1.24 kini versionCode 31; perubahan navbar, Listen Together, menu, berbagi lirik, dan perbaikan stream Android 11 sudah dikodekan, menunggu validasi GitHub Actions. Migration 002 dan migration baru 003 belum diterapkan di server. Belum diuji di HP atau dirilis lewat OTA. Lihat catatan paling akhir.
+Terakhir diperbarui: 2026-11-21 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 29**, build Actions sukses tetapi belum dirilis; lihat catatan terakhir.
+- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 31**, belum dibangun; lihat catatan terakhir.
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -449,4 +449,20 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Menu titik tiga memakai popup kustom dengan fade dan scale terarah tanpa overshoot, termasuk animasi tutup.
 - Poster tidak lagi menampilkan label `MUSIC / POSTER` atau `SOUNDTRACK TO MY DAY`. Artwork dibuat lebih dominan dengan bingkai artwork blur yang lembut dan cover pusat; footer menampilkan artis/durasi saja.
 - Beranda menampilkan streak 7 hari yang dihitung dari riwayat lagu selesai, memakai tanggal dan zona waktu perangkat.
-- Kode aplikasi dinaikkan ke versionCode 30; versionName tetap 1.24. Belum build/test lokal atau uji perangkat. CI GitHub Actions perlu dijalankan dan diperiksa sebelum membagikan APK. Belum rilis/OTA.
+- Kode aplikasi dinaikkan ke versionCode 30; versionName tetap 1.24. Tidak ada build/test lokal. GitHub Actions **44881811298 SUKSES** untuk commit aplikasi `e4a484bf743a487f8524d3509c314abe6e0d9c34`; debug modern, release modern R8, release legacy R8, dan kedua upload artifact berhasil: https://github.com/hrihq/serenade/actions/runs/44881811298. Awalnya build run 44881500177 gagal pada Canvas.clipRoundRect; diperbaiki memakai Path.clipPath sebelum run sukses. APK dari run sukses diunduh ke `release-v1.24-ci44881811298/`: modern 9.602.127 byte, SHA-256 `753ED2074032E1FA01018821B65FEBBEC2F867AED6533D1717F8D144E6B8B6E1`; legacy 9.774.015 byte, SHA-256 `B8C30D53BCD81408C4F341784FC54249749DC32FB53706964CC5DC75B1FF78BE`. Belum diuji di perangkat; tidak dirilis/OTA.
+## 2026-11-21 — Permintaan tambahan v1.24: navbar, Listen Together, menu, dan berbagi lirik
+
+- Saat halaman digulir ke bawah, navbar mengecil dan bertransisi ke posisi tengah seperti lingkaran mengambang pada screenshot referensi; sertakan animasi.
+- Tambahkan **Listen Together** dengan kolom untuk memasukkan username dan room code, serta akses ke pengaturan.
+- Tampilan menu titik tiga dibuat ringkas/kecil; saat dibuka, tampil dengan animasi bounce ringan bergaya iPhone.
+- Tambahkan fitur berbagi lirik. Pengguna dapat memilih bagian lirik yang akan dibagikan, memilih font (misalnya iOS, iOS Rounded, System, dan lainnya), format share (misalnya Story 9:16 dan Square 1:1), serta gaya latar **glass**, **solid**, **liquid glass Miuix**, atau **gradient**.
+- Implementasi dalam kode: navbar menyusut menjadi tombol tab terpilih saat scroll turun dan kembali menjadi navbar penuh saat scroll naik; popup menu lebih ringkas dengan animasi bounce; editor berbagi lirik dengan pemilihan rentang, font, format Story/Kotak, dan latar Glass/Solid/Liquid Glass Miuix/Gradient; Listen Together memiliki room backend, kode 6 karakter, daftar pendengar, dan sinkronisasi posisi/status host untuk lagu YouTube.
+- Perbaikan Android 11: dependency extractor dipisah per flavor. Modern tetap NewPipeExtractor 0.27.1; legacy memakai 0.26.5 yang dibangun dengan target Java 11 untuk menghindari kegagalan API runtime pada Android 10–12. Diagnosis berdasarkan pesan LinkageError extractor; belum diverifikasi pada perangkat Android 11.
+- VersionCode dinaikkan menjadi **31** (versionName tetap 1.24). Perlu menjalankan dan memeriksa GitHub Actions untuk kedua APK. Tidak ada build/test lokal.
+- Sebelum Listen Together berfungsi pada server, terapkan `backend/migrations/003_listen_together.sql` setelah migration komunitas 001/002. Migration 002 juga masih belum diterapkan. Belum ada uji perangkat atau rilis/OTA.
+
+## Rekomendasi ide berikutnya (belum dikerjakan)
+
+- Untuk iterasi berikutnya, pertimbangkan fitur **Lanjutkan Mendengarkan**: tampilkan lagu terakhir dan posisi pemutaran agar pengguna bisa melanjutkan sesi sebelumnya.
+- Ide lanjutan: **sleep timer** dengan fade-out bertahap.
+- Ini rekomendasi saja; belum ada permintaan untuk mulai implementasi.

@@ -11,7 +11,7 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 30
+        versionCode = 31
         versionName = "1.24"
         val socialUrl = providers.gradleProperty("SERENADE_SOCIAL_URL").orElse("").get()
         val socialKey = providers.gradleProperty("SERENADE_SOCIAL_KEY").orElse("").get()
@@ -113,7 +113,10 @@ dependencies {
     implementation("androidx.media3:media3-datasource:1.8.0")
 
     // ──Sumber stream: NewPipeExtractor (decipher signature + n-transform YouTube) ──
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    // The legacy APK targets Android 10–12. v0.27 requires Java 17 runtime APIs;
+    // keep the Java 11-built extractor on legacy while modern uses the current release.
+    "modernImplementation"("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+    "legacyImplementation"("com.github.TeamNewPipe:NewPipeExtractor:v0.26.5")
     implementation("com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996")
     implementation("org.jsoup:jsoup:1.24.1")
     implementation("com.google.code.findbugs:jsr305:3.0.2")

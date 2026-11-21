@@ -10,6 +10,7 @@ Run these files in order in the Supabase SQL editor:
 
 1. `migrations/001_social_find_profiles.sql` if name search is not installed yet.
 2. `migrations/002_unique_names_lifetime_ranking.sql` for unique display names and lifetime ranking.
+3. `migrations/003_listen_together.sql` for room creation, joining, and host playback sync.
 
 The second migration preserves profiles, follows and every existing listening record.
 It reserves names using lower(trim(name)), so `Heri`, `heri` and ` Heri ` conflict.
@@ -56,6 +57,10 @@ the previous server behavior still applies. The migration is safe to apply again
   not supplied by these RPCs; the app does not invent them.
 - Device accounts have no recovery or cross-device login. Clearing app data can lose
   the identity. Listening totals belong to the stored account, not to its display name.
+- Listen Together rooms use six-character codes, expire after four hours without host
+  updates, and expose only the current track/time state and active room display names.
+  The host controls playback; guests automatically follow supported YouTube tracks.
+  Apply migration 003 before enabling this feature in a published build.
 
 ## Verification through GitHub Actions and a device
 
@@ -68,3 +73,5 @@ devices. Verify song and recap exports with long titles, missing artwork, empty 
 history, and month/year/all-time periods. Modern debug and both release APKs compiled
 successfully in Actions run 44874885993 for app commit 2a1cfd7. SQL and device checks
 have not yet been run for 1.24; successful APK compilation does not validate the migration.
+For Listen Together, apply migration 003 and verify create/join/leave, invalid and expired
+room codes, host-only publication, host playback changes and guest synchronization on two devices.

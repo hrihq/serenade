@@ -2,6 +2,7 @@ package com.serenade.app.data
 
 import android.content.Context
 import android.os.SystemClock
+import android.util.Base64
 import com.serenade.app.BuildConfig
 import com.serenade.app.playback.PlaybackEngine
 import kotlinx.coroutines.*
@@ -16,6 +17,23 @@ import java.net.URL
 
 data class SocialPerson(val id: String, val name: String, val song: Song?, val seconds: Long)
 data class SocialProfile(val id: String, val name: String)
+data class ListenTogetherMember(val id: String, val name: String, val host: Boolean)
+data class ListenTogetherState(
+    val roomCode: String = "",
+    val username: String = "",
+    val isHost: Boolean = false,
+    val hostId: String = "",
+    val trackId: String = "",
+    val trackTitle: String = "",
+    val trackArtist: String = "",
+    val positionMs: Long = 0,
+    val playing: Boolean = false,
+    val updatedAtMs: Long = 0,
+    val receivedAtElapsedMs: Long = 0,
+    val members: List<ListenTogetherMember> = emptyList(),
+    val busy: Boolean = false,
+    val error: String? = null,
+)
 data class SocialState(
     val enabled: Boolean = false, val busy: Boolean = false, val name: String = "",
     val code: String = "", val friends: List<SocialPerson> = emptyList(),
@@ -34,6 +52,8 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
         enabled = prefs.getBoolean("enabled", false), name = prefs.getString("name", "").orEmpty(),
     ))
     val state: StateFlow<SocialState> = mutable
+    private val togetherMutable = MutableStateFlow(ListenTogetherState(username = prefs.getString("together_name", "").orEmpty()))
+    val togetherState: StateFlow<ListenTogetherState> = togetherMutable
     private var expiresAt = prefs.getLong("expires", 0)
     private var access = prefs.getString("access", "").orEmpty()
     private var screenOpen = false
@@ -45,6 +65,7 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
         scope.launch {
             var last = SystemClock.elapsedRealtime()
             var lastSync = 0L
+            var lastTogetherSync = 0L
             while (isActive) {
                 val now = SystemClock.elapsedRealtime()
                 // Only count sound actually played; don't credit suspension or buffering.
@@ -54,6 +75,10 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                     (engine.isPlaying.value || screenOpen || publishedPlaying) && now - lastSync >= 180_000) {
                     sync()
                     lastSync = SystemClock.elapsedRealtime()
+                }
+                if (configured && togetherMutable.value.roomCode.isNotBlank() && now - lastTogetherSync >= 2200) {
+                    syncListenTogether(engine.currentSong, engine.positionMs.value, engine.isPlaying.value)
+                    lastTogetherSync = SystemClock.elapsedRealtime()
                 }
                 delay(1000)
             }
@@ -66,6 +91,121 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
         if (!open) searchProfiles("")
     }
     fun refresh() { scope.launch { sync() } }
+
+    suspend fun createListenTogetherRoom(username: String): Boolean = lock.withLock {
+        val name = username.trim()
+        if (!configured) {
+            togetherMutable.value = togetherMutable.value.copy(error = "Layanan Listen Together belum dikonfigurasi.")
+            return@withLock false
+        }
+        if (name.length !in 2..32) {
+            togetherMutable.value = togetherMutable.value.copy(error = "Username harus 2–32 karakter.")
+            return@withLock false
+        }
+        togetherMutable.value = togetherMutable.value.copy(busy = true, error = null)
+        try {
+            val result = rpc("listen_room_create", JSONObject().put("username", name)) as JSONObject
+            val code = result.getString("room_code").uppercase()
+            prefs.edit().putString("together_name", name).apply()
+            togetherMutable.value = ListenTogetherState(roomCode = code, username = name, isHost = true)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            togetherMutable.value = togetherMutable.value.copy(busy = false, error = e.message ?: "Room gagal dibuat.")
+            false
+        }
+    }
+
+    suspend fun joinListenTogetherRoom(username: String, roomCode: String): Boolean = lock.withLock {
+        val name = username.trim()
+        val code = roomCode.trim().uppercase()
+        if (!configured) {
+            togetherMutable.value = togetherMutable.value.copy(error = "Layanan Listen Together belum dikonfigurasi.")
+            return@withLock false
+        }
+        if (name.length !in 2..32 || code.length != 6) {
+            togetherMutable.value = togetherMutable.value.copy(error = "Periksa username dan room code.")
+            return@withLock false
+        }
+        togetherMutable.value = togetherMutable.value.copy(busy = true, error = null)
+        try {
+            val result = rpc("listen_room_join", JSONObject().put("username", name).put("room_code", code)) as JSONObject
+            val canonical = result.getString("room_code").uppercase()
+            val hostId = result.optString("host_id")
+            prefs.edit().putString("together_name", name).apply()
+            togetherMutable.value = ListenTogetherState(
+                roomCode = canonical,
+                username = name,
+                isHost = hostId.isNotBlank() && hostId == accessUserId(),
+                hostId = hostId,
+            )
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            togetherMutable.value = togetherMutable.value.copy(busy = false, error = e.message ?: "Room tidak ditemukan.")
+            false
+        }
+    }
+
+    suspend fun leaveListenTogetherRoom() = lock.withLock {
+        val current = togetherMutable.value
+        if (current.roomCode.isNotBlank()) {
+            runCatching { rpc("listen_room_leave", JSONObject().put("room_code", current.roomCode)) }
+        }
+        togetherMutable.value = ListenTogetherState(username = current.username)
+    }
+
+    suspend fun syncListenTogether(song: Song?, positionMs: Long, playing: Boolean) = lock.withLock {
+        val current = togetherMutable.value
+        if (!configured || current.roomCode.isBlank()) return@withLock
+        try {
+            if (current.isHost) {
+                val sharedSong = song?.takeIf { it.localUri.isBlank() && !it.videoId.startsWith("ne:") }
+                rpc("listen_room_publish", JSONObject()
+                    .put("room_code", current.roomCode)
+                    .put("track_id", sharedSong?.videoId ?: "")
+                    .put("track_title", sharedSong?.title ?: "")
+                    .put("track_artist", sharedSong?.artist ?: "")
+                    .put("position_ms", positionMs.coerceAtLeast(0))
+                    .put("is_playing", playing && sharedSong != null))
+            }
+            val result = rpc("listen_room_state", JSONObject().put("room_code", current.roomCode)) as JSONObject
+            val hostId = result.optString("host_id")
+            val membersJson = result.optJSONArray("members") ?: JSONArray()
+            val members = (0 until membersJson.length()).map { index ->
+                val item = membersJson.getJSONObject(index)
+                ListenTogetherMember(item.optString("id"), item.optString("name"), item.optBoolean("host"))
+            }
+            togetherMutable.value = current.copy(
+                hostId = hostId,
+                isHost = hostId.isNotBlank() && hostId == accessUserId(),
+                trackId = result.optString("track_id"),
+                trackTitle = result.optString("track_title"),
+                trackArtist = result.optString("track_artist"),
+                positionMs = result.optLong("position_ms").coerceAtLeast(0),
+                playing = result.optBoolean("playing"),
+                updatedAtMs = result.optLong("updated_at_ms"),
+                receivedAtElapsedMs = SystemClock.elapsedRealtime(),
+                members = members,
+                busy = false,
+                error = null,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            togetherMutable.value = current.copy(busy = false, error = e.message ?: "Sinkronisasi room gagal.")
+        }
+    }
+
+    private fun accessUserId(): String {
+        prefs.getString("user_id", "")?.takeIf(String::isNotBlank)?.let { return it }
+        val payload = access.split('.').getOrNull(1) ?: return ""
+        return runCatching {
+            JSONObject(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)).optString("sub")
+        }.getOrDefault("")
+    }
 
     fun searchProfiles(name: String) {
         searchJob?.cancel()
@@ -173,6 +313,8 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
             access = session.getString("access_token")
             expiresAt = System.currentTimeMillis() + session.getLong("expires_in") * 1000
             prefs.edit().putString("access", access).putString("refresh", session.getString("refresh_token"))
+                .putString("user_id", session.optJSONObject("user")?.optString("id")
+                    ?.takeIf { !it.isNullOrBlank() } ?: prefs.getString("user_id", ""))
                 .putLong("expires", expiresAt).apply()
         }
         request("/rest/v1/rpc/$name", body, access)
@@ -194,6 +336,13 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
             if (status >= 400) throw IllegalStateException(when {
                 serverMessage == "SOCIAL_NAME_TAKEN" -> "Nama sudah digunakan. Silakan pilih nama lain."
                 serverMessage == "SOCIAL_NAME_INVALID" -> "Nama harus 2–32 karakter."
+                serverMessage == "LISTEN_NAME_INVALID" -> "Username harus 2–32 karakter."
+                serverMessage == "LISTEN_ROOM_FULL" -> "Room sudah penuh. Maksimal 20 pendengar."
+                serverMessage == "LISTEN_ROOM_NOT_FOUND" -> "Room code tidak ditemukan atau sudah kedaluwarsa."
+                serverMessage == "LISTEN_ROOM_NOT_MEMBER" -> "Akun ini bukan peserta room tersebut."
+                serverMessage == "LISTEN_ROOM_NOT_HOST" -> "Hanya host yang dapat mengirim status pemutaran."
+                status == 404 && path.contains("/rpc/listen_room_") ->
+                    "Fitur Listen Together belum aktif di server. Jalankan backend/migrations/003_listen_together.sql."
                 status == 404 && path.contains("/rpc/social_find_profiles") ->
                     "Pencarian nama belum aktif di server. Jalankan backend/migrations/001_social_find_profiles.sql di Supabase SQL Editor."
                 status == 404 -> "Endpoint layanan tidak ditemukan (HTTP 404). Periksa URL Supabase yang dipakai build aplikasi."

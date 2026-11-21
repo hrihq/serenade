@@ -513,6 +513,18 @@ class PlaybackEngine(
         }
     }
 
+    /** Set an explicit playback state for synchronized listening rooms. */
+    fun setPlaying(playing: Boolean) {
+        if (!playing) {
+            player.pause()
+        } else if (player.playbackState == Player.STATE_IDLE && currentSong != null) {
+            playCurrent()
+        } else {
+            player.playWhenReady = true
+            startService()
+        }
+    }
+
     fun seekTo(ms: Long) {
         player.seekTo(ms.coerceIn(0, player.duration.coerceAtLeast(0)))
         _positionMs.value = ms

@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.Crossfade
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -69,6 +70,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -99,6 +104,8 @@ import com.serenade.app.ui.features.home.HomeScreen
 import com.serenade.app.ui.features.home.HomeViewModel
 import com.serenade.app.ui.features.library.LibraryScreen
 import com.serenade.app.ui.features.player.PlayerScreen
+import com.serenade.app.ui.features.lyrics.LyricsShareEditor
+import com.serenade.app.ui.features.together.ListenTogetherScreen
 import com.serenade.app.ui.features.playlist.LocalPlaylistScreen
 import com.serenade.app.ui.features.playlist.PlaylistScreen
 import com.serenade.app.ui.features.playlist.PlaylistViewModel
@@ -135,6 +142,7 @@ private sealed interface Overlay {
     data object Import : Overlay
     data object LocalMusic : Overlay
     data object NetEase : Overlay
+    data object ListenTogether : Overlay
     data class RecapStory(val period: com.serenade.app.data.RecapPeriod) : Overlay
     data class Playlist(val ref: PlaylistRef) : Overlay
     data class LocalPlaylist(val id: String) : Overlay
@@ -194,6 +202,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val context = LocalContext.current
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     var posterSong by remember { mutableStateOf<Song?>(null) }
+    var lyricsShareTarget by remember { mutableStateOf<Pair<Song, List<String>>?>(null) }
     val haptics = LocalHapticFeedback.current
 
     // Izin notifikasi diminta saat pertama kali memutar (bukan saat buka app),
@@ -226,6 +235,22 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val backdrop = rememberGlassBackdrop()
     val shareAccent = MiuixTheme.colorScheme.primary.toArgb()
     var barPressed by remember { mutableStateOf(false) }
+    var navCollapsed by remember { mutableStateOf(false) }
+    val navScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (consumed.y < -2f) navCollapsed = true
+                else if (consumed.y > 2f) navCollapsed = false
+                return Offset.Zero
+            }
+        }
+    }
+    val navWidthFraction by animateFloatAsState(
+        targetValue = if (navCollapsed) 0.18f else 1f,
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "navWidth",
+    )
+    val navHeight = if (navCollapsed) 58.dp else BarHeight
     val barScale by animateFloatAsState(
         targetValue = if (barPressed) BarPressedScale else 1f,
         animationSpec = LiquidMotion.press(),
@@ -286,7 +311,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().nestedScroll(navScrollConnection)) {
         CompositionLocalProvider(LocalGlassBackdrop provides backdrop) {
             Scaffold(
                 containerColor = Color.Transparent,
@@ -308,6 +333,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         onSettings = { overlay = Overlay.Settings },
                         onRecap = { overlay = Overlay.Recap },
                         onHistory = { overlay = Overlay.History },
+                        onListenTogether = { overlay = Overlay.ListenTogether },
                     )
                 },
             ) { padding ->
@@ -502,8 +528,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 
                         Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .height(BarHeight)
+                                .fillMaxWidth(navWidthFraction)
+                                .align(Alignment.CenterHorizontally)
+                                .height(navHeight)
+                                .animateContentSize(tween(300, easing = FastOutSlowInEasing))
                                 .graphicsLayer {
                                     scaleX = barScale
                                     scaleY = barScale
@@ -514,23 +542,38 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     .matchParentSize()
                                     .glassNavBar(backdrop = backdrop, shape = RoundedCornerShape(50)),
                             )
-                            GlassNavBarContent(
-                                items = listOf(
-                                    Icons.Rounded.Home to Tab.HOME.title,
-                                    Icons.Rounded.Search to Tab.SEARCH.title,
-                                    Icons.Rounded.People to Tab.SOCIAL.title,
-                                    Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
-                                ),
-                                selectedIndex = tab,
-                                onSelect = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    tab = it
-                                },
-                                modifier = Modifier.matchParentSize(),
-                                backdrop = backdrop,
-                                contentHeight = BarHeight,
-                                onBarPressedChange = { barPressed = it },
-                            )
+                            Crossfade(targetState = navCollapsed, label = "compactGlassNav") { compact ->
+                                if (compact) {
+                                    val item = listOf(
+                                        Icons.Rounded.Home to Tab.HOME.title,
+                                        Icons.Rounded.Search to Tab.SEARCH.title,
+                                        Icons.Rounded.People to Tab.SOCIAL.title,
+                                        Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
+                                    )[tab.coerceIn(0, 3)]
+                                    IconButton(onClick = { navCollapsed = false }, modifier = Modifier.fillMaxSize()) {
+                                        Icon(item.first, "Buka navigasi ${item.second}", tint = MiuixTheme.colorScheme.primary)
+                                    }
+                                } else {
+                                    GlassNavBarContent(
+                                        items = listOf(
+                                            Icons.Rounded.Home to Tab.HOME.title,
+                                            Icons.Rounded.Search to Tab.SEARCH.title,
+                                            Icons.Rounded.People to Tab.SOCIAL.title,
+                                            Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
+                                        ),
+                                        selectedIndex = tab,
+                                        onSelect = {
+                                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            tab = it
+                                            navCollapsed = false
+                                        },
+                                        modifier = Modifier.matchParentSize(),
+                                        backdrop = backdrop,
+                                        contentHeight = BarHeight,
+                                        onBarPressedChange = { barPressed = it },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -573,6 +616,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
                     onCreatePoster = { posterSong = song },
+                    onShareLyrics = { lines -> lyricsShareTarget = song to lines },
                     onShareSong = {
                         val accent = shareAccent
                         uiScope.launch {
@@ -588,6 +632,22 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 
         posterSong?.let { target ->
             PosterEditor(song = target, accent = shareAccent, onDismiss = { posterSong = null })
+        }
+        lyricsShareTarget?.let { (target, lines) ->
+            LyricsShareEditor(song = target, lines = lines, accent = shareAccent, onDismiss = { lyricsShareTarget = null })
+        }
+
+        AnimatedVisibility(
+            visible = overlay is Overlay.ListenTogether,
+            enter = fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 6 },
+            exit = fadeOut(tween(140)) + slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { it / 6 },
+        ) {
+            ListenTogetherScreen(
+                store = app.social,
+                engine = engine,
+                onClose = { overlay = null },
+                onSettings = { overlay = Overlay.Settings },
+            )
         }
 
         // ── Overlay: playlist ──

@@ -59,6 +59,7 @@ import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -143,6 +144,7 @@ fun PlayerScreen(
     onAddToPlaylist: () -> Unit = {},
     onShareSong: () -> Unit = {},
     onCreatePoster: () -> Unit = {},
+    onShareLyrics: (List<String>) -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(PlayerMode.Artwork) }
     val primary = MiuixTheme.colorScheme.primary
@@ -249,7 +251,7 @@ fun PlayerScreen(
                             }
                         }
                     }
-                    PlayerMode.Lyrics -> LyricsPanel(song = song, positionMs = positionMs, onSeek = onSeek)
+                    PlayerMode.Lyrics -> LyricsPanel(song = song, positionMs = positionMs, onSeek = onSeek, onShare = onShareLyrics)
                     PlayerMode.Queue -> {
                         val rowPx = with(LocalDensity.current) { QueueRowHeight.toPx() }
                         var dragIndex by remember { mutableStateOf(-1) }
@@ -570,7 +572,7 @@ fun PlayerScreen(
 }
 
 @Composable
-private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
+private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit, onShare: (List<String>) -> Unit) {
     var lyrics by remember(song.videoId) { mutableStateOf<Lyrics?>(null) }
     var loading by remember(song.videoId) { mutableStateOf(true) }
     LaunchedEffect(song.videoId) {
@@ -600,6 +602,7 @@ private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
             }
             // Fade tepi ASLI: alpha konten dihapus gradual (DstOut),
             // bukan kotak gradasi warna surface yang terlihat kaku.
+            Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -698,23 +701,34 @@ private fun LyricsPanel(song: Song, positionMs: Long, onSeek: (Long) -> Unit) {
                     }
                 }
             }
-        }
-        else -> LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(vertical = 24.dp),
-        ) {
-            item {
-                Text(
-                    text = lyrics!!.plain,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 15.sp,
-                    lineHeight = 26.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Button(
+                onClick = { onShare(lines.map { it.text }) },
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 10.dp),
+            ) { Text("Pilih & bagikan lirik") }
             }
+        }
+        else -> Box(Modifier.fillMaxSize()) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 72.dp, bottom = 24.dp),
+            ) {
+                item {
+                    Text(
+                        text = lyrics!!.plain,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                        lineHeight = 26.sp,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            Button(
+                onClick = { onShare(lyrics!!.plain.lines().map(String::trim).filter(String::isNotEmpty)) },
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+            ) { Text("Pilih & bagikan lirik") }
         }
     }
 }
