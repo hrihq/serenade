@@ -53,6 +53,9 @@ begin
   if claimed is null then
     raise exception using message = 'SOCIAL_NAME_TAKEN', errcode = 'P0001';
   end if;
+  if exists(select 1 from social_private.profiles where id<>auth.uid() and lower(trim(name))=normalized) then
+    raise exception using message = 'SOCIAL_NAME_TAKEN', errcode = 'P0001';
+  end if;
   insert into social_private.profiles(id,name,sharing) values(auth.uid(),trim(display_name),sharing)
   on conflict(id) do update set name=excluded.name, sharing=excluded.sharing,
     track_id='',track_title='',track_artist='',seen=null;

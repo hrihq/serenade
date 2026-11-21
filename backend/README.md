@@ -18,8 +18,10 @@ cannot both acquire the same name. Saving your own name is allowed. Renaming rel
 the previous reservation only after the new name has been acquired in the same transaction.
 
 If old profiles already share a name, the migration assigns its reservation to the
-profile with the lowest UUID. It does not silently rename or delete anybody. Other
-holders must choose a different name when saving or re-enabling sharing. They can
+profile with the lowest UUID. It does not silently rename or delete anybody. All
+holders of a still-duplicated name must choose a different name when saving or
+re-enabling sharing. A separate profile check keeps the old name unavailable even
+after its reservation holder renames while another duplicate still uses it. They can
 still disable sharing without renaming. The app displays `Nama sudah digunakan.
 Silakan pilih nama lain.` when the server returns SOCIAL_NAME_TAKEN. A rejected save
 leaves the existing name, activity-sharing setting and reservation intact.
