@@ -65,4 +65,6 @@ Seed listening records in different weeks and verify the feed returns their comb
 seconds. Verify disabling/re-enabling sharing preserves totals, and private profiles
 remain absent from ranking. Check search, follow/unfollow and track playback on two
 devices. Verify song and recap exports with long titles, missing artwork, empty recap
-history, and month/year/all-time periods. These checks have not yet been run for 1.24.
+history, and month/year/all-time periods. Modern debug and both release APKs compiled
+successfully in Actions run 44874885993 for app commit 2a1cfd7. SQL and device checks
+have not yet been run for 1.24; successful APK compilation does not validate the migration.

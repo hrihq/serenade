@@ -1,8 +1,10 @@
 # v1.20 integration status
 
-For the pending v1.24 changes, see ../pos.md and README.md. Migration 002 has
-been prepared but has not been applied to the live project. No v1.24 CI or device
-checks have run yet; the older observations below do not validate v1.24.
+For the pending v1.24 release, see ../pos.md and README.md. GitHub Actions run
+44874885993 succeeded for app commit 2a1cfd7: modern debug and both release APKs.
+Backend-only follow-up 16b694b does not change the APK source. Migration 002 has
+not been applied to the live project, and SQL/device checks remain pending.
+The older observations below do not validate the new backend behavior.
 
 - Project: https://vacfjpzztfghnrmoexdv.supabase.co
 - Project URL and publishable key configured in Gradle and the Actions workflow.
