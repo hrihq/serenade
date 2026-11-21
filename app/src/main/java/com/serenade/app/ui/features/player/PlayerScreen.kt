@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -141,6 +142,7 @@ fun PlayerScreen(
     slideDir: Int = 1,
     onAddToPlaylist: () -> Unit = {},
     onShareSong: () -> Unit = {},
+    onCreatePoster: () -> Unit = {},
 ) {
     var mode by remember { mutableStateOf(PlayerMode.Artwork) }
     val primary = MiuixTheme.colorScheme.primary
@@ -545,6 +547,13 @@ fun PlayerScreen(
                     Icon(
                         Icons.Rounded.Share,
                         contentDescription = "Bagikan lagu",
+                        tint = variant,
+                    )
+                }
+                IconButton(onClick = onCreatePoster) {
+                    Icon(
+                        Icons.Rounded.Wallpaper,
+                        contentDescription = "Buat poster",
                         tint = variant,
                     )
                 }

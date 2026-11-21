@@ -7,7 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -47,7 +47,6 @@ import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.People
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,6 +90,8 @@ import com.serenade.app.glass.rememberGlassBackdrop
 import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
+import com.serenade.app.ui.components.AppHeader
+import com.serenade.app.ui.features.poster.PosterEditor
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
 import com.serenade.app.ui.features.importer.ImportPlaylistScreen
@@ -191,6 +192,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     var songMenuPlaylist by remember { mutableStateOf<LocalPlaylist?>(null) }
 
     val context = LocalContext.current
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    var posterSong by remember { mutableStateOf<Song?>(null) }
     val haptics = LocalHapticFeedback.current
 
     // Izin notifikasi diminta saat pertama kali memutar (bukan saat buka app),
@@ -213,6 +216,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val searchViewModel: SearchViewModel = viewModel(factory = VmFactory { SearchViewModel(library::addSearch) })
     val home by homeViewModel.state.collectAsState()
     val search by searchViewModel.state.collectAsState()
+    val social by app.social.state.collectAsState()
 
     // Kembali ke Beranda → segarkan rekomendasi personal bila ada putar baru.
     LaunchedEffect(tab) {
@@ -228,6 +232,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         label = "barScale",
     )
 
+    BackHandler(enabled = overlay == null && tab != Tab.HOME.ordinal) { tab = Tab.HOME.ordinal }
     BackHandler(enabled = overlay != null) { overlay = null }
 
     val playSongs: (List<Song>, Int) -> Unit = { songs, index -> engine.playQueue(songs, index) }
@@ -286,52 +291,24 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    // Header pill mengambang: judul dalam kapsul + tombol
-                    // pengaturan bulat. Latar halaman kini penuh sampai sini,
-                    // jadi tidak ada pita hitam di mode terang.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
-                                .animateContentSize(LiquidMotion.snappy())
-                                .padding(horizontal = 18.dp, vertical = 9.dp),
-                        ) {
-                            Crossfade(
-                                targetState = Tab.entries.getOrElse(tab) { Tab.HOME }.title,
-                                label = "headerTitle",
-                            ) { title ->
-                                Text(
-                                    text = title,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
+                    val activeTab = Tab.entries.getOrElse(tab) { Tab.HOME }
+                    AppHeader(
+                        title = activeTab.title,
+                        subtitle = when (activeTab) {
+                            Tab.HOME -> "Musik pilihan untukmu"
+                            Tab.SEARCH -> when {
+                                search.loading -> "Mencari musik…"
+                                search.results.isNotEmpty() -> "${search.results.size} lagu ditemukan"
+                                else -> "Temukan lagu dan artis"
                             }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        Box(
-                            Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
-                                .clickable { overlay = Overlay.Settings },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Pengaturan",
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
+                            Tab.SOCIAL -> if (social.enabled) "${social.friends.size} mengikuti" else "Musik lebih seru bersama teman"
+                            Tab.LIBRARY -> "${playlists.size} playlist · ${favorites.size} favorit"
+                        },
+                        onBack = { backDispatcher?.onBackPressed() },
+                        onSettings = { overlay = Overlay.Settings },
+                        onRecap = { overlay = Overlay.Recap },
+                        onHistory = { overlay = Overlay.History },
+                    )
                 },
             ) { padding ->
                 Box(Modifier.fillMaxSize()) {
@@ -589,6 +566,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onRemoveFromQueue = engine::removeFromQueue,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
+                    onCreatePoster = { posterSong = song },
                     onShareSong = {
                         val accent = shareAccent
                         uiScope.launch {
@@ -600,6 +578,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 }
                 }
             }
+        }
+
+        posterSong?.let { target ->
+            PosterEditor(song = target, accent = shareAccent, onDismiss = { posterSong = null })
         }
 
         // ── Overlay: playlist ──

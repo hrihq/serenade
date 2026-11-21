@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Kode v1.24 (UI Teman/navbar, nama unik, ranking permanen, share lagu/recap) sudah dibangun melalui Actions 44874885993 SUKSES; migration 002 belum diterapkan di server. Lihat catatan paling akhir.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Update 1.24 kini menambah header semua tab dan editor poster lagu (versionCode 29); build untuk perubahan ini belum dijalankan. Build sukses 44874885993 hanya mencakup kode sebelumnya. Migration 002 belum diterapkan di server. Lihat catatan paling akhir.
 Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
@@ -428,3 +428,14 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Perbaikan SQL lanjutan commit `16b694b` mempertahankan larangan klaim nama yang masih dipakai profil duplikat lama. Commit ini hanya mengubah backend/; tidak ada perubahan app/ atau workflow dari sumber APK yang dibangun Actions. Tidak perlu membangun APK yang sama lagi untuk perubahan SQL tersebut.
 - Sebelum rilis: terapkan migration 002 di server dan lakukan pengujian backend/perangkat yang tercantum di `backend/README.md`. Build sukses belum membuktikan migrasi atau tampilan di HP. Belum membuat release/OTA/situs 1.24.
 - Kedua APK diunduh hanya dari artifact Actions **44874885993**, memakai run ID eksplisit, ke `C:\Users\heri\serenade\release-v1.24-ci44874885993\`. Modern: `app-modern-release.apk`, **9.565.659 byte**, SHA-256 `c0b92828cf604d0c6d24373f8c66fd894baad19f5992c939462a404e00ceff12`. Legacy: `app-legacy-release.apk`, **9.736.175 byte**, SHA-256 `e335157195dd42baa46f5c712133665f9078d73921a161118909d1c738c8ce95`. Hash dihitung dari hasil unduhan; belum ada asset OTA 1.24.
+
+## 2026-11-20 — Tambahan v1.24: header semua tab dan poster lagu
+
+- Permintaan pengguna: bagian atas semua tab mengikuti referensi header kaca dengan tombol bulat dan judul di tengah; tambahkan fitur poster seperti Auralys ke update 1.24. Detail poster Auralys belum dapat diverifikasi dari sumber publik, sehingga implementasi mengikuti kebutuhan poster lagu tanpa mengklaim salinan persis.
+- App tetap versionName **1.24**, versionCode dinaikkan menjadi **29** agar dapat menggantikan APK percobaan v1.24 sebelumnya. Release/OTA publik tetap 1.23.
+- `AppHeader.kt` dipakai Beranda, Cari, Teman dan Koleksi: judul/subjudul kontekstual, tombol kembali yang menghormati navigasi subhalaman, serta menu Pengaturan/Recap musik/Riwayat putar. Teman tetap di navbar bawah.
+- Modern memakai `HeaderSurface` kaca buram, legacy memakai permukaan solid. Permukaan kaca kosong terpisah dari konten dan berada di luar layerBackdrop untuk menghindari penangkapan diri/rekursi RenderThread.
+- Pemutar mendapat tombol **Buat poster** (ikon Wallpaper). `PosterEditor.kt` menyediakan pratinjau, desain Pastel/Malam/Editorial, Story 1080×1920 atau Persegi 1080×1080, dan pesan pribadi opsional maksimal 120 karakter. Teks panjang dipersingkat di gambar.
+- `SongPoster.kt` merender artwork, judul/artis dan pesan ke PNG, menyimpan ke Pictures/Serenade melalui MediaStore Android 10+ tanpa izin storage tambahan, atau membagikan lewat FileProvider dengan file unik. Tombol ekspor menunggu render sesuai pilihan terbaru; kegagalan render/simpan/bagikan ditampilkan ke pengguna.
+- Share lagu cepat dan share recap tetap tersedia. Tidak ada perubahan backend pada tambahan ini; migration 002 untuk nama unik dan ranking permanen masih wajib diterapkan sebelum verifikasi fitur Teman di server.
+- Validasi tambahan ini: tinjauan kode dan `git diff --check`; build hanya melalui GitHub Actions. Belum diuji di HP dan belum membuat release/OTA/situs 1.24.
