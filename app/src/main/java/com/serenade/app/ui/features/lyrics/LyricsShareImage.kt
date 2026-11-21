@@ -112,7 +112,7 @@ object LyricsShareImage {
         val card = RectF(margin, top, width - margin, bottom)
         val cardRadius = if (options.background == LyricsShareBackground.LIQUID_MIUIX) 64f else 42f
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = when (options.background) {
+            this.color = when (options.background) {
                 LyricsShareBackground.SOLID -> Color.WHITE
                 LyricsShareBackground.GLASS -> ColorUtils.setAlphaComponent(Color.WHITE, 42)
                 LyricsShareBackground.LIQUID_MIUIX -> ColorUtils.setAlphaComponent(Color.WHITE, 54)
@@ -135,7 +135,7 @@ object LyricsShareImage {
 
         val family = options.font.family?.let { Typeface.create(it, Typeface.NORMAL) } ?: Typeface.DEFAULT
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = muted
+            this.color = muted
             textSize = if (story) 28f else 22f
             typeface = Typeface.create(family, Typeface.BOLD)
         }
@@ -143,7 +143,7 @@ object LyricsShareImage {
 
         val selectedText = lines.joinToString("\n").ifBlank { "Pilih lirik untuk dibagikan" }
         val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ink
+            this.color = ink
             textSize = if (story) 58f else 44f
             typeface = family
             textAlign = Paint.Align.CENTER
@@ -163,12 +163,12 @@ object LyricsShareImage {
         canvas.restore()
 
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = ink
+            this.color = ink
             textSize = if (story) 32f else 26f
             typeface = Typeface.create(family, Typeface.BOLD)
         }
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = muted
+            this.color = muted
             textSize = if (story) 26f else 21f
             typeface = family
         }
@@ -176,7 +176,7 @@ object LyricsShareImage {
         canvas.drawText(ellipsize(title, titlePaint, width - margin * 2), margin, footerY, titlePaint)
         canvas.drawText(ellipsize(artist, artistPaint, width - margin * 2), margin, footerY + if (story) 44f else 34f, artistPaint)
         val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = muted
+            this.color = muted
             textSize = if (story) 23f else 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             textAlign = Paint.Align.RIGHT
