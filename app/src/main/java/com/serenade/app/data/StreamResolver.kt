@@ -61,7 +61,7 @@ object StreamResolver {
                     // playback error, including during prefetch and offline caching.
                     android.util.Log.e("StreamResolver", "Stream extractor incompatible with device", error)
                     throw IllegalStateException(
-                        "Pengambil stream tidak kompatibel dengan perangkat ini. Silakan perbarui aplikasi.",
+                        "${error.javaClass.simpleName}: ${error.message?.takeIf { it.isNotBlank() } ?: "API extractor tidak tersedia"}",
                         error,
                     )
                 }

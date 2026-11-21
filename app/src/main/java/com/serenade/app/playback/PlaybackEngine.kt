@@ -356,7 +356,7 @@ class PlaybackEngine(
                 _error.value = if (!isOnline()) {
                     "Tidak ada internet — lagu ini belum tersimpan offline."
                 } else {
-                    "Gagal mengambil stream: ${e.message?.take(80) ?: "error"}"
+                    "Gagal mengambil stream: ${e.message?.take(240) ?: "error"}"
                 }
                 consecutiveFailures++
                 // Keep the selected track visible so the user can retry or choose another.
