@@ -46,6 +46,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.Icon
@@ -121,12 +122,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private enum class Tab(val title: String) {
     HOME("Beranda"),
     SEARCH("Cari"),
-    LIBRARY("Library"),
+    SOCIAL("Teman"),
+    LIBRARY("Koleksi"),
 }
 
 private sealed interface Overlay {
     data object Player : Overlay
-    data object Social : Overlay
     data object Settings : Overlay
     data object Recap : Overlay
     data object History : Overlay
@@ -315,9 +316,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        androidx.compose.material3.TextButton(onClick = { overlay = Overlay.Social }) {
-                            Text("Teman", color = MiuixTheme.colorScheme.onSurface)
-                        }
                         Box(
                             Modifier
                                 .size(40.dp)
@@ -391,6 +389,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         onPlay = playSongs,
                                         onToggleFavorite = toggleFav,
                                         onMore = { addSongTarget = it; songMenuPlaylist = null },
+                                    )
+                                    Tab.SOCIAL -> com.serenade.app.ui.features.social.SocialScreen(
+                                        store = app.social,
+                                        onPlay = { engine.playSong(it) },
                                     )
                                     Tab.LIBRARY -> LibraryScreen(
                                         favorites = favorites,
@@ -533,6 +535,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                 items = listOf(
                                     Icons.Rounded.Home to Tab.HOME.title,
                                     Icons.Rounded.Search to Tab.SEARCH.title,
+                                    Icons.Rounded.People to Tab.SOCIAL.title,
                                     Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
                                 ),
                                 selectedIndex = tab,
@@ -744,18 +747,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             )
         }
 
-        AnimatedVisibility(
-            visible = overlay is Overlay.Social,
-            modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(tween(220)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it },
-            exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 12 },
-        ) {
-            com.serenade.app.ui.features.social.SocialScreen(
-                store = app.social,
-                onClose = { overlay = null },
-                onPlay = { engine.playSong(it) },
-            )
-        }
         // ── Overlay: NetEase FLAC ──
         AnimatedVisibility(
             visible = overlay is Overlay.NetEase,

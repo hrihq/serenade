@@ -1,70 +1,66 @@
-# Serenade 1.20 community service
+# Serenade 1.24 community service
 
-The Android integration uses Supabase Auth anonymous device accounts and Postgres RPCs.
-No custom server, Google account integration, or Firebase configuration is required.
-The project owner must create a Supabase project under their own account; this checkout
-does not contain a deployed backend. Review current hosting quotas/pricing before enabling it.
+The Android app uses Supabase anonymous device accounts and authenticated Postgres RPCs.
+Keep social_private outside the exposed Data API schemas. Never ship database passwords
+or service-role keys in either APK. Sharing activity remains optional.
 
-## Activate
+## Existing deployments
 
-For an existing deployment, run `migrations/001_social_find_profiles.sql` in the
-Supabase SQL editor to enable display-name search. Existing profiles and follows are preserved.
+Run these files in order in the Supabase SQL editor:
 
-1. Create a Supabase project in https://supabase.com/dashboard.
-2. Enable anonymous sign-ins in Authentication settings. The app calls `/auth/v1/signup`
-   without an email/password. Apply suitable authentication rate limits for launch.
-3. Run `social.sql` in the SQL editor once. Tables live in an unexposed private schema;
-   access is only through authenticated RPCs. Do not expose `social_private` in Data API settings.
-4. Copy the project HTTPS URL and publishable (or legacy anon) API key. Never use a
-   secret or service-role key in the APK.
-5. In GitHub repository Actions secrets, set `SERENADE_SOCIAL_URL` and
-   `SERENADE_SOCIAL_KEY`. The build workflow forwards these to Gradle for both flavors.
-   For local builds, set the same names in user Gradle properties or use `-P` arguments.
-6. Build `:app:assembleLegacyRelease :app:assembleModernRelease` with JDK 17 and Android SDK.
-   Open **Teman**, enter a display name, and enable sharing. Use **Cari teman** to find
-   another opted-in profile by name, then tap **Ikuti**. The profile name is visible to
-   users who follow it and in the weekly leaderboard; friend codes are no longer needed
-   for the normal follow flow.
+1. `migrations/001_social_find_profiles.sql` if name search is not installed yet.
+2. `migrations/002_unique_names_lifetime_ranking.sql` for unique display names and lifetime ranking.
 
-Without configuration, Teman shows that the service is not active. There are no fake
-friends, fabricated rankings, or local statistics presented as online activity.
+The second migration preserves profiles, follows and every existing listening record.
+It reserves names using lower(trim(name)), so `Heri`, `heri` and ` Heri ` conflict.
+Reservations use a primary key and an atomic INSERT ON CONFLICT; simultaneous requests
+cannot both acquire the same name. Saving your own name is allowed. Renaming releases
+the previous reservation only after the new name has been acquired in the same transaction.
+
+If old profiles already share a name, the migration assigns its reservation to the
+profile with the lowest UUID. It does not silently rename or delete anybody. Other
+holders must choose a different name when saving or re-enabling sharing. They can
+still disable sharing without renaming. The app displays `Nama sudah digunakan.
+Silakan pilih nama lain.` when the server returns SOCIAL_NAME_TAKEN. A rejected save
+leaves the existing name, activity-sharing setting and reservation intact.
+
+Updating the APK alone does not install this server migration. Until it is applied,
+the previous server behavior still applies. The migration is safe to apply again.
+
+## New deployments
+
+1. Create a Supabase project and enable anonymous sign-ins in Authentication settings.
+2. Run `social.sql` once. It includes name search, unique names and lifetime ranking.
+3. Set repository Actions secrets SERENADE_SOCIAL_URL and SERENADE_SOCIAL_KEY using
+   the project HTTPS URL and publishable key.
+4. Build the separate modern and legacy APKs through GitHub Actions. Do not build or
+   test locally. Open Teman, choose a unique display name in Profil saya, then enable sharing.
 
 ## Behavior
 
-- Sharing is opt-in. Disabling it clears current activity immediately on the server
-  after the request succeeds, hides the profile from the public ranking, and stops sync.
-  Followed users can still see the profile's display name, but not its song.
-- Following uses the display-name search and is one-way, not a mutual friend request.
-  Names are not unique, so choose the matching profile from the results. The server still
-  keeps an internal code for the selected profile and limits each device to 100 follows.
-- Activity updates approximately every 15 seconds while playing or viewing the screen.
-  It expires after 45 seconds without a heartbeat. Idle, closed screens stop polling.
-  This is periodic live refresh, not a WebSocket subscription.
-- Weekly global ranking shows the top 50 opted-in accounts, resets Monday 00:00 UTC,
-  and counts elapsed audible playback while sharing is enabled. The server caps each
-  contribution to 30 seconds and the time since the previous heartbeat. First heartbeat
-  earns zero. Offline time is not backfilled. Short network gaps may lose listening time.
-- Local audio titles and file/content URIs are never uploaded. Remote song IDs, titles,
-  artists, display name, heartbeat timestamp, follows, and weekly totals are stored.
-- Accounts are tied to app data on the device. Reinstall/clearing app data can lose the
-  identity. This initial release has no account recovery, cross-device login, or abuse-proof
-  ranking: a modified client/multiple accounts can still manipulate participation.
+- Disabling sharing clears current track details, hides the profile from discovery
+  and ranking, and stops activity sync. It preserves cumulative listening time.
+- Following is one-way. Search for a name, open a profile and select Ikuti. The server
+  keeps internal profile codes and limits each device to 100 follows.
+- Ranking shows the top 50 opted-in profiles by the sum of ALL stored listening
+  records. There is no Monday, month or year reset. The existing week column is only
+  a storage bucket; all buckets contribute to the total. Existing history is included.
+- The app syncs approximately every three minutes while playback or Teman is active;
+  opening Teman or selecting Segarkan also refreshes it. Activity expires after 45
+  seconds without a heartbeat. Existing server credit bounds remain unchanged:
+  each heartbeat accepts at most 30 seconds and no more than server elapsed time.
+- Local audio metadata and file/content URIs are never uploaded. Avatar and banner
+  images remain on the device. Follower counts, public avatars and biographies are
+  not supplied by these RPCs; the app does not invent them.
+- Device accounts have no recovery or cross-device login. Clearing app data can lose
+  the identity. Listening totals belong to the stored account, not to its display name.
 
-## Verification before release
+## Verification through GitHub Actions and a device
 
-This workspace has no JDK or Android device, so APK compilation and end-to-end cloud
-testing must run after provisioning. Check both release flavors, including Android 10/12:
-
-1. No config: Teman opens without crashes; normal playback stays available.
-2. Two devices: opt in, search by display name, open the result and follow the profile,
-   then play a remote song and observe it within 15–30 sec,
-   tap play, stop following, and verify the feed is removed.
-3. Pause/buffering: no new listening credit; after app termination, activity expires.
-4. Private mode: current song and public ranking entry disappear. Local song URI/title
-   never appears in the request payload. Re-enable and check the current week total.
-5. Disable network/reconnect, refresh expired auth token, restart application, and verify
-   recoverable error messages and stable device identity.
-6. Unauthenticated calls must fail; direct table reads/writes must fail; large/negative
-   credit and concurrent heartbeats must not exceed server time bounds.
-
-Do not publish as a verified live feature until those checks pass on the deployed project.
+Check modern and legacy compilation, case-insensitive duplicate rejection, unchanged
+names on rejected saves, renaming, simultaneous claims, and old duplicate profiles.
+Seed listening records in different weeks and verify the feed returns their combined
+seconds. Verify disabling/re-enabling sharing preserves totals, and private profiles
+remain absent from ranking. Check search, follow/unfollow and track playback on two
+devices. Verify song and recap exports with long titles, missing artwork, empty recap
+history, and month/year/all-time periods. These checks have not yet been run for 1.24.

@@ -190,7 +190,10 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
             val text = (if (status < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val serverMessage = runCatching { JSONObject(text).optString("message") }.getOrDefault("")
             if (status >= 400) throw IllegalStateException(when {
+                serverMessage == "SOCIAL_NAME_TAKEN" -> "Nama sudah digunakan. Silakan pilih nama lain."
+                serverMessage == "SOCIAL_NAME_INVALID" -> "Nama harus 2–32 karakter."
                 status == 404 && path.contains("/rpc/social_find_profiles") ->
                     "Pencarian nama belum aktif di server. Jalankan backend/migrations/001_social_find_profiles.sql di Supabase SQL Editor."
                 status == 404 -> "Endpoint layanan tidak ditemukan (HTTP 404). Periksa URL Supabase yang dipakai build aplikasi."

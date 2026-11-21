@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer DIHAPUS atas permintaan pengguna pada v1.23; lihat catatan paling akhir.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Kode v1.24 sedang disiapkan (UI Teman/navbar, nama unik, ranking permanen, share lagu/recap); migration 002 dan build Actions belum dijalankan. Lihat catatan paling akhir.
 Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
@@ -9,7 +9,7 @@ Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.23** (versionCode 27), equalizer dihapus. CI sukses; pengguna mengonfirmasi "oke bisa" setelah build ini. Lihat catatan v1.23 paling akhir untuk status terbaru.
+- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode lokal kini **1.24 / versionCode 28**, belum dibangun atau dirilis; lihat catatan terakhir.
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -412,3 +412,16 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - API OTA publik `releases/latest` sudah mengembalikan `v1.23`. Kedua tautan `releases/latest/download/serenade-modern.apk` dan `serenade-legacy.apk` telah diperiksa: HTTP 200.
 - Situs diperbarui ke 1.23 (versi, tautan catatan rilis, fitur terkini, penghapusan klaim equalizer, pencarian teman berdasarkan nama), commit situs `6525b8e`. Deploy GitHub Pages **44873145136 SUKSES**: https://github.com/hrihq/serenade-site/actions/runs/44873145136.
 - Pengguna dapat memicu OTA lewat **Pengaturan → Tentang → Periksa pembaruan**, atau mengunduh APK dari situs https://hrihq.github.io/serenade-site/. Pemeriksaan otomatis aplikasi maksimal sekali per 24 jam; jangan menjanjikan notifikasi langsung di semua perangkat.
+
+### v1.24: UI Teman, nama unik, ranking permanen, kartu share (belum dirilis)
+
+- Versi kode **1.24 / versionCode 28**. Rilis publik terakhir tetap 1.23; belum commit/push, belum ada build atau pengujian Actions untuk perubahan 1.24 ini. Tidak ada build/test lokal.
+- Modern dan legacy kini memiliki empat tab: **Beranda / Cari / Teman / Koleksi**. Tombol Teman di header dan Overlay.Social dihapus; mini player dan navbar tetap tersedia saat membuka Teman.
+- UI Teman mengikuti struktur referensi: beranda dengan podium ranking dan aktivitas, pencarian terpisah (Semua/Mengikuti), profil sendiri dengan banner/avatar, edit nama, dan dialog profil teman. Warna mengikuti tema aplikasi. Foto/banner tetap lokal; tidak menampilkan username, bio atau angka pengikut rekaan karena backend belum menyediakannya.
+- Nama harus unik dengan normalisasi lower(trim(name)); konflik menampilkan **Nama sudah digunakan. Silakan pilih nama lain.** dan menyimpan nama lama. Klaim nama dijamin atomik di database, bukan hanya pemeriksaan pencarian di klien. Menyimpan nama sendiri diperbolehkan.
+- Ranking mengambil SUM seluruh bucket riwayat listening, tanpa batas minggu/bulan/tahun. Data mingguan yang sudah ada dipertahankan dan ikut dihitung; mematikan berbagi tidak menghapus total.
+- **WAJIB diterapkan di server sebelum menganggap nama unik/ranking permanen sudah aktif:** `backend/migrations/002_unique_names_lifetime_ranking.sql` melalui Supabase SQL Editor. Belum diterapkan pada project aktif di sesi ini (tidak ada akses administrasi Supabase yang dikonfigurasi). Bila pencarian belum terpasang, jalankan migration 001 lebih dahulu.
+- Migration 002 tidak mengganti nama atau menghapus profil lama yang duplikat. Reservasi diberikan deterministik ke UUID terkecil; profil lain diminta mengganti nama ketika menyimpan/mengaktifkan berbagi. Mematikan berbagi dengan nama lama tetap diperbolehkan. Lihat `backend/README.md`.
+- Kartu **share lagu** dan **share recap** dirancang ulang di Canvas 1080×1920: gradasi pink lembut, panel terang, tipografi besar, artwork center-crop dan placeholder jika gambar gagal. Judul lagu dibatasi dua baris dengan ellipsis; recap menampilkan statistik asli serta lima lagu teratas, dan periode ALL berlabel Sepanjang waktu.
+- `ShareCardStyle.kt` berbagi palet, panel, crop artwork dan layout teks untuk kedua ekspor; share lagu tetap tanpa branding. Jalur Android share yang ada dipertahankan.
+- Sebelum rilis: commit/push sesuai instruksi eksplisit pengguna, bangun kedua flavor hanya lewat GitHub Actions, periksa hasil CI dan lakukan pengujian backend/perangkat yang tercantum di `backend/README.md`. Belum membuat release/OTA/situs/APK 1.24.

@@ -1,5 +1,9 @@
 # v1.20 integration status
 
+For the pending v1.24 changes, see ../pos.md and README.md. Migration 002 has
+been prepared but has not been applied to the live project. No v1.24 CI or device
+checks have run yet; the older observations below do not validate v1.24.
+
 - Project: https://vacfjpzztfghnrmoexdv.supabase.co
 - Project URL and publishable key configured in Gradle and the Actions workflow.
 - Owner reports anonymous sign-ins enabled and social.sql executed (2026-11-20).
