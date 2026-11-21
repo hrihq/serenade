@@ -1,5 +1,16 @@
 package com.serenade.app.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,7 +28,6 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,13 +39,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -56,7 +76,7 @@ fun AppHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                HeaderSurface(Modifier.matchParentSize(), CircleShape)
+                HeaderSurface(Modifier.matchParentSize(), CircleShape, isControl = true)
                 IconButton(onClick = onBack, modifier = Modifier.size(52.dp)) {
                     Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Kembali", Modifier.size(26.dp), tint = foreground)
                 }
@@ -69,17 +89,76 @@ fun AppHeader(
                     fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
-                HeaderSurface(Modifier.matchParentSize(), CircleShape)
+                HeaderSurface(Modifier.matchParentSize(), CircleShape, isControl = true)
                 IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(52.dp)) {
                     Icon(Icons.Rounded.MoreVert, "Menu $title", Modifier.size(26.dp), tint = foreground)
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(text = { Text("Pengaturan") }, leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                        onClick = { menuOpen = false; onSettings() })
-                    DropdownMenuItem(text = { Text("Recap musik") }, leadingIcon = { Icon(Icons.Rounded.BarChart, null) },
-                        onClick = { menuOpen = false; onRecap() })
-                    DropdownMenuItem(text = { Text("Riwayat putar") }, leadingIcon = { Icon(Icons.Rounded.History, null) },
-                        onClick = { menuOpen = false; onHistory() })
+                HeaderMenu(
+                    expanded = menuOpen,
+                    onDismiss = { menuOpen = false },
+                    onSettings = onSettings,
+                    onRecap = onRecap,
+                    onHistory = onHistory,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeaderMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    onSettings: () -> Unit,
+    onRecap: () -> Unit,
+    onHistory: () -> Unit,
+) {
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = expanded
+    if (!expanded && !visibility.currentState && visibility.isIdle) return
+
+    val offset = with(LocalDensity.current) { IntOffset(0, 58.dp.roundToPx()) }
+    val origin = TransformOrigin(if (LocalLayoutDirection.current == LayoutDirection.Ltr) 0.89f else 0.11f, 0f)
+    val colors = MiuixTheme.colorScheme
+    val shape = RoundedCornerShape(22.dp)
+    val actions = listOf(
+        Triple("Pengaturan", Icons.Rounded.Settings, onSettings),
+        Triple("Recap musik", Icons.Rounded.BarChart, onRecap),
+        Triple("Riwayat putar", Icons.Rounded.History, onHistory),
+    )
+
+    Popup(
+        alignment = Alignment.TopEnd,
+        offset = offset,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true, clippingEnabled = true),
+    ) {
+        AnimatedVisibility(
+            visibleState = visibility,
+            enter = fadeIn(tween(150)) + scaleIn(
+                initialScale = 0.80f,
+                transformOrigin = origin,
+                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+            ),
+            exit = fadeOut(tween(130)) + scaleOut(
+                targetScale = 0.89f,
+                transformOrigin = origin,
+                animationSpec = tween(150),
+            ),
+        ) {
+            Column(
+                Modifier.widthIn(min = 208.dp).shadow(10.dp, shape)
+                    .background(Brush.verticalGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainer)), shape)
+                    .border(0.5.dp, colors.onSurface.copy(alpha = 0.12f), shape)
+                    .padding(vertical = 5.dp),
+            ) {
+                for ((label, icon, action) in actions) {
+                    DropdownMenuItem(
+                        text = { Text(label, color = colors.onSurface) },
+                        leadingIcon = { Icon(icon, null, tint = colors.onSurface) },
+                        enabled = expanded,
+                        onClick = { onDismiss(); action() },
+                    )
                 }
             }
         }

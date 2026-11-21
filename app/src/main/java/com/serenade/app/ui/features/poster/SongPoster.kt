@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.BitmapShader
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
@@ -70,19 +72,39 @@ object SongPoster {
         canvas.drawCircle(1030f, 90f, 400f, paint)
         canvas.drawCircle(0f, height - 80f, 420f, paint)
         val style = ShareCardStyle(accent)
-        val label = style.text(if (story) 25f else 22f, muted, bold = true)
-        canvas.drawText("MUSIC / POSTER", 80f, if (story) 124f else 64f, label)
-        val coverSize = if (story) 864f else 560f
+        val coverSize = if (story) 816f else 560f
         val coverLeft = (1080f - coverSize) / 2f
-        val coverTop = if (story) 220f else 110f
+        val coverTop = if (story) 230f else 110f
         val bounds = RectF(coverLeft, coverTop, coverLeft + coverSize, coverTop + coverSize)
         paint.color = ColorUtils.setAlphaComponent(ink, if (dark) 35 else 18)
         canvas.drawRoundRect(RectF(bounds.left - 14f, bounds.top + 14f, bounds.right + 14f, bounds.bottom + 28f), 28f, 28f, paint)
-        style.cover(canvas, style.artwork(context, song.thumbnail, 1080), bounds, if (editorial) 0f else 24f)
+        val artwork = style.artwork(context, song.thumbnail, 1080)
+        paint.shader = null
+        paint.color = if (dark) Color.rgb(57, 36, 62) else ColorUtils.blendARGB(start, end, 0.45f)
+        canvas.drawRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f, paint)
+        if (artwork != null) {
+            val bleed = if (story) 80f else 62f
+            val blurMatrix = Matrix().apply {
+                setScale((bounds.width() + bleed * 2f) / artwork.width, (bounds.height() + bleed * 2f) / artwork.height)
+                postTranslate(bounds.left - bleed, bounds.top - bleed)
+            }
+            val blurPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                shader = BitmapShader(artwork, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(blurMatrix) }
+                alpha = if (dark) 110 else 76
+            }
+            canvas.save()
+            canvas.clipRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f)
+            canvas.drawRoundRect(RectF(bounds.left - bleed, bounds.top - bleed, bounds.right + bleed, bounds.bottom + bleed), 32f, 32f, blurPaint)
+            canvas.restore()
+            style.cover(canvas, artwork, RectF(bounds.left + 58f, bounds.top + 58f, bounds.right - 58f, bounds.bottom - 58f), if (editorial) 1f else 18f)
+            paint.shader = null
+            paint.color = ColorUtils.setAlphaComponent(if (dark) Color.BLACK else ink, if (dark) 26 else 14)
+            canvas.drawRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f, paint)
+        }
         val titlePaint = style.text(if (story) 72f else 55f, ink, bold = true)
         if (editorial) titlePaint.typeface = Typeface.create("serif", Typeface.BOLD)
-        drawTextBlock(canvas, song.title, 80f, if (story) 1170f else 718f, 920, titlePaint, 2)
-        style.line(canvas, song.artist, 84f, if (story) 1392f else 920f, 912f, style.text(if (story) 36f else 30f, muted))
+        drawTextBlock(canvas, song.title, 80f, if (story) 1192f else 718f, 920, titlePaint, 2)
+        style.line(canvas, song.artist, 84f, if (story) 1410f else 920f, 912f, style.text(if (story) 36f else 30f, muted))
         if (options.message.isNotBlank()) {
             drawTextBlock(canvas, options.message.trim(), 84f, if (story) 1490f else 954f, 912,
                 style.text(if (story) 38f else 26f, ink), if (story) 3 else 2)
@@ -91,11 +113,11 @@ object SongPoster {
             paint.color = ColorUtils.setAlphaComponent(ink, 45)
             paint.strokeWidth = 2f
             canvas.drawLine(84f, 1750f, 996f, 1750f, paint)
-            canvas.drawText("SOUNDTRACK TO MY DAY", 84f, 1820f, label)
-            if (song.durationSec > 0) {
-                val duration = "${song.durationSec / 60}:${(song.durationSec % 60).toString().padStart(2, '0')}"
-                canvas.drawText(duration, 996f - label.measureText(duration), 1820f, label)
-            }
+            paint.color = muted
+            paint.textSize = 25f
+            paint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            val trackLength = if (song.durationSec > 0) " · ${song.durationSec / 60}:${(song.durationSec % 60).toString().padStart(2, '0')}" else ""
+            canvas.drawText(song.artist.take(42) + trackLength, 84f, 1820f, paint)
         }
         bitmap
     }

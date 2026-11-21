@@ -11,7 +11,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun HeaderSurface(modifier: Modifier, shape: Shape) {
-    Box(modifier.clip(shape).background(MiuixTheme.colorScheme.surfaceContainerHigh)
+internal fun HeaderSurface(modifier: Modifier, shape: Shape, isControl: Boolean = false) {
+    Box(modifier.clip(shape).background(if (isControl) MiuixTheme.colorScheme.surfaceContainerHigh else MiuixTheme.colorScheme.surfaceContainer)
         .border(0.5.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape))
 }

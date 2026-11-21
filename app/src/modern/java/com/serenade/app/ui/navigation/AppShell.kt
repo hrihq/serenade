@@ -335,11 +335,15 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             },
                             label = "page",
                         ) { index ->
-                            Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-                                when (Tab.entries.getOrElse(index) { Tab.HOME }) {
+                            val page = Tab.entries.getOrElse(index) { Tab.HOME }
+                            val headerInset = padding.calculateTopPadding()
+                            Box(Modifier.fillMaxSize().padding(top = if (page == Tab.SEARCH) headerInset else 0.dp)) {
+                                when (page) {
                                     Tab.HOME -> HomeScreen(
                                         state = home,
                                         favoritesCount = favorites.size,
+                                        events = events,
+                                        topPadding = headerInset,
                                         onPlaySongs = playSongs,
                                         onPlayFavorites = { if (favorites.isNotEmpty()) engine.playQueue(favorites, 0) },
                                         onOpenPlaylist = { overlay = Overlay.Playlist(it) },
@@ -369,9 +373,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     )
                                     Tab.SOCIAL -> com.serenade.app.ui.features.social.SocialScreen(
                                         store = app.social,
+                                        topPadding = headerInset,
                                         onPlay = { engine.playSong(it) },
                                     )
                                     Tab.LIBRARY -> LibraryScreen(
+                                        topPadding = headerInset,
                                         favorites = favorites,
                                         history = history,
                                         playlists = playlists,

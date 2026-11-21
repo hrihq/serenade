@@ -52,6 +52,7 @@ fun LibraryScreen(
     currentVideoId: String?,
     isPlaying: Boolean,
     bottomPadding: Dp,
+    topPadding: Dp = 0.dp,
     onPlay: (List<Song>, Int) -> Unit,
     onToggleFavorite: (Song) -> Unit,
     onClearHistory: () -> Unit,
@@ -66,7 +67,7 @@ fun LibraryScreen(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 20.dp),
     ) {
         // ── Playlist lokal ──
         item(key = "pl-head") { SectionTitle("Playlist") }

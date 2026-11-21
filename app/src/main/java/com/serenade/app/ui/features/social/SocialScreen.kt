@@ -48,6 +48,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.SocialPerson
@@ -58,7 +59,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 
 @Composable
-fun SocialScreen(store: SocialStore, onPlay: (Song) -> Unit) {
+fun SocialScreen(store: SocialStore, topPadding: Dp = 0.dp, onPlay: (Song) -> Unit) {
     val state by store.state.collectAsState()
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("serenade_social", android.content.Context.MODE_PRIVATE) }
@@ -103,7 +104,7 @@ fun SocialScreen(store: SocialStore, onPlay: (Song) -> Unit) {
             androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
                 primary.copy(alpha = 0.10f), MiuixTheme.colorScheme.background,
             )),
-        ).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 180.dp),
+        ).verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = topPadding + 12.dp, bottom = 180.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

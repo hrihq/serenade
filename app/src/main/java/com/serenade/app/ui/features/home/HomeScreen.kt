@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.InnerTube
+import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.Artwork
@@ -73,50 +74,59 @@ private val MOODS = listOf(
 fun HomeScreen(
     state: HomeUiState,
     favoritesCount: Int,
+    events: List<PlayEvent>,
     onPlaySongs: (List<Song>, Int) -> Unit,
     onPlayFavorites: () -> Unit,
     onOpenPlaylist: (PlaylistRef) -> Unit,
     onRetry: () -> Unit,
     onMood: (String) -> Unit,
     bottomPadding: Dp,
+    topPadding: Dp = 0.dp,
 ) {
-    when {
-        state.loading -> HomeShimmer(bottomPadding)
-        state.error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.padding(32.dp),
-            ) {
-                Text(
-                    "Tidak bisa memuat beranda",
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    state.error,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 13.sp,
-                )
-                Button(
-                    onClick = onRetry,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MiuixTheme.colorScheme.primary,
-                        contentColor = MiuixTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Text("Coba lagi", modifier = Modifier.padding(start = 6.dp), fontSize = 14.sp)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 20.dp),
+    ) {
+        item(key = "greeting") { GreetingHeader() }
+        item(key = "streak") { Box(Modifier.animateItem()) { ListeningStreakCard(events) } }
+
+        if (state.loading) {
+            item(key = "loading") { HomeShimmer() }
+        } else if (state.error != null) {
+            item(key = "error") {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        modifier = Modifier.padding(32.dp),
+                    ) {
+                        Text(
+                            "Tidak bisa memuat beranda",
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            state.error,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                        )
+                        Button(
+                            onClick = onRetry,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MiuixTheme.colorScheme.primary,
+                                contentColor = MiuixTheme.colorScheme.onPrimary,
+                            ),
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Coba lagi", modifier = Modifier.padding(start = 6.dp), fontSize = 14.sp)
+                        }
+                    }
                 }
             }
         }
-        else -> LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
-        ) {
-            item(key = "greeting") { Box(Modifier.animateItem()) { GreetingHeader() } }
+        if (state.loading || state.error != null) return@LazyColumn
 
             // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
             item(key = "artist-shelf") {
@@ -203,7 +213,6 @@ fun HomeScreen(
                     }
                 }
             }
-        }
     }
 }
 
@@ -332,9 +341,9 @@ private fun SongCard(
 }
 
 @Composable
-private fun HomeShimmer(bottomPadding: Dp) {
+private fun HomeShimmer() {
     Column(
-        Modifier.fillMaxSize().padding(bottom = bottomPadding),
+        Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(start = 20.dp, top = 12.dp)) {
             ShimmerBox(Modifier.width(110.dp).height(14.dp), corner = 7.dp)

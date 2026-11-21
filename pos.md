@@ -442,3 +442,11 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Actions **44877708461 SUKSES**, status `completed`, conclusion `success`, sumber aplikasi commit `0565a1ad9eb2d62e553c2a16f5b3018eb48c7907`. Debug modern, release modern R8, release legacy R8 dan upload kedua artifact sukses; durasi job 10 menit 53 detik. URL: https://github.com/hrihq/serenade/actions/runs/44877708461.
 - Kedua artifact diunduh memakai run ID eksplisit tersebut ke `C:\Users\heri\serenade\release-v1.24-ci44877708461\`. Modern `app-modern-release.apk`: **9.590.875 byte**, SHA-256 `a5fcaed0c8508ab262d5cb60e1cef8427ba7e9f0f43c90790073445baf4dfc1b`. Legacy `app-legacy-release.apk`: **9.764.263 byte**, SHA-256 `5dd00d30564d661be779709bec050cecc88bccfc49b2702ace36d987abc0dd0e`.
 - Belum ada pengujian perangkat untuk pratinjau/hasil poster, simpan galeri, share antar-app, navigasi kembali atau kaca di berbagai tema. Build sukses membuktikan kompilasi dan packaging kedua varian. Migration 002 tetap belum diterapkan; release/OTA/situs 1.24 belum dipublikasikan.
+
+## 2026-11-20 — v1.24: kaca header, poster, streak, dan menu
+
+- Koreksi permukaan header modern: lapisan kaca tetap menangkap halaman di belakangnya, dengan gradien transparan bertingkat supaya isi tetap terlihat di balik blur; tombol bulat mendapat permukaan lembut tersendiri. Header kini menumpang di atas halaman Teman, Beranda, dan Koleksi yang bergulir di belakangnya. Cari tetap menaruh kolom pencarian di bawah header.
+- Menu titik tiga memakai popup kustom dengan fade dan scale terarah tanpa overshoot, termasuk animasi tutup.
+- Poster tidak lagi menampilkan label `MUSIC / POSTER` atau `SOUNDTRACK TO MY DAY`. Artwork dibuat lebih dominan dengan bingkai artwork blur yang lembut dan cover pusat; footer menampilkan artis/durasi saja.
+- Beranda menampilkan streak 7 hari yang dihitung dari riwayat lagu selesai, memakai tanggal dan zona waktu perangkat.
+- Kode aplikasi dinaikkan ke versionCode 30; versionName tetap 1.24. Belum build/test lokal atau uji perangkat. CI GitHub Actions perlu dijalankan dan diperiksa sebelum membagikan APK. Belum rilis/OTA.

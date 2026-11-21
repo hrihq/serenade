@@ -336,6 +336,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Tab.HOME -> HomeScreen(
                                         state = home,
                                         favoritesCount = favorites.size,
+                                        events = events,
                                         onPlaySongs = playSongs,
                                         onPlayFavorites = { if (favorites.isNotEmpty()) engine.playQueue(favorites, 0) },
                                         onOpenPlaylist = { overlay = Overlay.Playlist(it) },
