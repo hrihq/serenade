@@ -10,7 +10,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,10 +91,6 @@ fun SettingsScreen(
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
 ) {
-    val eqOn by effects.eqOn.collectAsState()
-    val eqPreset by effects.eqPreset.collectAsState()
-    val eqBands by effects.eqBands.collectAsState()
-    val eqInfo by effects.eqInfo.collectAsState()
     val bassOn by effects.bassOn.collectAsState()
     val bassStrength by effects.bassStrength.collectAsState()
     val virtOn by effects.virtOn.collectAsState()
@@ -283,50 +278,9 @@ fun SettingsScreen(
             }
         }
 
-        // ── Audio: equalizer, bass boost, virtualizer ──
+        // ── Audio: bass boost, virtualizer ──
         SettingsSection(title = "Audio", icon = { Icon(Icons.Rounded.GraphicEq, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp)) {
-                SwitchRow("Equalizer", "Atur nada per frekuensi", eqOn, effects::setEqOn)
-                if (eqOn) {
-                    val info = eqInfo
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        PresetChip("Custom", eqPreset == -1) { effects.setEqPreset(-1) }
-                        info.presetNames.forEachIndexed { i, name ->
-                            PresetChip(name, eqPreset == i) { effects.setEqPreset(i) }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    info.bandFreqsHz.forEachIndexed { b, hz ->
-                        val level = eqBands.getOrElse(b) { 0 }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                if (hz >= 1000) "${hz / 1000}kHz" else "${hz}Hz",
-                                fontSize = 11.5.sp,
-                                color = variant,
-                                modifier = Modifier.width(46.dp),
-                            )
-                            Slider(
-                                value = level.toFloat(),
-                                onValueChange = { effects.setBand(b, it.toInt()) },
-                                valueRange = info.minLevel.toFloat()..info.maxLevel.toFloat(),
-                                colors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary),
-                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                            )
-                            Text(
-                                "${if (level >= 0) "+" else ""}${level / 100}dB",
-                                fontSize = 11.5.sp,
-                                color = variant,
-                                textAlign = TextAlign.End,
-                                modifier = Modifier.width(44.dp),
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
                 SwitchRow("Bass boost", "Perkuat nada rendah", bassOn, effects::setBassOn)
                 if (bassOn) StrengthSlider(bassStrength, effects::setBassStrength)
                 Spacer(Modifier.height(16.dp))
@@ -768,27 +722,6 @@ private fun StrengthSlider(value: Int, onChange: (Int) -> Unit) {
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             textAlign = TextAlign.End,
             modifier = Modifier.width(42.dp),
-        )
-    }
-}
-
-@Composable
-private fun PresetChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(50))
-            .background(
-                if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
-                else MiuixTheme.colorScheme.surfaceContainerHigh,
-            )
-            .pressClickable(onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 7.dp),
-    ) {
-        Text(
-            label,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }

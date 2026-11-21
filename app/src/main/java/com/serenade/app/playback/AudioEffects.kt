@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Equalizer software selalu tersedia untuk PCM; BassBoost / Virtualizer tetap
+ * BassBoost / Virtualizer
  * memakai efek sistem bila ROM menyediakannya.
  *
  * Semua panggilan API efek dibungkus runCatching — sebagian perangkat
@@ -20,35 +20,10 @@ import kotlinx.coroutines.flow.StateFlow
 class AudioEffects(context: Context) {
 
     companion object {
-        private const val TAG = "SerenadeEQ"
+        private const val TAG = "SerenadeAudio"
     }
 
-    data class EqInfo(
-        val bandFreqsHz: List<Int>,
-        val minLevel: Int,
-        val maxLevel: Int,
-        val presetNames: List<String>,
-    )
-
     private val prefs = context.getSharedPreferences("serenade_settings", Context.MODE_PRIVATE)
-
-    val softwareEqualizer = SoftwareEqualizerAudioProcessor()
-
-    private val _eqOn = MutableStateFlow(prefs.getBoolean("eq_on", true))
-    val eqOn: StateFlow<Boolean> = _eqOn
-    private val _eqPreset = MutableStateFlow(prefs.getInt("eq_preset", -1)) // -1 = custom
-    val eqPreset: StateFlow<Int> = _eqPreset
-    private val _eqBands = MutableStateFlow(loadBands())
-    val eqBands: StateFlow<List<Int>> = _eqBands
-    private val _eqInfo = MutableStateFlow(
-        EqInfo(
-            listOf(60, 250, 1000, 4000, 12000),
-            -1200,
-            1200,
-            listOf("Flat", "Bass", "Treble", "Vocal", "Dance"),
-        ),
-    )
-    val eqInfo: StateFlow<EqInfo> = _eqInfo
 
     private val _bassOn = MutableStateFlow(prefs.getBoolean("bass_on", false))
     val bassOn: StateFlow<Boolean> = _bassOn
@@ -71,11 +46,6 @@ class AudioEffects(context: Context) {
     private var virtualizer: Virtualizer? = null
     private var boundSessionId = -1
 
-    init {
-        softwareEqualizer.setEnabled(_eqOn.value)
-        softwareEqualizer.setLevels(_eqBands.value)
-    }
-
     fun attach(player: ExoPlayer) {
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
@@ -97,8 +67,6 @@ class AudioEffects(context: Context) {
         if (boundSessionId == sessionId) return
         release()
         boundSessionId = sessionId
-        softwareEqualizer.setEnabled(_eqOn.value)
-        softwareEqualizer.setLevels(_eqBands.value)
         bassBoost = createEffect(sessionId, "BassBoost") { BassBoost(0, it) }?.apply {
             runCatching {
                 enabled = _bassOn.value
@@ -116,7 +84,7 @@ class AudioEffects(context: Context) {
     /**
      * Coba ikat efek ke audio session player. Bila perangkat menolak (umum di
      * beberapa ROM yang mengunci efek per-session), jatuh ke output mix global
-     * (session 0) supaya equalizer tetap tersedia dan berfungsi.
+     * (session 0) supaya efek tetap tersedia dan berfungsi.
      */
     private fun <T : AudioEffect> createEffect(
         sessionId: Int,
@@ -134,31 +102,6 @@ class AudioEffects(context: Context) {
     }
 
     // ── Setter (persist + terap langsung) ─────────────────────────────────
-
-    fun setEqOn(on: Boolean) {
-        _eqOn.value = on
-        prefs.edit().putBoolean("eq_on", on).apply()
-        softwareEqualizer.setEnabled(on)
-    }
-
-    fun setEqPreset(i: Int) {
-        _eqPreset.value = i
-        prefs.edit().putInt("eq_preset", i).apply()
-        _eqBands.value = presetLevels(i)
-        persistBands()
-        softwareEqualizer.setLevels(_eqBands.value)
-    }
-
-    fun setBand(b: Int, level: Int) {
-        val list = _eqBands.value.toMutableList()
-        if (b !in list.indices) return
-        list[b] = level
-        _eqBands.value = list
-        _eqPreset.value = -1
-        prefs.edit().putInt("eq_preset", -1).apply()
-        persistBands()
-        softwareEqualizer.setLevels(list)
-    }
 
     fun setBassOn(on: Boolean) {
         _bassOn.value = on
@@ -202,20 +145,4 @@ class AudioEffects(context: Context) {
         boundSessionId = -1
     }
 
-    private fun loadBands(): List<Int> =
-        prefs.getString("eq_bands", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
-            .takeIf { it.size == SoftwareEqualizerAudioProcessor.BAND_COUNT }
-            ?: SoftwareEqualizerAudioProcessor.DEFAULT_LEVELS
-
-    private fun presetLevels(index: Int): List<Int> = when (index) {
-        1 -> listOf(650, 400, 0, -150, -250)
-        2 -> listOf(-250, -100, 0, 400, 650)
-        3 -> listOf(-150, 0, 350, 550, 150)
-        4 -> listOf(450, 100, -100, 400, 550)
-        else -> SoftwareEqualizerAudioProcessor.DEFAULT_LEVELS
-    }
-
-    private fun persistBands() {
-        prefs.edit().putString("eq_bands", _eqBands.value.joinToString(",").toString()).apply()
-    }
 }

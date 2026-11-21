@@ -1,6 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer DIHAPUS atas permintaan pengguna pada v1.23; lihat catatan paling akhir.
 Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
@@ -391,3 +392,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Ditambahkan empat tes regresi: buffer kosong pertama, buffer kosong saat EQ mati setelah reset, output tertunda tidak hilang, serta salin audio flat dan akhir stream. Workflow Actions menjalankan unit test modern dan legacy sebelum build release.
 - **Instruksi pengguna: jangan pernah build lokal. Semua build dan pengujian mulai sekarang wajib lewat GitHub Actions.** Jangan menjalankan Gradle/build/test lokal pada sesi berikutnya.
 - Perbaikan ini menargetkan self-copy buffer runtime. `LinkageError` extractor legacy merupakan laporan terpisah; jangan menganggapnya selesai tanpa detail error/tes perangkat.
+
+### v1.23: equalizer dihapus atas permintaan pengguna
+
+- Pengguna memilih "hapus aja" setelah pembahasan error buffer. Keputusan terbaru ini menggantikan rencana mempertahankan equalizer dengan guard buffer kosong.
+- Hapus `SoftwareEqualizerAudioProcessor`, state/preset/band/setter equalizer di `AudioEffects`, dan switch/preset/slider equalizer di Settings. Hapus juga tes khusus processor yang sudah tidak ada dan langkah CI khusus tes tersebut.
+- `PlaybackEngine` kembali memakai `ExoPlayer.Builder(context)` dengan renderer/audio sink bawaan, tanpa pemasangan processor PCM kustom. Bass boost, virtualizer, radio otomatis, dan peralihan halus tetap tersedia.
+- Versi kode dinaikkan menjadi **1.23 / versionCode 27** agar APK penghapusan equalizer dapat dibedakan dari build diagnostik 1.22. Dua flavor modern dan legacy tetap terpisah.
+- Build/pengujian hanya lewat **GitHub Actions**, tidak ada build lokal untuk perubahan penghapusan ini. Periksa CI commit penghapusan sebelum menyatakan APK siap; belum ada rilis OTA/situs untuk 1.23 pada tahap ini.
+- Sesudah memasang APK CI 1.23, verifikasi pemutaran pada perangkat. Penghapusan ini menghilangkan jalur self-copy equalizer; masalah extractor `LinkageError` legacy tetap perlu dicek terpisah bila masih muncul.

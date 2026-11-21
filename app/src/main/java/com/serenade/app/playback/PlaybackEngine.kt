@@ -12,9 +12,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.DefaultAudioSink
-import androidx.media3.exoplayer.DefaultRenderersFactory
-import androidx.media3.exoplayer.audio.AudioSink
 import com.serenade.app.data.InnerTube
 import com.serenade.app.data.LibraryStore
 import com.serenade.app.data.Song
@@ -43,18 +40,7 @@ class PlaybackEngine(
     private val offline: com.serenade.app.data.OfflineStore,
     private val effects: AudioEffects,
 ) {
-    val player: ExoPlayer = ExoPlayer.Builder(context, object : DefaultRenderersFactory(context) {
-        override fun buildAudioSink(
-            context: Context,
-            enableFloatOutput: Boolean,
-            enableAudioTrackPlaybackParams: Boolean,
-        ): AudioSink = DefaultAudioSink.Builder(context)
-            // Keep every decoded format on the PCM processor path, including hi-res files.
-            .setEnableFloatOutput(false)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(effects.softwareEqualizer))
-            .build()
-    })
+    val player: ExoPlayer = ExoPlayer.Builder(context)
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)
