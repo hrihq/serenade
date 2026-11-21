@@ -11,6 +11,7 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.BitmapShader
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -93,7 +94,8 @@ object SongPoster {
                 alpha = if (dark) 110 else 76
             }
             canvas.save()
-            canvas.clipRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f)
+            val clip = Path().apply { addRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f, Path.Direction.CW) }
+            canvas.clipPath(clip)
             canvas.drawRoundRect(RectF(bounds.left - bleed, bounds.top - bleed, bounds.right + bleed, bounds.bottom + bleed), 32f, 32f, blurPaint)
             canvas.restore()
             style.cover(canvas, artwork, RectF(bounds.left + 58f, bounds.top + 58f, bounds.right - 58f, bounds.bottom - 58f), if (editorial) 1f else 18f)
