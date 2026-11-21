@@ -9,7 +9,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
 import com.serenade.app.data.InnerTube
 import com.serenade.app.data.LibraryStore
 import com.serenade.app.data.Song
@@ -31,13 +35,25 @@ import kotlinx.coroutines.launch
  * URL stream di-resolve lazy lewat NewPipeExtractor dan di-prefetch untuk
  * lagu berikutnya supaya transisi mulus.
  */
+@OptIn(UnstableApi::class)
 class PlaybackEngine(
     private val context: Context,
     private val library: LibraryStore,
     private val offline: com.serenade.app.data.OfflineStore,
     private val effects: AudioEffects,
 ) {
-    val player: ExoPlayer = ExoPlayer.Builder(context)
+    val player: ExoPlayer = ExoPlayer.Builder(context, object : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioTrackPlaybackParams: Boolean,
+        ): AudioSink = DefaultAudioSink.Builder(context)
+            // Keep every decoded format on the PCM processor path, including hi-res files.
+            .setEnableFloatOutput(false)
+            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+            .setAudioProcessors(arrayOf(effects.softwareEqualizer))
+            .build()
+    })
         .setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(C.USAGE_MEDIA)

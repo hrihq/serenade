@@ -1,15 +1,52 @@
 package com.serenade.app.ui.features.social
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serenade.app.data.SocialPerson
+import com.serenade.app.data.SocialProfile
 import com.serenade.app.data.SocialStore
 import com.serenade.app.data.Song
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -18,57 +55,198 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun SocialScreen(store: SocialStore, onClose: () -> Unit, onPlay: (Song) -> Unit) {
     val state by store.state.collectAsState()
     var name by remember { mutableStateOf(state.name) }
-    var code by remember { mutableStateOf("") }
-    val clipboard = LocalClipboardManager.current
+    var friendName by remember { mutableStateOf("") }
+    var selectedProfile by remember { mutableStateOf<SocialProfile?>(null) }
     DisposableEffect(store) {
         store.setScreenOpen(true)
         onDispose { store.setScreenOpen(false) }
     }
-    Column(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)
-        .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton(onClick = onClose) { Text("Kembali") }
-        Text("Friend Activity", style = MaterialTheme.typography.headlineMedium, color = MiuixTheme.colorScheme.onSurface)
+    Column(
+        Modifier.fillMaxSize().background(MiuixTheme.colorScheme.background)
+            .statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TextButton(onClick = onClose) {
+            Icon(Icons.Rounded.ArrowBack, null)
+            Spacer(Modifier.width(6.dp))
+            Text("Kembali")
+        }
+        Text("Teman", style = MaterialTheme.typography.headlineMedium, color = MiuixTheme.colorScheme.onSurface)
         if (!store.configured) {
             Text("Layanan komunitas belum aktif. Fitur teman dan ranking akan tersedia setelah layanan Serenade diaktifkan.", color = MiuixTheme.colorScheme.onSurface)
             return@Column
         }
-        Text("Bagikan lagu yang sedang diputar dan ikut ranking mingguan. Lagu lokal tidak dibagikan. Akun ini tersimpan di perangkat; hapus data aplikasi akan membuat identitas baru.", color = MiuixTheme.colorScheme.onSurface)
-        OutlinedTextField(value = name, onValueChange = { name = it.take(32) }, label = { Text("Nama tampilan") }, modifier = Modifier.fillMaxWidth())
+        if (state.enabled) Leaderboard(state.leaders)
+        Text("Bagikan aktivitas musik secara opsional. Profil dan nama Anda terlihat oleh teman yang mengikuti Anda; lagu lokal tetap pribadi.", color = MiuixTheme.colorScheme.onSurface)
+        OutlinedTextField(value = name, onValueChange = { name = it.take(32) }, label = { Text("Nama tampilan") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
         Button(onClick = { store.save(name, !state.enabled) }, enabled = !state.busy && name.trim().length >= 2) {
             Text(if (state.enabled) "Matikan berbagi aktivitas" else "Aktifkan berbagi aktivitas")
         }
         if (state.enabled) {
-            TextButton(onClick = { store.save(name, true) }, enabled = !state.busy) { Text("Simpan nama") }
-            if (state.code.isNotBlank()) {
-                Text("Kode teman: ${state.code}", color = MiuixTheme.colorScheme.onSurface)
-                TextButton(onClick = { clipboard.setText(AnnotatedString(state.code)) }) { Text("Salin kode saya") }
+            TextButton(onClick = { store.save(name, true) }, enabled = !state.busy && name.trim().length >= 2 && name.trim() != state.name) {
+                Text("Simpan profil")
             }
-            OutlinedTextField(value = code, onValueChange = { code = it.take(36) }, label = { Text("Kode teman") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { store.follow(code) }, enabled = !state.busy && code.trim().length == 36) { Text("Ikuti teman") }
-            TextButton(onClick = store::refresh, enabled = !state.busy) { Text("Segarkan") }
-            Text("Sedang didengarkan teman", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
-            Text("Diperbarui sekitar 15 detik. Aktivitas kedaluwarsa otomatis saat teman offline.", color = MiuixTheme.colorScheme.onSurface)
-            if (state.friends.isEmpty()) Text("Belum mengikuti teman. Minta kode teman lalu tambahkan di atas.", color = MiuixTheme.colorScheme.onSurface)
-            state.friends.forEach { friend ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(friend.name, style = MaterialTheme.typography.titleMedium)
-                        val song = friend.song
-                        Text(if (song == null) "Tidak membagikan lagu saat ini" else "${song.title} · ${song.artist}")
-                        if (song != null) TextButton(onClick = { onPlay(song) }) { Text("Putar lagu ini") }
-                        TextButton(onClick = { store.follow(friend.id, remove = true) }, enabled = !state.busy) { Text("Berhenti mengikuti") }
+            ProfileCard(state.name)
+            Text("Cari teman", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
+            Text("Masukkan nama tampilan teman, pilih profil yang cocok, lalu ikuti.", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = friendName,
+                    onValueChange = { friendName = it.take(32); store.searchProfiles(friendName) },
+                    label = { Text("Nama teman") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+            }
+            if (state.searching) LinearProgressIndicator(Modifier.fillMaxWidth())
+            state.search.forEach { profile ->
+                Card(onClick = { selectedProfile = profile }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MiuixTheme.colorScheme.surfaceContainer)) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        InitialAvatar(profile.name, Color(0xFF94B6A0))
+                        Spacer(Modifier.width(12.dp))
+                        Text(profile.name, Modifier.weight(1f), color = MiuixTheme.colorScheme.onSurface)
+                        Text("Lihat profil", color = MiuixTheme.colorScheme.primary)
                     }
                 }
             }
-            Text("Top pendengar minggu ini", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
-            Text("Peringkat berdasarkan menit dengar sejak Senin 00.00 UTC saat berbagi aktif dan online.", color = MiuixTheme.colorScheme.onSurface)
-            if (state.leaders.isEmpty()) Text("Belum ada pendengar di ranking minggu ini.", color = MiuixTheme.colorScheme.onSurface)
-            state.leaders.forEachIndexed { i, person ->
-                Text("${i + 1}. ${person.name} · ${person.seconds / 60} menit", color = MiuixTheme.colorScheme.onSurface)
+            if (state.hasSearched && state.search.isEmpty()) {
+                Text("Profil tidak ditemukan. Pastikan nama benar dan teman mengaktifkan berbagi.", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            }
+            Text("Sedang didengarkan teman", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
+            Text("Diperbarui otomatis setiap 3 menit. Aktivitas kedaluwarsa saat teman offline.", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            if (state.friends.isEmpty()) Text("Belum mengikuti teman. Cari nama teman di atas untuk mulai.", color = MiuixTheme.colorScheme.onSurface)
+            state.friends.forEach { friend ->
+                Card(onClick = { selectedProfile = SocialProfile(friend.id, friend.name) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MiuixTheme.colorScheme.surfaceContainer)) {
+                    Column(Modifier.padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            InitialAvatar(friend.name, MiuixTheme.colorScheme.primary)
+                            Spacer(Modifier.width(12.dp))
+                            Text(friend.name, style = MaterialTheme.typography.titleMedium, color = MiuixTheme.colorScheme.onSurface)
+                        }
+                        val song = friend.song
+                        Text(if (song == null) "Tidak membagikan lagu saat ini" else "${song.title} · ${song.artist}", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                }
+            }
+            TextButton(onClick = store::refresh, enabled = !state.busy) { Text("Segarkan") }
+        }
+        if (state.busy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(22.dp))
+        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+    selectedProfile?.let { profile ->
+        val followed = state.friends.firstOrNull { it.id == profile.id }
+        AlertDialog(
+            onDismissRequest = { selectedProfile = null },
+            icon = { InitialAvatar(profile.name, MiuixTheme.colorScheme.primary, 52.dp) },
+            title = { Text(followed?.name ?: profile.name) },
+            text = {
+                val song = followed?.song
+                if (song != null) {
+                    Column {
+                        Text("${song.title} · ${song.artist}")
+                        TextButton(onClick = { onPlay(song); selectedProfile = null }) { Text("Putar lagu") }
+                    }
+                } else if (followed != null) Text("Tidak membagikan lagu saat ini")
+            },
+            confirmButton = {
+                TextButton(enabled = !state.busy, onClick = {
+                    store.follow(profile.id, remove = followed != null)
+                    selectedProfile = null
+                    if (followed == null) friendName = ""
+                }) { Text(if (followed == null) "Ikuti" else "Berhenti mengikuti") }
+            },
+            dismissButton = { TextButton(onClick = { selectedProfile = null }) { Text("Tutup") } },
+        )
+    }
+}
+
+@Composable
+private fun ProfileCard(name: String) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MiuixTheme.colorScheme.surfaceContainerHigh)) {
+        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            InitialAvatar(name, MiuixTheme.colorScheme.primary, 48.dp)
+            Spacer(Modifier.width(14.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("PROFIL ANDA", style = MaterialTheme.typography.labelLarge, color = MiuixTheme.colorScheme.primary)
+                Text(name, style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
+                Text("Bisa ditemukan lewat nama", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
         }
-        if (state.busy) CircularProgressIndicator()
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+private fun Leaderboard(leaders: List<SocialPerson>) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = MiuixTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Star, null, tint = MiuixTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Top pendengar", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
+                    Text("Minggu ini · reset Senin", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+                Text("MINGGUAN", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.primary)
+            }
+            if (leaders.isEmpty()) {
+                Text("Belum ada pendengar di ranking minggu ini.", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            } else {
+                val podiumOrder = listOf(1, 0, 2).filter { it < leaders.size }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                    podiumOrder.forEach { index ->
+                        val person = leaders[index]
+                        val rank = index + 1
+                        val accent = when (rank) {
+                            1 -> Color(0xFFE0B64F)
+                            2 -> Color(0xFF9BA9B8)
+                            else -> Color(0xFFC9815C)
+                        }
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(19.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainer)
+                                .padding(horizontal = 7.dp, vertical = if (rank == 1) 14.dp else 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text("#$rank", color = accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            InitialAvatar(person.name, accent, if (rank == 1) 42.dp else 36.dp)
+                            Text(person.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurface)
+                            Text("${person.seconds / 60} mnt", fontSize = 11.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
+                    }
+                }
+                leaders.drop(3).take(7).forEachIndexed { offset, person ->
+                    val rank = offset + 4
+                    val maxSeconds = leaders.first().seconds.coerceAtLeast(1)
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("$rank", Modifier.width(24.dp), fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            InitialAvatar(person.name, MiuixTheme.colorScheme.primary, 30.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Text(person.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 13.sp, color = MiuixTheme.colorScheme.onSurface)
+                            Text("${person.seconds / 60}m", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
+                        LinearProgressIndicator(
+                            progress = { (person.seconds.toFloat() / maxSeconds).coerceIn(0f, 1f) },
+                            modifier = Modifier.fillMaxWidth().padding(start = 34.dp),
+                            color = MiuixTheme.colorScheme.primary,
+                            trackColor = MiuixTheme.colorScheme.surfaceContainer,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun InitialAvatar(name: String, color: Color, size: androidx.compose.ui.unit.Dp = 38.dp) {
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(size).clip(CircleShape).background(color.copy(alpha = 0.2f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?", fontWeight = FontWeight.Bold, color = color)
     }
 }

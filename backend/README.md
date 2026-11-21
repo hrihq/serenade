@@ -7,6 +7,9 @@ does not contain a deployed backend. Review current hosting quotas/pricing befor
 
 ## Activate
 
+For an existing deployment, run `migrations/001_social_find_profiles.sql` in the
+Supabase SQL editor to enable display-name search. Existing profiles and follows are preserved.
+
 1. Create a Supabase project in https://supabase.com/dashboard.
 2. Enable anonymous sign-ins in Authentication settings. The app calls `/auth/v1/signup`
    without an email/password. Apply suitable authentication rate limits for launch.
@@ -18,8 +21,10 @@ does not contain a deployed backend. Review current hosting quotas/pricing befor
    `SERENADE_SOCIAL_KEY`. The build workflow forwards these to Gradle for both flavors.
    For local builds, set the same names in user Gradle properties or use `-P` arguments.
 6. Build `:app:assembleLegacyRelease :app:assembleModernRelease` with JDK 17 and Android SDK.
-   Open **Teman**, enter a display name, and enable sharing on two devices. Copy one
-   device's friend code into the other device to follow it.
+   Open **Teman**, enter a display name, and enable sharing. Use **Cari teman** to find
+   another opted-in profile by name, then tap **Ikuti**. The profile name is visible to
+   users who follow it and in the weekly leaderboard; friend codes are no longer needed
+   for the normal follow flow.
 
 Without configuration, Teman shows that the service is not active. There are no fake
 friends, fabricated rankings, or local statistics presented as online activity.
@@ -29,8 +34,9 @@ friends, fabricated rankings, or local statistics presented as online activity.
 - Sharing is opt-in. Disabling it clears current activity immediately on the server
   after the request succeeds, hides the profile from the public ranking, and stops sync.
   Followed users can still see the profile's display name, but not its song.
-- Following uses an unguessable UUID code; it is one-way, not a mutual friend request.
-  Share your code with people allowed to follow you. Limit: 100 followed accounts.
+- Following uses the display-name search and is one-way, not a mutual friend request.
+  Names are not unique, so choose the matching profile from the results. The server still
+  keeps an internal code for the selected profile and limits each device to 100 follows.
 - Activity updates approximately every 15 seconds while playing or viewing the screen.
   It expires after 45 seconds without a heartbeat. Idle, closed screens stop polling.
   This is periodic live refresh, not a WebSocket subscription.
@@ -50,7 +56,8 @@ This workspace has no JDK or Android device, so APK compilation and end-to-end c
 testing must run after provisioning. Check both release flavors, including Android 10/12:
 
 1. No config: Teman opens without crashes; normal playback stays available.
-2. Two devices: opt in, copy/follow code, play a remote song, observe it within 15–30 sec,
+2. Two devices: opt in, search by display name, open the result and follow the profile,
+   then play a remote song and observe it within 15–30 sec,
    tap play, stop following, and verify the feed is removed.
 3. Pause/buffering: no new listening credit; after app termination, activity expires.
 4. Private mode: current song and public ranking entry disappear. Local song URI/title

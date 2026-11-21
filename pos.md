@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: v1.12 (2026-11-19).
+Terakhir diperbarui: 2026-11-20. Lihat catatan pengerjaan v1.20 di akhir file.
 
 ## Identitas
 
@@ -336,3 +336,20 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Jebakan yang pernah mematikan seluruh JS: blok CSS ikut ter-insent ke dalam `<script>`
   (Python `str.replace` tanpa batas jumlah mengganti SEMUA kemunculan komentar penanda).
   Setelah mengedit HTML dengan skrip, selalu cek `new Function(script)` di browser.
+
+## Pengerjaan equalizer dan Teman (2026-11-20)
+
+- Pekerjaan lokal berlanjut dari 4193d98. Splash aplikasi dihapus, dan layar Teman sedang disempurnakan untuk pencarian nama dan profil.
+- Equalizer aplikasi dipasang di jalur PCM untuk varian modern dan legacy. Sedang memeriksa kompatibilitas Media3 dan menyiapkan build.
+- Animasi layar Teman sekarang naik dari bawah. Leaderboard berada di atas daftar dan pencarian membuka profil yang dapat diikuti.
+- Uji PostgreSQL untuk migrasi pencarian lulus. Supabase aktif masih mengembalikan HTTP 404 untuk RPC baru dan memerlukan migrasi `backend/migrations/001_social_find_profiles.sql`.
+- Build Gradle dan lint rilis kedua varian lulus. Kedua APK memiliki tanda tangan valid dan tersimpan di `app/build/outputs/apk/`. Modern membutuhkan API 33, legacy API 29. Pengujian langsung di HP masih diperlukan.
+
+## v1.21 (rilis)
+
+- **Equalizer software tersedia di semua perangkat**: pemrosesan PCM 5-band terpasang langsung ke audio sink Media3, dengan fallback perangkat untuk bass boost dan virtualizer.
+- **Teman berbasis pencarian nama**: cari profil yang berbagi aktivitas, buka profil, lalu ikuti tanpa perlu bertukar kode. Leaderboard mingguan tampil di atas daftar teman.
+- **Animasi Teman diperbaiki**: layar Teman masuk dari kanan, bukan dari kiri atas.
+- **Splash dihapus**: aplikasi langsung membuka layar utama tanpa animasi splash khusus.
+- **Aktivitas sosial diperbarui tiap 3 menit** selama layar Teman terbuka atau musik aktif.
+- Build modern (Android 13+) dan legacy (Android 10–12) melalui GitHub Actions; rilis situs memakai asset `serenade-modern.apk` dan `serenade-legacy.apk` untuk OTA.

@@ -15,10 +15,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 data class SocialPerson(val id: String, val name: String, val song: Song?, val seconds: Long)
+data class SocialProfile(val id: String, val name: String)
 data class SocialState(
     val enabled: Boolean = false, val busy: Boolean = false, val name: String = "",
     val code: String = "", val friends: List<SocialPerson> = emptyList(),
-    val leaders: List<SocialPerson> = emptyList(), val error: String? = null,
+    val leaders: List<SocialPerson> = emptyList(), val search: List<SocialProfile> = emptyList(),
+    val hasSearched: Boolean = false, val searching: Boolean = false,
+    val error: String? = null,
 )
 
 /** Anonymous device account; no service-role credential is ever shipped in the APK. */
@@ -36,6 +39,7 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
     private var screenOpen = false
     private var elapsedListening = 0L
     private var publishedPlaying = false
+    private var searchJob: Job? = null
 
     init {
         scope.launch {
@@ -47,7 +51,7 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                 if (engine.isPlaying.value && mutable.value.enabled) elapsedListening += (now - last).coerceIn(0, 1500)
                 last = now
                 if (configured && mutable.value.enabled &&
-                    (engine.isPlaying.value || screenOpen || publishedPlaying) && now - lastSync >= 15_000) {
+                    (engine.isPlaying.value || screenOpen || publishedPlaying) && now - lastSync >= 180_000) {
                     sync()
                     lastSync = SystemClock.elapsedRealtime()
                 }
@@ -56,8 +60,40 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
         }
     }
 
-    fun setScreenOpen(open: Boolean) { screenOpen = open; if (open && mutable.value.enabled) refresh() }
+    fun setScreenOpen(open: Boolean) {
+        screenOpen = open
+        if (open && mutable.value.enabled) refresh()
+        if (!open) searchProfiles("")
+    }
     fun refresh() { scope.launch { sync() } }
+
+    fun searchProfiles(name: String) {
+        searchJob?.cancel()
+        val query = name.trim()
+        val valid = configured && mutable.value.enabled && query.length in 2..32
+        mutable.value = mutable.value.copy(search = emptyList(), hasSearched = false, searching = valid)
+        if (!valid) return
+        searchJob = scope.launch {
+            delay(350)
+            lock.withLock {
+                try {
+                    val result = rpc("social_find_profiles", JSONObject().put("query", query)) as JSONObject
+                    ensureActive()
+                    val profiles = result.optJSONArray("profiles") ?: JSONArray()
+                    mutable.value = mutable.value.copy(
+                        search = (0 until profiles.length()).map { i ->
+                            val profile = profiles.getJSONObject(i)
+                            SocialProfile(profile.getString("code"), profile.getString("name"))
+                        },
+                        hasSearched = true, searching = false, error = null,
+                    )
+                } catch (e: CancellationException) { throw e
+                } catch (e: Exception) {
+                    mutable.value = mutable.value.copy(error = e.message, searching = false)
+                }
+            }
+        }
+    }
 
     fun save(name: String, enabled: Boolean) {
         if (!configured || mutable.value.busy) return
@@ -69,9 +105,12 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                     rpc("social_profile", JSONObject().put("display_name", name.trim()).put("sharing", enabled))
                     prefs.edit().putString("name", name.trim()).putBoolean("enabled", enabled).apply()
                     mutable.value = mutable.value.copy(name = name.trim(), enabled = enabled)
-                    elapsedListening = 0
-                    if (!enabled) publishedPlaying = false
-                    if (!enabled) mutable.value = mutable.value.copy(friends = emptyList(), leaders = emptyList())
+                    if (!enabled) {
+                        elapsedListening = 0
+                        publishedPlaying = false
+                        searchProfiles("")
+                        mutable.value = mutable.value.copy(friends = emptyList(), leaders = emptyList())
+                    }
                 } catch (e: CancellationException) { throw e
                 } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message)
                 } finally { mutable.value = mutable.value.copy(busy = false) }
@@ -82,15 +121,17 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
 
     fun follow(code: String, remove: Boolean = false) {
         scope.launch {
+            var succeeded = false
             lock.withLock {
                 try {
                     mutable.value = mutable.value.copy(busy = true, error = null)
                     rpc("social_follow", JSONObject().put("friend_code", code.trim()).put("remove_friend", remove))
+                    succeeded = true
                 } catch (e: CancellationException) { throw e
                 } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message)
                 } finally { mutable.value = mutable.value.copy(busy = false) }
             }
-            sync()
+            if (succeeded) sync()
         }
     }
 

@@ -11,13 +11,11 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.serenade.app.ui.SplashScreen
 import com.serenade.app.ui.features.onboarding.OnboardingScreen
 import com.serenade.app.ui.navigation.AppShell
 import com.serenade.app.ui.theme.LiquidTheme
@@ -33,11 +31,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val dark = themeState.dark ?: isSystemInDarkTheme()
-            var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
 
             // Edge-to-edge mengikuti tema aplikasi (bukan sistem) agar status bar tidak gelap saat light theme di OS dark.
             SideEffect {
-                val style = if (dark || showSplash) {
+                val style = if (dark) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -45,7 +42,8 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
-            var onboarded by rememberSaveable { mutableStateOf(prefs.getBoolean("onboarded", false)) }
+            // Onboarding lama tidak lagi menahan pengguna; app langsung siap dipakai.
+            var onboarded by rememberSaveable { mutableStateOf(true) }
 
             LiquidTheme(accentColor = themeState.accent, darkTheme = themeState.dark) {
                 Box(Modifier.fillMaxSize().background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.background)) {
@@ -56,7 +54,6 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                     else AppShell(app = app, themeState = themeState)
-                    if (showSplash) SplashScreen(onFinished = { showSplash = false })
                 }
             }
         }

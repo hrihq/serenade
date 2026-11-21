@@ -289,49 +289,40 @@ fun SettingsScreen(
                 SwitchRow("Equalizer", "Atur nada per frekuensi", eqOn, effects::setEqOn)
                 if (eqOn) {
                     val info = eqInfo
-                    if (info == null) {
-                        Text(
-                            "Equalizer tidak tersedia di perangkat ini.",
-                            fontSize = 12.sp,
-                            color = variant,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                    } else {
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            PresetChip("Custom", eqPreset == -1) { effects.setEqPreset(-1) }
-                            info.presetNames.forEachIndexed { i, name ->
-                                PresetChip(name, eqPreset == i) { effects.setEqPreset(i) }
-                            }
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PresetChip("Custom", eqPreset == -1) { effects.setEqPreset(-1) }
+                        info.presetNames.forEachIndexed { i, name ->
+                            PresetChip(name, eqPreset == i) { effects.setEqPreset(i) }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        info.bandFreqsHz.forEachIndexed { b, hz ->
-                            val level = eqBands.getOrElse(b) { 0 }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (hz >= 1000) "${hz / 1000}kHz" else "${hz}Hz",
-                                    fontSize = 11.5.sp,
-                                    color = variant,
-                                    modifier = Modifier.width(46.dp),
-                                )
-                                Slider(
-                                    value = level.toFloat(),
-                                    onValueChange = { effects.setBand(b, it.toInt()) },
-                                    valueRange = info.minLevel.toFloat()..info.maxLevel.toFloat(),
-                                    colors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary),
-                                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                                )
-                                Text(
-                                    "${if (level >= 0) "+" else ""}${level / 100}dB",
-                                    fontSize = 11.5.sp,
-                                    color = variant,
-                                    textAlign = TextAlign.End,
-                                    modifier = Modifier.width(44.dp),
-                                )
-                            }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    info.bandFreqsHz.forEachIndexed { b, hz ->
+                        val level = eqBands.getOrElse(b) { 0 }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (hz >= 1000) "${hz / 1000}kHz" else "${hz}Hz",
+                                fontSize = 11.5.sp,
+                                color = variant,
+                                modifier = Modifier.width(46.dp),
+                            )
+                            Slider(
+                                value = level.toFloat(),
+                                onValueChange = { effects.setBand(b, it.toInt()) },
+                                valueRange = info.minLevel.toFloat()..info.maxLevel.toFloat(),
+                                colors = SliderDefaults.colors(thumbColor = primary, activeTrackColor = primary),
+                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                            )
+                            Text(
+                                "${if (level >= 0) "+" else ""}${level / 100}dB",
+                                fontSize = 11.5.sp,
+                                color = variant,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.width(44.dp),
+                            )
                         }
                     }
                 }

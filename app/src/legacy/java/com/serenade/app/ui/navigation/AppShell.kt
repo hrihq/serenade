@@ -735,7 +735,12 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             )
         }
 
-        AnimatedVisibility(visible = overlay is Overlay.Social) {
+        AnimatedVisibility(
+            visible = overlay is Overlay.Social,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(220)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it },
+            exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { it / 12 },
+        ) {
             com.serenade.app.ui.features.social.SocialScreen(
                 store = app.social,
                 onClose = { overlay = null },
