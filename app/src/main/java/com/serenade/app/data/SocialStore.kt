@@ -190,9 +190,12 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val status = conn.responseCode
             val text = (if (status < 400) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
-            if (status >= 400) throw IllegalStateException(when (status) {
-                401 -> "Sesi kedaluwarsa. Coba lagi atau periksa konfigurasi layanan."
-                429 -> "Terlalu banyak permintaan. Coba lagi nanti."
+            if (status >= 400) throw IllegalStateException(when {
+                status == 404 && path.contains("/rpc/social_find_profiles") ->
+                    "Pencarian nama belum aktif di server. Jalankan backend/migrations/001_social_find_profiles.sql di Supabase SQL Editor."
+                status == 404 -> "Endpoint layanan tidak ditemukan (HTTP 404). Periksa URL Supabase yang dipakai build aplikasi."
+                status == 401 -> "Sesi kedaluwarsa. Coba lagi atau periksa konfigurasi layanan."
+                status == 429 -> "Terlalu banyak permintaan. Coba lagi nanti."
                 else -> "Aktivitas belum tersinkron (HTTP $status). Periksa koneksi dan pengaturan layanan."
             })
             return if (text.startsWith("{")) JSONObject(text) else JSONObject()

@@ -353,3 +353,10 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **Splash dihapus**: aplikasi langsung membuka layar utama tanpa animasi splash khusus.
 - **Aktivitas sosial diperbarui tiap 3 menit** selama layar Teman terbuka atau musik aktif.
 - Build modern (Android 13+) dan legacy (Android 10–12) melalui GitHub Actions; rilis situs memakai asset `serenade-modern.apk` dan `serenade-legacy.apk` untuk OTA.
+
+## Perbaikan layanan Teman (2026-11-21)
+
+- HTTP 404 saat pencarian nama berarti RPC `social_find_profiles` belum tersedia pada proyek Supabase yang dipakai APK (atau URL project build salah). Untuk project `vacfjpzztfghnrmoexdv`, jalankan `backend/migrations/001_social_find_profiles.sql` melalui Supabase SQL Editor; migration ini menambahkan RPC pencarian tanpa menghapus data.
+- `SocialStore` kini memberi pesan khusus untuk HTTP 404 RPC pencarian dan URL layanan, agar masalah backend tidak dilaporkan sebagai koneksi umum.
+- Setelah SQL dijalankan, tutup dan buka lagi layar Teman lalu coba cari nama. Perubahan pesan APK membutuhkan build/release baru.
+- Perbaikan diagnostik 404 RPC dikemas sebagai v1.22 (versionCode 26); release asset OTA mengikuti setelah CI sukses.
