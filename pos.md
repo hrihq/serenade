@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Terakhir diperbarui: 2026-11-20. Lihat catatan pengerjaan v1.20 di akhir file.
+Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
 
@@ -370,5 +370,24 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Laporan perangkat: `ERROR_CODE_FAILED_RUNTIME_CHECK`. Penyebab belum terkonfirmasi; belum ada logcat atau perangkat ADB yang terhubung. Jangan menyimpulkan bahwa equalizer adalah penyebab hanya dari kode error ini.
 - Saat mulai investigasi sudah ada perubahan lokal di `SoftwareEqualizerAudioProcessor.kt` (enabled default dan guard format) serta penambahan pesan cause di `PlaybackEngine.kt`; perubahan tersebut dipertahankan.
 - Diagnostik `onPlayerError` dilengkapi: logcat tag `SerenadePlayback` mencatat exception lengkap; UI menampilkan jenis exception dan, khusus runtime check, lokasi stack teratas walaupun exception tidak punya pesan. Tidak mengubah aturan antrean atau melompati lagu otomatis.
-- Untuk melanjutkan: minta versi APK, apakah semua lagu terdampak, dan teks error lengkap dalam kurung atau logcat `SerenadePlayback`/`ExoPlayerImplInternal`. Build diagnostik lokal tidak berarti masalah perangkat sudah diperbaiki.
+- Untuk melanjutkan: pengguna sudah mengonfirmasi SEMUA lagu terdampak. Minta versi APK/Android dan teks error lengkap dari APK diagnostik, atau logcat `StreamResolver`/`SerenadePlayback`/`ExoPlayerImplInternal`. Build sukses tidak berarti masalah perangkat sudah diperbaiki.
 - Laporan lanjutan: semua lagu terdampak; pada legacy muncul "Pengambil stream tidak kompatibel dengan perangkat ini". Pesan itu berasal dari catch `LinkageError` di `StreamResolver`, bukan diagnosis jenis API yang hilang. Wrapper kini menyertakan nama exception dan pesan asli; batas tampilan error resolve dinaikkan dari 80 menjadi 240 karakter agar nama kelas/method tidak terpotong. Penyebab spesifik masih memerlukan detail dari APK diagnostik.
+
+### Status build dan langkah berikutnya
+
+- Pengguna meminta build **via GitHub Actions**. Tetap buat dua APK terpisah; jangan menganggap APK lokal sebagai hasil Actions.
+- Commit `4532460`: guard format equalizer dan diagnostik runtime playback. Actions **44868917276 SUKSES**, terverifikasi saat pembaruan catatan ini: https://github.com/hrihq/serenade/actions/runs/44868917276.
+- Commit terbaru kode `0d4aec2`: tampilkan detail `LinkageError` extractor pada legacy dan perpanjang pesan resolve. Actions **44869757234 MASIH BERJALAN** saat diperiksa: debug modern sukses, release modern sedang dibangun, release legacy serta upload artifact belum berjalan. Periksa ulang sebelum menyatakan selesai: https://github.com/hrihq/serenade/actions/runs/44869757234.
+- Build lokal kedua release sebelum commit `0d4aec2` sukses, dan tanda tangan kedua APK valid. Validasi ini TIDAK mencakup perubahan detail extractor di commit tersebut.
+- Versi kode tetap **1.22 / versionCode 26**. Pada sesi ini belum membuat GitHub Release atau memperbarui asset OTA/situs. Sukses CI tidak sama dengan rilis OTA.
+- Setelah Actions terbaru sukses, gunakan artifact `serenade-legacy-apk` dari run ID **44869757234**, pasang di perangkat terdampak, lalu minta teks error lengkap (misalnya `NoSuchMethodError`/`NoClassDefFoundError` beserta nama API). Jangan mengambil artifact run lama untuk menguji diagnostik extractor terbaru.
+- Akar masalah legacy dan `ERROR_CODE_FAILED_RUNTIME_CHECK` belum terkonfirmasi; jangan menganggap keduanya pasti satu penyebab atau menyatakan playback sudah diperbaiki tanpa uji perangkat.
+
+### Penyebab runtime ditemukan dari APK CI
+
+- Laporan terbaru pengguna: `ERROR_CODE_FAILED_RUNTIME_CHECK (IllegalArgumentException: The source buffer is this buffer ...)` dari APK CI terbaru.
+- Penyebab di equalizer: sebelum alokasi pertama, buffer output `BaseAudioProcessor` sama dengan `AudioProcessor.EMPTY_BUFFER`. Media3 dapat mengirim buffer kosong ketika polling/drain; cabang flat/nonaktif menjalankan `output.put(input)` ke objek yang sama, sehingga melempar exception tersebut walaupun panjangnya nol.
+- Perbaikan: `queueInput` langsung kembali untuk input kosong, sebelum memanggil `replaceOutputBuffer`. Ini juga mempertahankan output yang masih menunggu dibaca. Equalizer dan pemrosesan input berisi audio tetap aktif.
+- Ditambahkan empat tes regresi: buffer kosong pertama, buffer kosong saat EQ mati setelah reset, output tertunda tidak hilang, serta salin audio flat dan akhir stream. Workflow Actions menjalankan unit test modern dan legacy sebelum build release.
+- **Instruksi pengguna: jangan pernah build lokal. Semua build dan pengujian mulai sekarang wajib lewat GitHub Actions.** Jangan menjalankan Gradle/build/test lokal pada sesi berikutnya.
+- Perbaikan ini menargetkan self-copy buffer runtime. `LinkageError` extractor legacy merupakan laporan terpisah; jangan menganggapnya selesai tanpa detail error/tes perangkat.

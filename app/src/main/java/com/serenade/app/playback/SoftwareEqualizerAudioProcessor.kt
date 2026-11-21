@@ -36,6 +36,10 @@ class SoftwareEqualizerAudioProcessor : BaseAudioProcessor() {
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {
+        // Media3 also queues EMPTY_BUFFER while polling/draining the pipeline.
+        // Before the first allocation it is also BaseAudioProcessor's output buffer;
+        // put(inputBuffer) would then attempt to copy the buffer to itself.
+        if (!inputBuffer.hasRemaining()) return
         val bytes = inputBuffer.remaining()
         val output = replaceOutputBuffer(bytes)
         val input = inputBuffer.order(java.nio.ByteOrder.nativeOrder())

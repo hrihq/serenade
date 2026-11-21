@@ -50,6 +50,9 @@ jobs:
       - name: Build debug APK (modern)
         run: ./gradlew :app:assembleModernDebug --stacktrace
 
+      - name: Test equalizer buffer handling (modern and legacy)
+        run: ./gradlew :app:testModernDebugUnitTest :app:testLegacyDebugUnitTest --stacktrace
+
       - name: Build release APK modern (Android 13+, R8)
         run: ./gradlew :app:assembleModernRelease --stacktrace
 
