@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Update 1.24 kini menambah header semua tab dan editor poster lagu (versionCode 29); build untuk perubahan ini belum dijalankan. Build sukses 44874885993 hanya mencakup kode sebelumnya. Migration 002 belum diterapkan di server. Lihat catatan paling akhir.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Update 1.24 kini menambah header semua tab dan editor poster lagu (versionCode 29); Actions 44877708461 SUKSES untuk kedua APK, sudah diunduh. Migration 002 belum diterapkan di server. Belum diuji di HP atau dirilis lewat OTA. Lihat catatan paling akhir.
 Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
@@ -9,7 +9,7 @@ Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 28**, build Actions sukses tetapi belum dirilis; lihat catatan terakhir.
+- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 29**, build Actions sukses tetapi belum dirilis; lihat catatan terakhir.
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -439,3 +439,6 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - `SongPoster.kt` merender artwork, judul/artis dan pesan ke PNG, menyimpan ke Pictures/Serenade melalui MediaStore Android 10+ tanpa izin storage tambahan, atau membagikan lewat FileProvider dengan file unik. Tombol ekspor menunggu render sesuai pilihan terbaru; kegagalan render/simpan/bagikan ditampilkan ke pengguna.
 - Share lagu cepat dan share recap tetap tersedia. Tidak ada perubahan backend pada tambahan ini; migration 002 untuk nama unik dan ranking permanen masih wajib diterapkan sebelum verifikasi fitur Teman di server.
 - Validasi tambahan ini: tinjauan kode dan `git diff --check`; build hanya melalui GitHub Actions. Belum diuji di HP dan belum membuat release/OTA/situs 1.24.
+- Actions **44877708461 SUKSES**, status `completed`, conclusion `success`, sumber aplikasi commit `0565a1ad9eb2d62e553c2a16f5b3018eb48c7907`. Debug modern, release modern R8, release legacy R8 dan upload kedua artifact sukses; durasi job 10 menit 53 detik. URL: https://github.com/hrihq/serenade/actions/runs/44877708461.
+- Kedua artifact diunduh memakai run ID eksplisit tersebut ke `C:\Users\heri\serenade\release-v1.24-ci44877708461\`. Modern `app-modern-release.apk`: **9.590.875 byte**, SHA-256 `a5fcaed0c8508ab262d5cb60e1cef8427ba7e9f0f43c90790073445baf4dfc1b`. Legacy `app-legacy-release.apk`: **9.764.263 byte**, SHA-256 `5dd00d30564d661be779709bec050cecc88bccfc49b2702ace36d987abc0dd0e`.
+- Belum ada pengujian perangkat untuk pratinjau/hasil poster, simpan galeri, share antar-app, navigasi kembali atau kaca di berbagai tema. Build sukses membuktikan kompilasi dan packaging kedua varian. Migration 002 tetap belum diterapkan; release/OTA/situs 1.24 belum dipublikasikan.
