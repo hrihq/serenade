@@ -360,3 +360,7 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - `SocialStore` kini memberi pesan khusus untuk HTTP 404 RPC pencarian dan URL layanan, agar masalah backend tidak dilaporkan sebagai koneksi umum.
 - Setelah SQL dijalankan, tutup dan buka lagi layar Teman lalu coba cari nama. Perubahan pesan APK membutuhkan build/release baru.
 - Perbaikan diagnostik 404 RPC dikemas sebagai v1.22 (versionCode 26); release asset OTA mengikuti setelah CI sukses.
+- Mengikuti referensi UI Teman: leaderboard dan aktivitas di beranda, kolom pencarian teman, serta kartu profil dengan banner/avatar dari galeri. Banner dan avatar disimpan lokal di `filesDir/social-profile` dan tidak diunggah.
+- PlaybackEngine tidak lagi otomatis melompat ke lagu selanjutnya saat resolve stream atau player error; lagu yang dipilih tetap aktif dengan pesan error agar pengguna bisa mencoba ulang atau memilih lagu lain.
+- v1.22 CI sebelumnya dibatalkan sesuai instruksi pengguna; perubahan UI Teman dan playback ini belum dirilis.
+- Avatar dan banner profil yang dipilih dari galeri disimpan lokal di `filesDir/social-profile`; keduanya tidak dikirim ke backend. Overlay Teman memakai transisi horizontal dan kartu profil mengikuti referensi yang diberikan.

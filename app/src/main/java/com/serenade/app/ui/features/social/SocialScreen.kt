@@ -1,6 +1,9 @@
 package com.serenade.app.ui.features.social
 
 import androidx.compose.foundation.background
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +45,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -50,13 +58,28 @@ import com.serenade.app.data.SocialProfile
 import com.serenade.app.data.SocialStore
 import com.serenade.app.data.Song
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.io.File
 
 @Composable
 fun SocialScreen(store: SocialStore, onClose: () -> Unit, onPlay: (Song) -> Unit) {
     val state by store.state.collectAsState()
+    val context = LocalContext.current
+    val prefs = remember(context) { context.getSharedPreferences("serenade_social", android.content.Context.MODE_PRIVATE) }
     var name by remember { mutableStateOf(state.name) }
     var friendName by remember { mutableStateOf("") }
     var selectedProfile by remember { mutableStateOf<SocialProfile?>(null) }
+    var avatarPath by remember { mutableStateOf(prefs.getString("avatar_path", "").orEmpty()) }
+    var bannerPath by remember { mutableStateOf(prefs.getString("banner_path", "").orEmpty()) }
+    var pickingBanner by remember { mutableStateOf(false) }
+    val profileImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) runCatching {
+            val dir = File(context.filesDir, "social-profile").apply { mkdirs() }
+            val file = File(dir, if (pickingBanner) "banner.jpg" else "avatar.jpg")
+            context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use(input::copyTo) }
+            if (pickingBanner) { bannerPath = file.absolutePath; prefs.edit().putString("banner_path", bannerPath).apply() }
+            else { avatarPath = file.absolutePath; prefs.edit().putString("avatar_path", avatarPath).apply() }
+        }
+    }
     DisposableEffect(store) {
         store.setScreenOpen(true)
         onDispose { store.setScreenOpen(false) }
@@ -87,7 +110,10 @@ fun SocialScreen(store: SocialStore, onClose: () -> Unit, onPlay: (Song) -> Unit
             TextButton(onClick = { store.save(name, true) }, enabled = !state.busy && name.trim().length >= 2 && name.trim() != state.name) {
                 Text("Simpan profil")
             }
-            ProfileCard(state.name)
+            ProfileCard(state.name, avatarPath, bannerPath,
+                onAvatar = { pickingBanner = false; profileImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onBanner = { pickingBanner = true; profileImagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            )
             Text("Cari teman", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
             Text("Masukkan nama tampilan teman, pilih profil yang cocok, lalu ikuti.", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -163,15 +189,25 @@ fun SocialScreen(store: SocialStore, onClose: () -> Unit, onPlay: (Song) -> Unit
 }
 
 @Composable
-private fun ProfileCard(name: String) {
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = MiuixTheme.colorScheme.surfaceContainerHigh)) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            InitialAvatar(name, MiuixTheme.colorScheme.primary, 48.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("PROFIL ANDA", style = MaterialTheme.typography.labelLarge, color = MiuixTheme.colorScheme.primary)
-                Text(name, style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
-                Text("Bisa ditemukan lewat nama", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+private fun ProfileCard(name: String, avatar: String, banner: String, onAvatar: () -> Unit, onBanner: () -> Unit) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MiuixTheme.colorScheme.surfaceContainerHigh)) {
+        Column {
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(MiuixTheme.colorScheme.primaryContainer)) {
+                if (banner.isNotBlank()) coil.compose.AsyncImage(banner, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                TextButton(onClick = onBanner, modifier = Modifier.align(Alignment.TopEnd)) { Text("Ganti banner") }
+            }
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Box(Modifier.size(54.dp).clip(CircleShape).background(MiuixTheme.colorScheme.surfaceContainer), contentAlignment = Alignment.Center) {
+                    if (avatar.isNotBlank()) coil.compose.AsyncImage(avatar, null, Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                    else InitialAvatar(name, MiuixTheme.colorScheme.primary, 50.dp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("PROFIL ANDA", style = MaterialTheme.typography.labelLarge, color = MiuixTheme.colorScheme.primary)
+                    Text(name, style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
+                    Text("Bisa ditemukan lewat nama", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+                androidx.compose.material3.IconButton(onClick = onAvatar) { Icon(Icons.Rounded.Edit, "Ganti foto profil") }
             }
         }
     }

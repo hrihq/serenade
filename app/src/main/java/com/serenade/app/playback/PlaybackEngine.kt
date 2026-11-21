@@ -140,9 +140,9 @@ class PlaybackEngine(
 
             override fun onPlayerError(error: PlaybackException) {
                 _error.value = "Gagal memutar: ${error.errorCodeName}"
-                // Coba lagu berikutnya sekali; kalau gagal beruntun, berhenti.
                 consecutiveFailures++
-                if (consecutiveFailures < 3) next() else _resolving.value = false
+                _resolving.value = false
+                player.playWhenReady = false
             }
         })
         // Poll posisi untuk seekbar UI + akumulasi menit dengar REAL
@@ -346,13 +346,8 @@ class PlaybackEngine(
                     "Gagal mengambil stream: ${e.message?.take(80) ?: "error"}"
                 }
                 consecutiveFailures++
-                if (consecutiveFailures < 3 && _queue.value.size > 1) {
-                    delay(800)
-                    next()
-                } else {
-                    // Tidak ada yang diputar: jangan tinggalkan service hidup.
-                    runCatching { context.stopService(Intent(context, PlaybackService::class.java)) }
-                }
+                // Keep the selected track visible so the user can retry or choose another.
+                runCatching { context.stopService(Intent(context, PlaybackService::class.java)) }
             }
         }
     }
