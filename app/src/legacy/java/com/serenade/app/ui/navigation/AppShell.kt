@@ -123,6 +123,7 @@ private enum class Tab(val title: String) {
 
 private sealed interface Overlay {
     data object Player : Overlay
+    data object Social : Overlay
     data object Settings : Overlay
     data object Recap : Overlay
     data object History : Overlay
@@ -310,6 +311,9 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             }
                         }
                         Spacer(Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = { overlay = Overlay.Social }) {
+                            Text("Teman", color = MiuixTheme.colorScheme.onSurface)
+                        }
                         Box(
                             Modifier
                                 .size(40.dp)
@@ -731,6 +735,13 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             )
         }
 
+        AnimatedVisibility(visible = overlay is Overlay.Social) {
+            com.serenade.app.ui.features.social.SocialScreen(
+                store = app.social,
+                onClose = { overlay = null },
+                onPlay = { engine.playSong(it) },
+            )
+        }
         // ── Overlay: NetEase FLAC ──
         AnimatedVisibility(
             visible = overlay is Overlay.NetEase,

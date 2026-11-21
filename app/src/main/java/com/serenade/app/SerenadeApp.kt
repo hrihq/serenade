@@ -22,6 +22,8 @@ class SerenadeApp : Application() {
         private set
 
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    lateinit var social: com.serenade.app.data.SocialStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +34,7 @@ class SerenadeApp : Application() {
         offline = com.serenade.app.data.OfflineStore(this)
         effects = com.serenade.app.playback.AudioEffects(this)
         engine = PlaybackEngine(this, library, offline, effects)
+        social = com.serenade.app.data.SocialStore(this, engine)
 
         // Cek pembaruan otomatis (maks 1x/24 jam) → notifikasi bila ada versi baru.
         appScope.launch {

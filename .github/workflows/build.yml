@@ -12,6 +12,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ORG_GRADLE_PROJECT_SERENADE_SOCIAL_URL: ${{ secrets.SERENADE_SOCIAL_URL || 'https://vacfjpzztfghnrmoexdv.supabase.co' }}
+      ORG_GRADLE_PROJECT_SERENADE_SOCIAL_KEY: ${{ secrets.SERENADE_SOCIAL_KEY || 'sb_publishable_7XQj_ijOQXZoWBFzJym8EQ_CcEZ_N-C' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4

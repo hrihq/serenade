@@ -53,7 +53,19 @@ object StreamResolver {
             cache.get(videoId)?.let {
                 if (System.currentTimeMillis() - it.at < CACHE_TTL_MS) return@withLock it.stream
             }
-            val stream = withContext(Dispatchers.IO) { extract(videoId) }
+            val stream = withContext(Dispatchers.IO) {
+                try {
+                    extract(videoId)
+                } catch (error: LinkageError) {
+                    // Missing Java/library APIs on older Android must surface as a
+                    // playback error, including during prefetch and offline caching.
+                    android.util.Log.e("StreamResolver", "Stream extractor incompatible with device", error)
+                    throw IllegalStateException(
+                        "Pengambil stream tidak kompatibel dengan perangkat ini. Silakan perbarui aplikasi.",
+                        error,
+                    )
+                }
+            }
             cache.put(videoId, Cached(stream, System.currentTimeMillis()))
             stream
         }

@@ -13,6 +13,10 @@ android {
         targetSdk = 36
         versionCode = 24
         versionName = "1.20"
+        val socialUrl = providers.gradleProperty("SERENADE_SOCIAL_URL").orElse("").get()
+        val socialKey = providers.gradleProperty("SERENADE_SOCIAL_KEY").orElse("").get()
+        buildConfigField("String", "SOCIAL_URL", "\"${socialUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+        buildConfigField("String", "SOCIAL_KEY", "\"${socialKey.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
         vectorDrawables { useSupportLibrary = true }
         // ML Kit membawa native lib besar; hanya ARM (buang x86 emulator).
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -63,6 +67,8 @@ android {
     }
 
     compileOptions {
+        // Backport Java library APIs used by the stream extractor to Android 10-12.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -83,6 +89,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // ── miuix: komponen & tema MIUI / HyperOS ──
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
 

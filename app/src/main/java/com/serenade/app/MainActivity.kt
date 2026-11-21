@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -32,10 +33,11 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val dark = themeState.dark ?: isSystemInDarkTheme()
+            var showSplash by rememberSaveable { mutableStateOf(savedInstanceState == null) }
 
             // Edge-to-edge mengikuti tema aplikasi (bukan sistem) agar status bar tidak gelap saat light theme di OS dark.
             SideEffect {
-                val style = if (dark) {
+                val style = if (dark || showSplash) {
                     SystemBarStyle.dark(Color.TRANSPARENT)
                 } else {
                     SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -44,18 +46,17 @@ class MainActivity : ComponentActivity() {
             }
 
             var onboarded by rememberSaveable { mutableStateOf(prefs.getBoolean("onboarded", false)) }
-            var showSplash by rememberSaveable { mutableStateOf(true) }
 
             LiquidTheme(accentColor = themeState.accent, darkTheme = themeState.dark) {
-                when {
-                    showSplash -> SplashScreen(onFinished = { showSplash = false })
-                    !onboarded -> OnboardingScreen(
+                Box(Modifier.fillMaxSize().background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.background)) {
+                    if (!onboarded) OnboardingScreen(
                         onContinue = {
                             prefs.edit().putBoolean("onboarded", true).apply()
                             onboarded = true
                         },
                     )
-                    else -> AppShell(app = app, themeState = themeState)
+                    else AppShell(app = app, themeState = themeState)
+                    if (showSplash) SplashScreen(onFinished = { showSplash = false })
                 }
             }
         }
