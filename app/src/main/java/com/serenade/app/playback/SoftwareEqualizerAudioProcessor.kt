@@ -11,7 +11,7 @@ import kotlin.math.PI
 /** A small PCM equalizer that does not depend on vendor AudioEffect support. */
 @OptIn(UnstableApi::class)
 class SoftwareEqualizerAudioProcessor : BaseAudioProcessor() {
-    @Volatile private var enabled = false
+    @Volatile private var enabled = true
     @Volatile private var gains = FloatArray(BAND_COUNT) { 1f }
     private var low = FloatArray(0)
     private var crossoverAlpha = floatArrayOf()
@@ -27,8 +27,12 @@ class SoftwareEqualizerAudioProcessor : BaseAudioProcessor() {
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT &&
             inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT
-        ) throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
-        return inputAudioFormat
+        ) return AudioProcessor.AudioFormat.NOT_SET
+        return if (inputAudioFormat.channelCount > 0 && inputAudioFormat.sampleRate > 0) {
+            inputAudioFormat
+        } else {
+            AudioProcessor.AudioFormat.NOT_SET
+        }
     }
 
     override fun queueInput(inputBuffer: ByteBuffer) {

@@ -3,6 +3,7 @@ package com.serenade.app.playback
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -139,7 +140,19 @@ class PlaybackEngine(
             }
 
             override fun onPlayerError(error: PlaybackException) {
-                _error.value = "Gagal memutar: ${error.errorCodeName}"
+                Log.e("SerenadePlayback", "Playback failed: ${error.errorCodeName}", error)
+                val cause = generateSequence(error as Throwable) { it.cause }.last()
+                val detail = buildString {
+                    append(cause.javaClass.simpleName)
+                    cause.message?.takeIf { it.isNotBlank() }?.let { append(": ").append(it.take(120)) }
+                    if (error.errorCode == PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK) {
+                        cause.stackTrace.firstOrNull()?.let {
+                            append(" @ ").append(it.className.substringAfterLast('.'))
+                            append('.').append(it.methodName).append(':').append(it.lineNumber)
+                        }
+                    }
+                }
+                _error.value = "Gagal memutar: ${error.errorCodeName} ($detail)"
                 consecutiveFailures++
                 _resolving.value = false
                 player.playWhenReady = false

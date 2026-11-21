@@ -364,3 +364,10 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - PlaybackEngine tidak lagi otomatis melompat ke lagu selanjutnya saat resolve stream atau player error; lagu yang dipilih tetap aktif dengan pesan error agar pengguna bisa mencoba ulang atau memilih lagu lain.
 - v1.22 CI sebelumnya dibatalkan sesuai instruksi pengguna; perubahan UI Teman dan playback ini belum dirilis.
 - Avatar dan banner profil yang dipilih dari galeri disimpan lokal di `filesDir/social-profile`; keduanya tidak dikirim ke backend. Overlay Teman memakai transisi horizontal dan kartu profil mengikuti referensi yang diberikan.
+
+## Investigasi error playback runtime (2026-11-20)
+
+- Laporan perangkat: `ERROR_CODE_FAILED_RUNTIME_CHECK`. Penyebab belum terkonfirmasi; belum ada logcat atau perangkat ADB yang terhubung. Jangan menyimpulkan bahwa equalizer adalah penyebab hanya dari kode error ini.
+- Saat mulai investigasi sudah ada perubahan lokal di `SoftwareEqualizerAudioProcessor.kt` (enabled default dan guard format) serta penambahan pesan cause di `PlaybackEngine.kt`; perubahan tersebut dipertahankan.
+- Diagnostik `onPlayerError` dilengkapi: logcat tag `SerenadePlayback` mencatat exception lengkap; UI menampilkan jenis exception dan, khusus runtime check, lokasi stack teratas walaupun exception tidak punya pesan. Tidak mengubah aturan antrean atau melompati lagu otomatis.
+- Untuk melanjutkan: minta versi APK, apakah semua lagu terdampak, dan teks error lengkap dalam kurung atau logcat `SerenadePlayback`/`ExoPlayerImplInternal`. Build diagnostik lokal tidak berarti masalah perangkat sudah diperbaiki.
