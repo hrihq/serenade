@@ -9,7 +9,7 @@ Terakhir diperbarui: 2026-11-20 (waktu Los Angeles). Lihat investigasi playback 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Versi saat ini: **1.12** (versionCode 16).
+- Versi saat ini: **1.23** (versionCode 27), equalizer dihapus. CI sukses; pengguna mengonfirmasi "oke bisa" setelah build ini. Lihat catatan v1.23 paling akhir untuk status terbaru.
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -399,5 +399,16 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - Hapus `SoftwareEqualizerAudioProcessor`, state/preset/band/setter equalizer di `AudioEffects`, dan switch/preset/slider equalizer di Settings. Hapus juga tes khusus processor yang sudah tidak ada dan langkah CI khusus tes tersebut.
 - `PlaybackEngine` kembali memakai `ExoPlayer.Builder(context)` dengan renderer/audio sink bawaan, tanpa pemasangan processor PCM kustom. Bass boost, virtualizer, radio otomatis, dan peralihan halus tetap tersedia.
 - Versi kode dinaikkan menjadi **1.23 / versionCode 27** agar APK penghapusan equalizer dapat dibedakan dari build diagnostik 1.22. Dua flavor modern dan legacy tetap terpisah.
-- Build/pengujian hanya lewat **GitHub Actions**, tidak ada build lokal untuk perubahan penghapusan ini. Periksa CI commit penghapusan sebelum menyatakan APK siap; belum ada rilis OTA/situs untuk 1.23 pada tahap ini.
-- Sesudah memasang APK CI 1.23, verifikasi pemutaran pada perangkat. Penghapusan ini menghilangkan jalur self-copy equalizer; masalah extractor `LinkageError` legacy tetap perlu dicek terpisah bila masih muncul.
+- Build/pengujian hanya lewat **GitHub Actions**, tidak ada build lokal untuk perubahan penghapusan ini. Commit `4925555`, Actions **44871785779 SUKSES** (status `completed`, conclusion `success`, sudah diperiksa): https://github.com/hrihq/serenade/actions/runs/44871785779. Artifact terpisah: `serenade-modern-apk` dan `serenade-legacy-apk`; ambil dengan run ID eksplisit tersebut.
+- Pengguna mengonfirmasi **"oke bisa"** setelah build tanpa equalizer. Pemutaran dinyatakan bisa berdasarkan konfirmasi ini; jangan menganggap kedua flavor/semua versi Android telah diuji karena perangkat/flavor tidak disebutkan.
+- Equalizer tetap DIHAPUS; jangan menambahkan kembali tanpa permintaan pengguna. Error self-copy buffer ditangani dengan penghapusan processor kustom. Tidak ada konfirmasi terpisah mengenai `LinkageError` extractor legacy; cek detailnya hanya jika masih dilaporkan, bukan menganggap seluruh masalah legacy sudah terbukti selesai.
+- Rilis/OTA/situs 1.23 sekarang SUDAH dipublikasikan atas instruksi pengguna "gas release"; lihat rincian verifikasi berikut.
+
+### v1.23 resmi dirilis
+
+- Release publik **v1.23**, status latest (bukan draft/prerelease): https://github.com/hrihq/serenade-site/releases/tag/v1.23. Release ID `453475172`.
+- Sumber APK hanya artifact GitHub Actions **44871785779**, commit aplikasi `49255557c2bd6a4637ac645ab0e14a0e86be5560`; tidak ada build atau test lokal. File diunduh menggunakan run ID eksplisit ke `release-v1.23-ci44871785779/`.
+- Asset tetap OTA: `serenade-modern.apk` (9.538.983 byte; SHA-256 `c46627944caa876b821a32da0a0b2b6bb7d9bab11c1c9ea5c3ec38d76f741252`) dan `serenade-legacy.apk` (9.712.203 byte; SHA-256 `2374a52d56b7ee100c418856404b380e8cc6de5bc479e8528002e61d12374a2e`). Ukuran dan digest asset di GitHub cocok dengan APK hasil unduhan CI.
+- API OTA publik `releases/latest` sudah mengembalikan `v1.23`. Kedua tautan `releases/latest/download/serenade-modern.apk` dan `serenade-legacy.apk` telah diperiksa: HTTP 200.
+- Situs diperbarui ke 1.23 (versi, tautan catatan rilis, fitur terkini, penghapusan klaim equalizer, pencarian teman berdasarkan nama), commit situs `6525b8e`. Deploy GitHub Pages **44873145136 SUKSES**: https://github.com/hrihq/serenade-site/actions/runs/44873145136.
+- Pengguna dapat memicu OTA lewat **Pengaturan → Tentang → Periksa pembaruan**, atau mengunduh APK dari situs https://hrihq.github.io/serenade-site/. Pemeriksaan otomatis aplikasi maksimal sekali per 24 jam; jangan menjanjikan notifikasi langsung di semua perangkat.
