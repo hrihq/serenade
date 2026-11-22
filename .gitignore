@@ -26,3 +26,4 @@ target/
 desktop/target/
 desktop/cache/
 desktop/bin/
+release-*/

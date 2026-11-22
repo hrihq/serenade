@@ -13,10 +13,10 @@ component NavItem inherits Rectangle {
     in property <string> icon-text;
     callback clicked();
 
-    height: 44px;
-    border-radius: 12px;
-    background: active ? #251D33 : (touch.has-hover ? #191624 : transparent);
-    animate background { duration: 150ms; }
+    height: 42px;
+    border-radius: 10px;
+    background: active ? #26193C : (touch.has-hover ? #171322 : transparent);
+    animate background { duration: 140ms; }
 
     touch := TouchArea {
         clicked => { root.clicked(); }
@@ -28,27 +28,25 @@ component NavItem inherits Rectangle {
         spacing: 12px;
         alignment: start;
 
-        // Active indicator line
         if active : Rectangle {
             width: 3px;
             height: 18px;
             border-radius: 1.5px;
-            background: #A870FF;
-            vertical-stretch: 0;
+            background: #9D62FF;
         }
 
         Text {
             text: root.icon-text;
-            font-size: 14px;
-            color: root.active ? #C8A5FF : (touch.has-hover ? #D0CCE0 : #7B768E);
+            font-size: 15px;
+            color: root.active ? #C49BFF : (touch.has-hover ? #D0CCE0 : #767086);
             vertical-alignment: center;
         }
 
         Text {
             text: root.label;
-            font-size: 14px;
+            font-size: 13px;
             font-weight: root.active ? 700 : 500;
-            color: root.active ? #FFFFFF : (touch.has-hover ? #E4E3EC : #8E8A9E);
+            color: root.active ? #FFFFFF : (touch.has-hover ? #E4E3EC : #8B8599);
             vertical-alignment: center;
             horizontal-stretch: 1;
         }
@@ -61,11 +59,11 @@ component SongRow inherits Rectangle {
     in property <bool> is-current;
     callback clicked();
 
-    height: 60px;
-    border-radius: 12px;
-    background: is-current ? #241A35 : (touch.has-hover ? #1A1626 : transparent);
+    height: 56px;
+    border-radius: 10px;
+    background: is-current ? #241738 : (touch.has-hover ? #171322 : transparent);
     border-width: is-current ? 1px : 0px;
-    border-color: #553388;
+    border-color: #552D8C;
     animate background { duration: 120ms; }
 
     touch := TouchArea {
@@ -75,54 +73,53 @@ component SongRow inherits Rectangle {
     HorizontalLayout {
         padding-left: 16px;
         padding-right: 20px;
-        spacing: 16px;
+        spacing: 14px;
 
         // Index / Track Number
         Rectangle {
-            width: 24px;
+            width: 28px;
             Text {
                 text: root.is-current ? "▶" : "\{root.index + 1}";
                 font-size: 12px;
                 font-weight: 600;
-                color: root.is-current ? #C299FF : #686378;
+                color: root.is-current ? #B988FF : #5F5970;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
 
-        // Artwork Thumbnail
+        // Serenade artwork badge
         Rectangle {
-            width: 42px;
-            height: 42px;
+            width: 38px;
+            height: 38px;
             border-radius: 8px;
-            background: root.is-current ? #362252 : #221D30;
+            background: root.is-current ? #381E57 : #1B1726;
+            clip: true;
 
-            Text {
-                text: "♫";
-                font-size: 16px;
-                color: root.is-current ? #D5B8FF : #8A849C;
-                horizontal-alignment: center;
-                vertical-alignment: center;
+            Image {
+                source: @image-url("serenade_icon.png");
+                width: 38px;
+                height: 38px;
             }
         }
 
-        // Title and Artist column (stretches to fill width)
+        // Title and Artist column
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 3px;
+            spacing: 2px;
 
             Text {
                 text: root.song.title;
                 font-size: 14px;
                 font-weight: 600;
-                color: root.is-current ? #D7B8FF : #FFFFFF;
+                color: root.is-current ? #D5B4FF : #F3F2F8;
                 overflow: elide;
             }
             Text {
                 text: root.song.artist;
                 font-size: 12px;
-                color: #8C879B;
+                color: #837E92;
                 overflow: elide;
             }
         }
@@ -132,8 +129,8 @@ component SongRow inherits Rectangle {
             width: 60px;
             Text {
                 text: root.song.duration;
-                font-size: 13px;
-                color: #7A748A;
+                font-size: 12px;
+                color: #6C667B;
                 horizontal-alignment: right;
                 vertical-alignment: center;
             }
@@ -142,20 +139,21 @@ component SongRow inherits Rectangle {
 }
 
 export component MainWindow inherits Window {
-    title: "Serenade Desktop";
-    min-width: 960px;
+    title: "Serenade";
+    icon: @image-url("serenade_icon.png");
+    min-width: 980px;
     min-height: 640px;
-    preferred-width: 1140px;
+    preferred-width: 1160px;
     preferred-height: 740px;
-    background: #0D0B13;
+    background: #09080F;
 
     in-out property <int> active-tab: 0;
     in-out property <string> search-query: "";
     in-out property <bool> is-playing: false;
-    in-out property <string> current-title: "Serenade Siap Memutar";
-    in-out property <string> current-artist: "Cari atau pilih lagu di bawah";
+    in-out property <string> current-title: "Serenade Desktop";
+    in-out property <string> current-artist: "Streaming musik YouTube Music";
     in-out property <float> progress: 0.0;
-    in-out property <string> time-text: "0:00 / 0:00";
+    in-out property <string> time-text: "Siap streaming";
     in-out property <[SongData]> search-results: [];
     in-out property <string> current-id: "";
     in-out property <string> status-text: "";
@@ -171,38 +169,36 @@ export component MainWindow inherits Window {
         padding: 0;
         spacing: 0;
 
-        // Top App Area (Sidebar + Main View)
+        // Top App Body
         HorizontalLayout {
             horizontal-stretch: 1;
             vertical-stretch: 1;
 
             // Sidebar
             Rectangle {
-                width: 230px;
-                background: #110F18;
+                width: 220px;
+                background: #0E0C15;
 
                 VerticalLayout {
                     padding: 20px;
                     spacing: 8px;
 
-                    // Brand Header
+                    // Brand Header with real Serenade icon
                     HorizontalLayout {
-                        spacing: 10px;
-                        padding-bottom: 20px;
+                        spacing: 12px;
+                        padding-bottom: 22px;
                         alignment: start;
 
                         Rectangle {
-                            width: 34px;
-                            height: 34px;
+                            width: 38px;
+                            height: 38px;
                             border-radius: 10px;
-                            background: #6830C8;
+                            clip: true;
 
-                            Text {
-                                text: "♫";
-                                font-size: 16px;
-                                color: #FFFFFF;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
+                            Image {
+                                source: @image-url("serenade_icon.png");
+                                width: 38px;
+                                height: 38px;
                             }
                         }
 
@@ -216,10 +212,10 @@ export component MainWindow inherits Window {
                                 color: #FFFFFF;
                             }
                             Text {
-                                text: "Music Client";
+                                text: "Streaming Audio";
                                 font-size: 11px;
                                 font-weight: 500;
-                                color: #847F96;
+                                color: #7B768B;
                             }
                         }
                     }
@@ -256,13 +252,13 @@ export component MainWindow inherits Window {
             // Divider vertical
             Rectangle {
                 width: 1px;
-                background: #1C1926;
+                background: #181523;
             }
 
-            // Main Content Body
+            // Main Content Area
             VerticalLayout {
-                padding-left: 28px;
-                padding-right: 28px;
+                padding-left: 32px;
+                padding-right: 32px;
                 padding-top: 24px;
                 padding-bottom: 16px;
                 spacing: 18px;
@@ -270,26 +266,24 @@ export component MainWindow inherits Window {
 
                 // Search Bar Box
                 Rectangle {
-                    height: 48px;
-                    background: #161320;
-                    border-radius: 14px;
+                    height: 46px;
+                    background: #13101C;
+                    border-radius: 12px;
                     border-width: 1px;
-                    border-color: #272237;
+                    border-color: #221D30;
 
                     HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
                         spacing: 12px;
 
-                        // Search icon text
                         Text {
                             text: "🔍";
-                            font-size: 14px;
-                            color: #79738B;
+                            font-size: 13px;
+                            color: #726C81;
                             vertical-alignment: center;
                         }
 
-                        // Input field
                         search-input := TextInput {
                             text: root.search-query;
                             font-size: 14px;
@@ -305,7 +299,7 @@ export component MainWindow inherits Window {
                         if search-input.text == "" : Text {
                             text: "Cari lagu atau artis di YouTube Music... (tekan Enter)";
                             font-size: 13px;
-                            color: #555064;
+                            color: #4D485C;
                             vertical-alignment: center;
                         }
                     }
@@ -318,37 +312,37 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         spacing: 2px;
                         Text {
-                            text: root.active-tab == 1 ? "Hasil Pencarian" : "Rekomendasi YouTube Music";
-                            font-size: 20px;
+                            text: root.active-tab == 1 ? "Hasil Pencarian" : "Katalog YouTube Music";
+                            font-size: 21px;
                             font-weight: 700;
                             color: #FFFFFF;
                         }
                         Text {
-                            text: root.status-text != "" ? root.status-text : "Klik pada lagu untuk memutar langsung";
+                            text: root.status-text != "" ? root.status-text : "Pilih lagu untuk streaming langsung tanpa download";
                             font-size: 12px;
-                            color: #7E7890;
+                            color: #726D81;
                         }
                     }
                 }
 
-                // Table Column Labels
+                // Table Header
                 Rectangle {
-                    height: 28px;
+                    height: 24px;
                     HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 20px;
-                        spacing: 16px;
+                        spacing: 14px;
 
                         Text {
-                            width: 24px;
+                            width: 28px;
                             text: "#";
                             font-size: 11px;
                             font-weight: 700;
-                            color: #635E72;
+                            color: #585368;
                             horizontal-alignment: center;
                         }
                         Text {
-                            width: 42px;
+                            width: 38px;
                             text: "";
                         }
                         Text {
@@ -356,14 +350,14 @@ export component MainWindow inherits Window {
                             text: "JUDUL & ARTIS";
                             font-size: 11px;
                             font-weight: 700;
-                            color: #635E72;
+                            color: #585368;
                         }
                         Text {
                             width: 60px;
                             text: "DURASI";
                             font-size: 11px;
                             font-weight: 700;
-                            color: #635E72;
+                            color: #585368;
                             horizontal-alignment: right;
                         }
                     }
@@ -390,39 +384,37 @@ export component MainWindow inherits Window {
         // Horizontal Divider
         Rectangle {
             height: 1px;
-            background: #1D1A29;
+            background: #171422;
         }
 
         // Bottom Player Bar
         Rectangle {
-            height: 88px;
-            background: #12101A;
+            height: 86px;
+            background: #0E0C16;
 
             HorizontalLayout {
                 padding-left: 24px;
                 padding-right: 24px;
                 spacing: 24px;
 
-                // Left: Playing Song Info
+                // Left: Playing Song Info with Serenade real icon
                 HorizontalLayout {
                     width: 280px;
                     spacing: 14px;
                     alignment: start;
 
                     Rectangle {
-                        width: 52px;
-                        height: 52px;
+                        width: 50px;
+                        height: 50px;
                         border-radius: 10px;
-                        background: #251B38;
+                        clip: true;
                         border-width: 1px;
-                        border-color: #382B50;
+                        border-color: #2D2342;
 
-                        Text {
-                            text: "♫";
-                            font-size: 20px;
-                            color: #B88AFF;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                        Image {
+                            source: @image-url("serenade_icon.png");
+                            width: 50px;
+                            height: 50px;
                         }
                     }
 
@@ -441,13 +433,13 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.current-artist;
                             font-size: 12px;
-                            color: #8D879E;
+                            color: #847F95;
                             overflow: elide;
                         }
                     }
                 }
 
-                // Center: Playback Controls & Timeline
+                // Center: Playback Controls & Status
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
@@ -458,12 +450,11 @@ export component MainWindow inherits Window {
                         spacing: 20px;
                         alignment: center;
 
-                        // Previous Track Button
                         Rectangle {
                             width: 36px;
                             height: 36px;
                             border-radius: 18px;
-                            background: prev-touch.has-hover ? #251E33 : transparent;
+                            background: prev-touch.has-hover ? #221A33 : transparent;
                             prev-touch := TouchArea {
                                 clicked => { root.prev-song(); }
                             }
@@ -478,10 +469,10 @@ export component MainWindow inherits Window {
 
                         // Play/Pause Main Button
                         Rectangle {
-                            width: 44px;
-                            height: 44px;
-                            border-radius: 22px;
-                            background: play-touch.has-hover ? #B88BFF : #9E68FF;
+                            width: 42px;
+                            height: 42px;
+                            border-radius: 21px;
+                            background: play-touch.has-hover ? #AB79FF : #9353FF;
                             animate background { duration: 120ms; }
                             play-touch := TouchArea {
                                 clicked => {
@@ -491,19 +482,18 @@ export component MainWindow inherits Window {
                             }
                             Text {
                                 text: root.is-playing ? "⏸" : "▶";
-                                font-size: 16px;
+                                font-size: 15px;
                                 color: #FFFFFF;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
 
-                        // Next Track Button
                         Rectangle {
                             width: 36px;
                             height: 36px;
                             border-radius: 18px;
-                            background: next-touch.has-hover ? #251E33 : transparent;
+                            background: next-touch.has-hover ? #221A33 : transparent;
                             next-touch := TouchArea {
                                 clicked => { root.next-song(); }
                             }
@@ -517,22 +507,22 @@ export component MainWindow inherits Window {
                         }
                     }
 
-                    // Timeline & Status
+                    // Status Text
                     HorizontalLayout {
-                        spacing: 12px;
+                        spacing: 10px;
                         alignment: center;
 
                         Text {
                             text: root.time-text;
                             font-size: 12px;
                             font-weight: 500;
-                            color: #878198;
+                            color: #7B758A;
                             vertical-alignment: center;
                         }
                     }
                 }
 
-                // Right: Volume & Placeholder
+                // Right: Volume / Extras
                 HorizontalLayout {
                     width: 140px;
                     spacing: 8px;
@@ -541,7 +531,7 @@ export component MainWindow inherits Window {
                     Text {
                         text: "🔊";
                         font-size: 14px;
-                        color: #8C869C;
+                        color: #847F95;
                         vertical-alignment: center;
                     }
                 }

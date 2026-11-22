@@ -107,6 +107,7 @@ impl InnerTubeClient {
         })
     }
 
+    #[allow(dead_code)]
     /// Resolve stream audio URL using yt-dlp binary (fast, rock solid, native AAC/m4a)
     pub async fn resolve_stream_url(&self, video_id: &str) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let current_exe = std::env::current_exe().unwrap_or_default();

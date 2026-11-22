@@ -71,11 +71,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Play song handler
     let window_weak = main_window.as_weak();
     let audio_clone = Arc::clone(&audio);
-    let tube_clone = Arc::clone(&tube);
     main_window.on_play_song(move |idx| {
         let ui_handle = window_weak.clone();
         let audio = Arc::clone(&audio_clone);
-        let tube = Arc::clone(&tube_clone);
 
         if let Some(ui) = window_weak.upgrade() {
             let results = ui.get_search_results();
@@ -89,8 +87,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 ui.set_time_text("Memuat audio...".into());
 
                 tokio::spawn(async move {
-                    println!("Memutar video: {}", video_id);
-                    match audio.play_song(&video_id).await {
+                    println!("Streaming audio video: {}", video_id);
+                    match audio.stream_song(&video_id).await {
                         Ok(()) => {
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(ui) = ui_handle.upgrade() {
@@ -100,10 +98,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                             });
                         }
                         Err(e) => {
-                            eprintln!("Gagal memutar lagu: {}", e);
+                            eprintln!("Gagal streaming lagu: {}", e);
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(ui) = ui_handle.upgrade() {
-                                    ui.set_time_text("Gagal memuat".into());
+                                    ui.set_time_text("Gagal streaming".into());
                                     ui.set_is_playing(false);
                                 }
                             });
