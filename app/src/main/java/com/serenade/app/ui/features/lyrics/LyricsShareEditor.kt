@@ -204,11 +204,7 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
                         sharing = true
                         scope.launch {
                             try {
-                                com.serenade.app.ui.features.poster.SongPoster.save(
-                                    context,
-                                    bitmap,
-                                    com.serenade.app.ui.features.poster.ExportFormat.PNG
-                                )
+                                saveLyricToGallery(context, bitmap)
                                 message = "Kartu lirik disimpan di Galeri / Pictures / Serenade."
                             } catch (error: CancellationException) {
                                 throw error
@@ -257,5 +253,26 @@ private fun <T> OptionChips(
         values.forEach { value ->
             FilterChip(selected = value == selected, onClick = { onSelect(value) }, enabled = enabled, label = { Text(label(value), fontSize = 12.sp) })
         }
+    }
+}
+
+private suspend fun saveLyricToGallery(context: android.content.Context, bitmap: Bitmap) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val resolver = context.contentResolver
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "Serenade-lyric-${java.util.UUID.randomUUID()}.png")
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+        put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_PICTURES}/Serenade")
+        put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+    }
+    val uri = checkNotNull(resolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+    try {
+        checkNotNull(resolver.openOutputStream(uri)).use { stream ->
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+        }
+        val ready = android.content.ContentValues().apply { put(android.provider.MediaStore.Images.Media.IS_PENDING, 0) }
+        check(resolver.update(uri, ready, null, null) > 0)
+    } catch (error: Exception) {
+        runCatching { resolver.delete(uri, null, null) }
+        throw error
     }
 }

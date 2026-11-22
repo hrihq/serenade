@@ -96,7 +96,6 @@ import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.AppHeader
-import com.serenade.app.ui.features.poster.PosterEditor
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
 import com.serenade.app.ui.features.importer.ImportPlaylistScreen
@@ -201,7 +200,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 
     val context = LocalContext.current
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-    var posterSong by remember { mutableStateOf<Song?>(null) }
     var lyricsShareTarget by remember { mutableStateOf<Pair<Song, List<String>>?>(null) }
     val haptics = LocalHapticFeedback.current
 
@@ -619,7 +617,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onRemoveFromQueue = engine::removeFromQueue,
                     slideDir = slideDir,
                     onAddToPlaylist = { addSongTarget = song },
-                    onCreatePoster = { posterSong = song },
                     onShareLyrics = { lines -> lyricsShareTarget = song to lines },
                     onShareSong = {
                         val accent = shareAccent
@@ -634,9 +631,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             }
         }
 
-        posterSong?.let { target ->
-            PosterEditor(song = target, accent = shareAccent, onDismiss = { posterSong = null })
-        }
         lyricsShareTarget?.let { (target, lines) ->
             LyricsShareEditor(song = target, lines = lines, accent = shareAccent, onDismiss = { lyricsShareTarget = null })
         }

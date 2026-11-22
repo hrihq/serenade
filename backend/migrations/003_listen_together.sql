@@ -25,7 +25,12 @@ create table if not exists social_private.listen_room_members (
 
 alter table social_private.listen_rooms enable row level security;
 alter table social_private.listen_room_members enable row level security;
-revoke all on social_private.listen_rooms, social_private.listen_room_members from public, anon, authenticated;
+revoke all on social_private.listen_rooms from public;
+revoke all on social_private.listen_rooms from anon;
+revoke all on social_private.listen_rooms from authenticated;
+revoke all on social_private.listen_room_members from public;
+revoke all on social_private.listen_room_members from anon;
+revoke all on social_private.listen_room_members from authenticated;
 
 create or replace function public.listen_room_create(username text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -139,11 +144,16 @@ begin
   return '{}'::jsonb;
 end $$;
 
-revoke all on function public.listen_room_create(text) from public, anon;
-revoke all on function public.listen_room_join(text, text) from public, anon;
-revoke all on function public.listen_room_state(text) from public, anon;
-revoke all on function public.listen_room_publish(text, text, text, text, bigint, boolean) from public, anon;
-revoke all on function public.listen_room_leave(text) from public, anon;
+revoke all on function public.listen_room_create(text) from public;
+revoke all on function public.listen_room_create(text) from anon;
+revoke all on function public.listen_room_join(text, text) from public;
+revoke all on function public.listen_room_join(text, text) from anon;
+revoke all on function public.listen_room_state(text) from public;
+revoke all on function public.listen_room_state(text) from anon;
+revoke all on function public.listen_room_publish(text, text, text, text, bigint, boolean) from public;
+revoke all on function public.listen_room_publish(text, text, text, text, bigint, boolean) from anon;
+revoke all on function public.listen_room_leave(text) from public;
+revoke all on function public.listen_room_leave(text) from anon;
 grant execute on function public.listen_room_create(text) to authenticated;
 grant execute on function public.listen_room_join(text, text) to authenticated;
 grant execute on function public.listen_room_state(text) to authenticated;
