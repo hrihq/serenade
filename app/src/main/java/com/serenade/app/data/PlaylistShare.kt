@@ -27,7 +27,7 @@ object PlaylistShare {
             s.put(song.videoId)
             s.put(song.title)
             s.put(song.artist)
-            s.put(song.duration)
+            s.put(song.durationSec)
             s.put(song.thumbnail)
             songsArray.put(s)
         }
@@ -65,10 +65,10 @@ object PlaylistShare {
                 val id = item.optString(0)
                 val title = item.optString(1)
                 val artist = item.optString(2)
-                val duration = item.optString(3)
+                val durationSec = item.optInt(3, 0)
                 val thumb = item.optString(4)
                 if (id.isNotBlank() && title.isNotBlank()) {
-                    songs.add(Song(videoId = id, title = title, artist = artist, duration = duration, thumbnail = thumb))
+                    songs.add(Song(videoId = id, title = title, artist = artist, durationSec = durationSec, thumbnail = thumb))
                 }
             }
             if (songs.isEmpty()) null else name to songs
