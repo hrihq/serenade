@@ -29,7 +29,10 @@ declare
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select code, name into v_sender_code, v_sender_name from social_private.profiles where id = auth.uid();
-  if v_sender_code is null then raise exception 'Profile required'; end if;
+  if v_sender_code is null then
+    v_sender_code := auth.uid()::text;
+    v_sender_name := 'Teman Serenade';
+  end if;
 
   v_clean_room := upper(trim(room_code));
   v_clean_friend := trim(friend_code);

@@ -502,7 +502,17 @@ fun ListenTogetherScreen(
                 onInviteFriend = { friend ->
                     scope.launch {
                         val ok = store.inviteFriendToRoom(state.roomCode, friend.id)
-                        Toast.makeText(context, if (ok) "Ajakan terkirim ke ${friend.name}!" else "Gagal mengirim ajakan", Toast.LENGTH_SHORT).show()
+                        if (ok) {
+                            Toast.makeText(context, "Ajakan terkirim ke ${friend.name}!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            val send = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "Hai ${friend.name}! Yuk dengarkan musik bareng di Serenade. Gabung room: https://serenade.app/together?room=${state.roomCode}")
+                            }
+                            context.startActivity(Intent.createChooser(send, "Kirim Ajakan ke ${friend.name}").apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            })
+                        }
                     }
                 },
                 onShareLink = {

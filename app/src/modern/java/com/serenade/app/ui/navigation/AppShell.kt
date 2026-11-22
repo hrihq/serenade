@@ -110,6 +110,7 @@ import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
+import com.serenade.app.ui.components.TrackNotificationCapsule
 import com.serenade.app.ui.components.AppHeader
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
@@ -201,6 +202,29 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val listenMonths by library.listenMonths.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
+
+    val trackNotifEnabled by app.effects.trackChangeNotification.collectAsState()
+    val nextSong = remember(queue, queueIndex, shuffle, repeat) { engine.peekNextSong() }
+    val remainingMs = durationMs - positionMs
+
+    // Notifikasi melayang saat lagu berganti
+    var showTrackChangeNotif by remember { mutableStateOf(false) }
+    var dismissedChangeSongId by remember { mutableStateOf<String?>(null) }
+    val currentSongId = currentSong?.videoId
+    LaunchedEffect(currentSongId) {
+        if (currentSongId != null && trackNotifEnabled && isPlaying && overlay !is Overlay.Player) {
+            showTrackChangeNotif = true
+            kotlinx.coroutines.delay(3500)
+            showTrackChangeNotif = false
+        } else {
+            showTrackChangeNotif = false
+        }
+    }
+
+    // Notifikasi preview lagu berikutnya
+    var dismissedNextSongId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(currentSongId) { dismissedNextSongId = null }
+    val showUpcomingNotif = trackNotifEnabled && isPlaying && nextSong != null && durationMs > 18_000L && remainingMs in 1_000L..15_000L && overlay !is Overlay.Player && nextSong.videoId != dismissedNextSongId && !showTrackChangeNotif
 
     val isPlayerOpen = overlay is Overlay.Player
     val playerPillCorner by animateDpAsState(
@@ -989,6 +1013,43 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 },
                 onDismiss = { deleteTarget = null },
             )
+        }
+
+        // ── Notifikasi Melayang Ganti Lagu & Lagu Berikutnya ──
+        AnimatedVisibility(
+            visible = (showTrackChangeNotif && currentSong != null && currentSong.videoId != dismissedChangeSongId) || showUpcomingNotif,
+            enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
+                scaleIn(spring(0.72f, 280f), initialScale = 0.85f) +
+                fadeIn(spring(stiffness = 300f)),
+            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 300f)) { -it * 2 } +
+                scaleOut(tween(180), targetScale = 0.85f) +
+                fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp)
+                .zIndex(15f),
+        ) {
+            if (showUpcomingNotif && nextSong != null) {
+                TrackNotificationCapsule(
+                    song = nextSong,
+                    isUpcoming = true,
+                    secondsLeft = (remainingMs / 1000).toInt().coerceAtLeast(1),
+                    onClick = { overlay = Overlay.Player },
+                    onSkip = { engine.next() },
+                    onDismiss = { dismissedNextSongId = nextSong.videoId },
+                )
+            } else if (currentSong != null) {
+                TrackNotificationCapsule(
+                    song = currentSong,
+                    isUpcoming = false,
+                    onClick = { overlay = Overlay.Player },
+                    onDismiss = {
+                        dismissedChangeSongId = currentSong.videoId
+                        showTrackChangeNotif = false
+                    },
+                )
+            }
         }
 
         // ── Popup pembaruan / changelog (animasi, sekali per versi) ──

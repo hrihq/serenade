@@ -42,6 +42,10 @@ class AudioEffects(context: Context) {
     private val _smoothTransition = MutableStateFlow(prefs.getBoolean("smooth_transition", true))
     val smoothTransition: StateFlow<Boolean> = _smoothTransition
 
+    /** Notifikasi melayang saat ganti lagu & preview lagu berikutnya. */
+    private val _trackChangeNotification = MutableStateFlow(prefs.getBoolean("track_change_notification", true))
+    val trackChangeNotification: StateFlow<Boolean> = _trackChangeNotification
+
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var boundSessionId = -1
@@ -135,6 +139,11 @@ class AudioEffects(context: Context) {
     fun setAutoplayRadio(on: Boolean) {
         _autoplayRadio.value = on
         prefs.edit().putBoolean("autoplay_radio", on).apply()
+    }
+
+    fun setTrackChangeNotification(on: Boolean) {
+        _trackChangeNotification.value = on
+        prefs.edit().putBoolean("track_change_notification", on).apply()
     }
 
     private fun release() {
