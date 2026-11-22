@@ -85,7 +85,7 @@ object LyricsShareImage {
         val width = 1080
         val height = options.format.height
         val story = options.format == LyricsShareFormat.STORY
-        val color = accent or (0xFF shl 24)
+        val accentColor = accent or (0xFF shl 24)
         val dark = options.background != LyricsShareBackground.SOLID
         val ink = if (dark) Color.WHITE else Color.rgb(36, 28, 40)
         val muted = if (dark) Color.rgb(218, 208, 226) else Color.rgb(112, 94, 115)
@@ -113,15 +113,15 @@ object LyricsShareImage {
             }
             LyricsShareBackground.GRADIENT -> {
                 paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
-                    ColorUtils.blendARGB(color, Color.rgb(28, 20, 42), 0.16f),
-                    ColorUtils.blendARGB(color, Color.rgb(225, 126, 188), 0.35f), Shader.TileMode.CLAMP)
+                    ColorUtils.blendARGB(accentColor, Color.rgb(28, 20, 42), 0.16f),
+                    ColorUtils.blendARGB(accentColor, Color.rgb(225, 126, 188), 0.35f), Shader.TileMode.CLAMP)
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
                 paint.shader = null
             }
             LyricsShareBackground.GLASS, LyricsShareBackground.LIQUID_MIUIX -> {
                 paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
-                    ColorUtils.blendARGB(color, Color.rgb(24, 20, 40), 0.42f),
-                    ColorUtils.blendARGB(color, Color.rgb(110, 62, 116), 0.54f), Shader.TileMode.CLAMP)
+                    ColorUtils.blendARGB(accentColor, Color.rgb(24, 20, 40), 0.42f),
+                    ColorUtils.blendARGB(accentColor, Color.rgb(110, 62, 116), 0.54f), Shader.TileMode.CLAMP)
                 canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
                 paint.shader = null
                 paint.color = ColorUtils.setAlphaComponent(Color.WHITE, 24)
@@ -180,13 +180,13 @@ object LyricsShareImage {
             canvas.drawRoundRect(thumbBounds, thumbRadius, thumbRadius, artPaint)
         } else {
             val placeholder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (dark) ColorUtils.setAlphaComponent(Color.WHITE, 34) else ColorUtils.setAlphaComponent(Color.BLACK, 24)
+                this.color = if (dark) ColorUtils.setAlphaComponent(Color.WHITE, 34) else ColorUtils.setAlphaComponent(Color.BLACK, 24)
             }
             canvas.drawRoundRect(thumbBounds, thumbRadius, thumbRadius, placeholder)
             val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = ink
-                textSize = thumbSize * 0.44f
-                textAlign = Paint.Align.CENTER
+                this.color = ink
+                this.textSize = thumbSize * 0.44f
+                this.textAlign = Paint.Align.CENTER
             }
             canvas.drawText("♫", thumbBounds.centerX(), thumbBounds.centerY() + notePaint.textSize * 0.35f, notePaint)
         }
