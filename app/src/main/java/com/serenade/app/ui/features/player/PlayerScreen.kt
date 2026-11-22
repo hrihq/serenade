@@ -141,6 +141,46 @@ fun PlayerScreen(
 
     var showQueue by remember { mutableStateOf(false) }
 
+    var nextTrigger by remember { mutableIntStateOf(0) }
+    var prevTrigger by remember { mutableIntStateOf(0) }
+    var forcedDir by remember { mutableIntStateOf(slideDir) }
+    val effectiveDir = remember(slideDir, forcedDir) { forcedDir }
+
+    LaunchedEffect(slideDir) { forcedDir = slideDir }
+    LaunchedEffect(nextTrigger) {
+        if (nextTrigger > 0) {
+            delay(140)
+            nextTrigger = 0
+        }
+    }
+    LaunchedEffect(prevTrigger) {
+        if (prevTrigger > 0) {
+            delay(140)
+            prevTrigger = 0
+        }
+    }
+
+    val nextScale by animateFloatAsState(
+        targetValue = if (nextTrigger > 0) 1.22f else 1f,
+        animationSpec = spring(dampingRatio = 0.40f, stiffness = 420f),
+        label = "nextScale",
+    )
+    val nextShiftX by animateFloatAsState(
+        targetValue = if (nextTrigger > 0) 7f else 0f,
+        animationSpec = spring(dampingRatio = 0.40f, stiffness = 420f),
+        label = "nextShift",
+    )
+    val prevScale by animateFloatAsState(
+        targetValue = if (prevTrigger > 0) 1.22f else 1f,
+        animationSpec = spring(dampingRatio = 0.40f, stiffness = 420f),
+        label = "prevScale",
+    )
+    val prevShiftX by animateFloatAsState(
+        targetValue = if (prevTrigger > 0) -7f else 0f,
+        animationSpec = spring(dampingRatio = 0.40f, stiffness = 420f),
+        label = "prevShift",
+    )
+
     // Deteksi scroll ke bawah: jika user scroll lewat cover/header awal
     val isScrolledDown by remember {
         derivedStateOf {
@@ -328,10 +368,10 @@ fun PlayerScreen(
                                 modifier = Modifier.fillMaxWidth(0.84f).aspectRatio(1f),
                                 transitionSpec = {
                                     (
-                                        slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { if (slideDir >= 0) it / 3 else -it / 3 } +
+                                        slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { if (effectiveDir >= 0) it / 3 else -it / 3 } +
                                             fadeIn(tween(260))
                                     ).togetherWith(
-                                        slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (slideDir >= 0) -it / 3 else it / 3 } +
+                                        slideOutHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (effectiveDir >= 0) -it / 3 else it / 3 } +
                                             fadeOut(tween(220))
                                     )
                                 },
@@ -374,10 +414,10 @@ fun PlayerScreen(
                                     modifier = Modifier.weight(1f),
                                     transitionSpec = {
                                         (
-                                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (slideDir >= 0) it / 5 else -it / 5 } +
+                                            slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { if (effectiveDir >= 0) it / 5 else -it / 5 } +
                                                 fadeIn(tween(240))
                                         ).togetherWith(
-                                            slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (slideDir >= 0) -it / 5 else it / 5 } +
+                                            slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { if (effectiveDir >= 0) -it / 5 else it / 5 } +
                                                 fadeOut(tween(200))
                                         )
                                     },
@@ -458,7 +498,20 @@ fun PlayerScreen(
                                         modifier = Modifier.size(24.dp),
                                     )
                                 }
-                                IconButton(onClick = onPrevious, modifier = Modifier.size(52.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        forcedDir = -1
+                                        prevTrigger++
+                                        onPrevious()
+                                    },
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .graphicsLayer {
+                                            scaleX = prevScale
+                                            scaleY = prevScale
+                                            translationX = prevShiftX.dp.toPx()
+                                        },
+                                ) {
                                     Icon(Icons.Rounded.SkipPrevious, contentDescription = "Sebelumnya", tint = onSurface, modifier = Modifier.size(36.dp))
                                 }
                                 Box(
@@ -479,7 +532,20 @@ fun PlayerScreen(
                                         )
                                     }
                                 }
-                                IconButton(onClick = onNext, modifier = Modifier.size(52.dp)) {
+                                IconButton(
+                                    onClick = {
+                                        forcedDir = 1
+                                        nextTrigger++
+                                        onNext()
+                                    },
+                                    modifier = Modifier
+                                        .size(52.dp)
+                                        .graphicsLayer {
+                                            scaleX = nextScale
+                                            scaleY = nextScale
+                                            translationX = nextShiftX.dp.toPx()
+                                        },
+                                ) {
                                     Icon(Icons.Rounded.SkipNext, contentDescription = "Berikutnya", tint = onSurface, modifier = Modifier.size(36.dp))
                                 }
                                 IconButton(onClick = onCycleRepeat) {

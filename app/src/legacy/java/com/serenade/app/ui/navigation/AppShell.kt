@@ -11,6 +11,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -25,6 +26,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +44,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -98,6 +102,7 @@ import com.serenade.app.data.Song
 import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
+import com.serenade.app.ui.components.DynamicIslandContent
 import com.serenade.app.ui.components.AppHeader
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
@@ -188,6 +193,28 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val listenMonths by library.listenMonths.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
+
+    val nextTrackPreview by app.effects.nextTrackPreview.collectAsState()
+    val nextSong = remember(queue, queueIndex, shuffle, repeat) { engine.peekNextSong() }
+    val remainingMs = durationMs - positionMs
+    val showNextTrackIsland = isPlaying && nextTrackPreview && nextSong != null && durationMs > 18_000L && remainingMs in 1_000L..15_000L && overlay !is Overlay.Player
+
+    val isPlayerOpen = overlay is Overlay.Player
+    val playerPillCorner by animateDpAsState(
+        targetValue = if (isPlayerOpen) 0.dp else 40.dp,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = 250f),
+        label = "pillCorner",
+    )
+    val playerPillSidePad by animateDpAsState(
+        targetValue = if (isPlayerOpen) 0.dp else 16.dp,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = 250f),
+        label = "pillSide",
+    )
+    val playerPillBottomPad by animateDpAsState(
+        targetValue = if (isPlayerOpen) 0.dp else 24.dp,
+        animationSpec = spring(dampingRatio = 0.74f, stiffness = 250f),
+        label = "pillBottom",
+    )
 
     // Arah slide animasi ganti lagu (berdasarkan perpindahan indeks antrian).
     var lastQueueIndex by remember { mutableIntStateOf(-1) }
@@ -575,63 +602,76 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             }
         }
 
-        // ── Overlay: player penuh (masuk halus, mengembang elastis dari mini player) ──
+        // ── Overlay: player penuh (mengembang elastis dari bentuk pill mini player) ──
         AnimatedVisibility(
-            visible = overlay is Overlay.Player,
-            enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = 280f)) { it / 3 } +
+            visible = isPlayerOpen,
+            enter = slideInVertically(spring(dampingRatio = 0.74f, stiffness = 250f)) { it } +
                 scaleIn(
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 280f),
-                    initialScale = 0.84f,
-                    transformOrigin = TransformOrigin(0.5f, 0.96f),
+                    animationSpec = spring(dampingRatio = 0.74f, stiffness = 250f),
+                    initialScale = 0.38f,
+                    transformOrigin = TransformOrigin(0.5f, 0.94f),
                 ) +
-                fadeIn(spring(stiffness = 320f)),
-            exit = slideOutVertically(spring(dampingRatio = 0.86f, stiffness = 320f)) { it / 3 } +
+                fadeIn(spring(stiffness = 300f)),
+            exit = slideOutVertically(spring(dampingRatio = 0.84f, stiffness = 280f)) { it } +
                 scaleOut(
-                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f),
-                    targetScale = 0.84f,
-                    transformOrigin = TransformOrigin(0.5f, 0.96f),
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 280f),
+                    targetScale = 0.38f,
+                    transformOrigin = TransformOrigin(0.5f, 0.94f),
                 ) +
-                fadeOut(tween(180)),
+                fadeOut(tween(200)),
         ) {
             val song = currentSong
             if (song != null) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))) {
-                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))) {
-                PlayerScreen(
-                    song = song,
-                    isPlaying = isPlaying,
-                    resolving = resolving,
-                    error = error,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    shuffle = shuffle,
-                    repeat = repeat,
-                    isFavorite = song.videoId in favIds,
-                    queue = queue,
-                    queueIndex = queueIndex,
-                    onClose = { overlay = null },
-                    onTogglePlay = engine::togglePlay,
-                    onNext = engine::next,
-                    onPrevious = engine::previous,
-                    onSeek = engine::seekTo,
-                    onToggleShuffle = engine::toggleShuffle,
-                    onCycleRepeat = engine::cycleRepeat,
-                    onToggleFavorite = { library.toggleFavorite(song) },
-                    onJumpTo = engine::jumpTo,
-                    onMoveInQueue = engine::moveInQueue,
-                    onRemoveFromQueue = engine::removeFromQueue,
-                    slideDir = slideDir,
-                    onAddToPlaylist = { addSongTarget = song },
-                    onShareLyrics = { lines -> lyricsShareTarget = song to lines },
-                    onShareSong = {
-                        val accent = shareAccent
-                        uiScope.launch {
-                            val bmp = runCatching { SongShareImage.render(context, song, accent) }.getOrNull()
-                            if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null, "${song.title} — ${song.artist}")
-                        }
-                    },
-                )
-                }
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f))) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = playerPillSidePad)
+                            .padding(bottom = playerPillBottomPad)
+                            .clip(
+                                RoundedCornerShape(
+                                    topStart = if (playerPillCorner == 0.dp) 28.dp else playerPillCorner,
+                                    topEnd = if (playerPillCorner == 0.dp) 28.dp else playerPillCorner,
+                                    bottomStart = playerPillCorner,
+                                    bottomEnd = playerPillCorner,
+                                )
+                            )
+                    ) {
+                        PlayerScreen(
+                            song = song,
+                            isPlaying = isPlaying,
+                            resolving = resolving,
+                            error = error,
+                            positionMs = positionMs,
+                            durationMs = durationMs,
+                            shuffle = shuffle,
+                            repeat = repeat,
+                            isFavorite = song.videoId in favIds,
+                            queue = queue,
+                            queueIndex = queueIndex,
+                            onClose = { overlay = null },
+                            onTogglePlay = engine::togglePlay,
+                            onNext = engine::next,
+                            onPrevious = engine::previous,
+                            onSeek = engine::seekTo,
+                            onToggleShuffle = engine::toggleShuffle,
+                            onCycleRepeat = engine::cycleRepeat,
+                            onToggleFavorite = { library.toggleFavorite(song) },
+                            onJumpTo = engine::jumpTo,
+                            onMoveInQueue = engine::moveInQueue,
+                            onRemoveFromQueue = engine::removeFromQueue,
+                            slideDir = slideDir,
+                            onAddToPlaylist = { addSongTarget = song },
+                            onShareLyrics = { lines -> lyricsShareTarget = song to lines },
+                            onShareSong = {
+                                val accent = shareAccent
+                                uiScope.launch {
+                                    val bmp = runCatching { SongShareImage.render(context, song, accent) }.getOrNull()
+                                    if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null, "${song.title} — ${song.artist}")
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -930,6 +970,41 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 },
                 onDismiss = { deleteTarget = null },
             )
+        }
+
+        // ── Dynamic Island: Notifikasi preview lagu berikutnya ──
+        AnimatedVisibility(
+            visible = showNextTrackIsland,
+            enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
+                scaleIn(spring(0.72f, 280f), initialScale = 0.80f) +
+                fadeIn(spring(stiffness = 300f)),
+            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 300f)) { -it * 2 } +
+                scaleOut(tween(180), targetScale = 0.80f) +
+                fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 10.dp)
+                .zIndex(15f),
+        ) {
+            if (nextSong != null) {
+                val colors = MiuixTheme.colorScheme
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 380.dp)
+                        .fillMaxWidth(0.92f)
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.surfaceContainerHighest.copy(alpha = 0.94f))
+                        .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(50)),
+                ) {
+                    DynamicIslandContent(
+                        song = nextSong,
+                        secondsLeft = (remainingMs / 1000).toInt().coerceAtLeast(1),
+                        onClick = { overlay = Overlay.Player },
+                        onSkip = { engine.next() },
+                    )
+                }
+            }
         }
 
         // ── Popup pembaruan / changelog (animasi, sekali per versi) ──

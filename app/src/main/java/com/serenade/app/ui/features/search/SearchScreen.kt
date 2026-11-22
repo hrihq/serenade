@@ -1,5 +1,15 @@
 package com.serenade.app.ui.features.search
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -182,83 +192,103 @@ fun SearchScreen(
 
         val hasResults = if (state.type == SearchType.SONGS) state.results.isNotEmpty() else state.playlistResults.isNotEmpty()
 
-        when {
-            state.loading && !hasResults -> Box(
-                Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator(color = primary, strokeWidth = 3.dp)
-            }
-            state.error != null && !hasResults -> EmptyState("Pencarian gagal: ${state.error}")
-            !state.searched && state.query.isBlank() -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
-            ) {
-                if (recentSearches.isNotEmpty()) {
-                    item(key = "recent-head") {
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+        val displayPhase = when {
+            state.loading && !hasResults -> 0
+            state.error != null && !hasResults -> 1
+            !state.searched && state.query.isBlank() -> 2
+            !hasResults -> 3
+            else -> 4
+        }
+
+        AnimatedContent(
+            targetState = displayPhase,
+            transitionSpec = {
+                (fadeIn(tween(260)) + slideInVertically(spring(dampingRatio = 0.78f, stiffness = 280f)) { it / 8 })
+                    .togetherWith(fadeOut(tween(180)))
+            },
+            label = "searchPhaseAnim",
+        ) { phase ->
+            when (phase) {
+                0 -> Box(
+                    Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = primary, strokeWidth = 3.dp)
+                }
+                1 -> EmptyState("Pencarian gagal: ${state.error}")
+                2 -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
+                ) {
+                    item(key = "recent-section") {
+                        AnimatedVisibility(
+                            visible = recentSearches.isNotEmpty(),
+                            enter = fadeIn(tween(220)) + expandVertically(tween(220)),
+                            exit = fadeOut(tween(200)) + shrinkVertically(tween(240)),
                         ) {
-                            Icon(
-                                Icons.Rounded.History,
-                                contentDescription = null,
-                                tint = colors.onSurfaceVariantSummary,
-                                modifier = Modifier.size(16.dp),
-                            )
-                            Text(
-                                "Pencarian terakhir",
-                                modifier = Modifier.weight(1f).padding(start = 8.dp),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.onSurfaceVariantSummary,
-                            )
-                            Text(
-                                "Hapus",
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .pressClickable(onClearRecent)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                                fontSize = 12.5.sp,
-                                color = primary,
-                            )
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.History,
+                                        contentDescription = null,
+                                        tint = colors.onSurfaceVariantSummary,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Text(
+                                        "Pencarian terakhir",
+                                        modifier = Modifier.weight(1f).padding(start = 8.dp),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onSurfaceVariantSummary,
+                                    )
+                                    Text(
+                                        "Hapus",
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .pressClickable(onClearRecent)
+                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                        fontSize = 12.5.sp,
+                                        color = primary,
+                                    )
+                                }
+                                FlowRow(
+                                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    recentSearches.forEach { q ->
+                                        QueryChip(text = q, onClick = { onPickQuery(q) })
+                                    }
+                                }
+                            }
                         }
                     }
-                    item(key = "recent-chips") {
+                    item(key = "mood-head") {
+                        Text(
+                            "Jelajahi suasana",
+                            modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                    item(key = "mood-chips") {
                         FlowRow(
-                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            recentSearches.forEach { q ->
-                                QueryChip(text = q, onClick = { onPickQuery(q) })
+                            Moods.forEach { m ->
+                                QueryChip(text = m, onClick = { onPickQuery(m) })
                             }
                         }
                     }
                 }
-                item(key = "mood-head") {
-                    Text(
-                        "Jelajahi suasana",
-                        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.onSurfaceVariantSummary,
-                    )
-                }
-                item(key = "mood-chips") {
-                    FlowRow(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Moods.forEach { m ->
-                            QueryChip(text = m, onClick = { onPickQuery(m) })
-                        }
-                    }
-                }
-            }
-            !hasResults -> EmptyState("Tidak ada hasil untuk \"${state.query}\"")
-            else -> Column(Modifier.fillMaxSize()) {
+                3 -> EmptyState("Tidak ada hasil untuk \"${state.query}\"")
+                else -> Column(Modifier.fillMaxSize()) {
                 if (state.loading) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -370,6 +400,8 @@ fun SearchScreen(
                 }
             }
         }
+    }
+}
     }
 }
 

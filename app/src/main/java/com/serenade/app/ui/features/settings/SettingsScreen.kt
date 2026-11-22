@@ -97,6 +97,7 @@ fun SettingsScreen(
     val virtStrength by effects.virtStrength.collectAsState()
     val autoplay by effects.autoplayRadio.collectAsState()
     val smooth by effects.smoothTransition.collectAsState()
+    val nextTrackPreview by effects.nextTrackPreview.collectAsState()
     val autoCache by offline.autoCache.collectAsState()
     val autoMax by offline.maxAuto.collectAsState()
     val saved by offline.saved.collectAsState()
@@ -299,6 +300,13 @@ fun SettingsScreen(
                     "Volume turun di detik akhir, naik lagi di awal lagu berikutnya",
                     smooth,
                     effects::setSmoothTransition,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Notifikasi lagu berikutnya",
+                    "Tampilkan dynamic island di atas saat lagu hampir selesai",
+                    nextTrackPreview,
+                    effects::setNextTrackPreview,
                 )
             }
         }

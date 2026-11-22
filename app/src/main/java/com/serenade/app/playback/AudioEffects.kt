@@ -42,6 +42,10 @@ class AudioEffects(context: Context) {
     private val _smoothTransition = MutableStateFlow(prefs.getBoolean("smooth_transition", true))
     val smoothTransition: StateFlow<Boolean> = _smoothTransition
 
+    /** Tampilkan dynamic island notifikasi preview lagu berikutnya saat mendekati akhir putar. */
+    private val _nextTrackPreview = MutableStateFlow(prefs.getBoolean("next_track_preview", true))
+    val nextTrackPreview: StateFlow<Boolean> = _nextTrackPreview
+
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var boundSessionId = -1
@@ -135,6 +139,11 @@ class AudioEffects(context: Context) {
     fun setAutoplayRadio(on: Boolean) {
         _autoplayRadio.value = on
         prefs.edit().putBoolean("autoplay_radio", on).apply()
+    }
+
+    fun setNextTrackPreview(on: Boolean) {
+        _nextTrackPreview.value = on
+        prefs.edit().putBoolean("next_track_preview", on).apply()
     }
 
     private fun release() {

@@ -1,5 +1,13 @@
 package com.serenade.app.ui.features.history
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +38,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +55,8 @@ import com.serenade.app.data.Song
 import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.pressClickable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -60,6 +74,20 @@ fun HistoryScreen(
     onClear: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var isClearing by remember { mutableStateOf(false) }
+
+    val handleClear = {
+        if (!isClearing && events.isNotEmpty()) {
+            scope.launch {
+                isClearing = true
+                delay(240)
+                onClear()
+                isClearing = false
+            }
+        }
+    }
+
     val groups = remember(events) {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 0)
@@ -98,7 +126,7 @@ fun HistoryScreen(
             Text("Riwayat putar", fontSize = 18.5.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
             Spacer(Modifier.weight(1f))
             if (events.isNotEmpty()) {
-                IconButton(onClick = onClear) {
+                IconButton(onClick = { handleClear() }) {
                     Icon(
                         Icons.Rounded.DeleteSweep,
                         contentDescription = "Hapus riwayat",
@@ -108,22 +136,30 @@ fun HistoryScreen(
             }
         }
 
-        if (groups.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(
-                        Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(colors.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Rounded.History, null, tint = colors.onSurfaceVariantSummary, modifier = Modifier.size(32.dp))
+        AnimatedContent(
+            targetState = groups.isEmpty() || isClearing,
+            transitionSpec = {
+                (fadeIn(tween(280)) + scaleIn(spring(dampingRatio = 0.78f, stiffness = 280f), initialScale = 0.92f))
+                    .togetherWith(fadeOut(tween(200)) + scaleOut(tween(200), targetScale = 0.92f))
+            },
+            label = "historyEmptyTransition",
+        ) { isEmpty ->
+            if (isEmpty) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(
+                            Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.History, null, tint = colors.onSurfaceVariantSummary, modifier = Modifier.size(32.dp))
+                        }
+                        Text("Belum ada riwayat putar", color = colors.onSurfaceVariantSummary, fontSize = 14.sp)
                     }
-                    Text("Belum ada riwayat putar", color = colors.onSurfaceVariantSummary, fontSize = 14.sp)
                 }
-            }
-        } else {
+            } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),

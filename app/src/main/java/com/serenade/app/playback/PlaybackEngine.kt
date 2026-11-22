@@ -402,6 +402,13 @@ class PlaybackEngine(
         orderPos = if (keepCurrent) order.indexOf(cur).coerceAtLeast(0) else 0
     }
 
+    fun peekNextSong(): Song? {
+        val q = _queue.value
+        if (q.isEmpty()) return null
+        val nxt = peekNextIndex() ?: return null
+        return q.getOrNull(nxt)
+    }
+
     private fun peekNextIndex(): Int? {
         if (order.isEmpty()) return null
         return if (orderPos + 1 < order.size) order[orderPos + 1]
