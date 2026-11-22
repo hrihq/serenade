@@ -264,7 +264,9 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                     )
                 } catch (e: CancellationException) { throw e
                 } catch (e: Exception) {
-                    mutable.value = mutable.value.copy(error = e.message, searching = false)
+                    val msg = e.message.orEmpty()
+                    val userFriendly = if (msg.contains("409")) null else msg
+                    mutable.value = mutable.value.copy(error = userFriendly, searching = false)
                 }
             }
         }
@@ -436,6 +438,7 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                     "Pencarian nama belum aktif di server. Jalankan backend/migrations/001_social_find_profiles.sql di Supabase SQL Editor."
                 status == 404 -> "Endpoint layanan tidak ditemukan (HTTP 404). Periksa URL Supabase yang dipakai build aplikasi."
                 status == 401 -> "Sesi kedaluwarsa. Coba lagi atau periksa konfigurasi layanan."
+                status == 409 -> "Terjadi benturan data profil. Coba simpan ulang nama atau segarkan profil."
                 status == 429 -> "Terlalu banyak permintaan. Coba lagi nanti."
                 else -> "Aktivitas belum tersinkron (HTTP $status). Periksa koneksi dan pengaturan layanan."
             })
