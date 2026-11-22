@@ -402,8 +402,6 @@ fun SearchScreen(
         }
     }
 }
-    }
-}
 
 @Composable
 private fun QueryChip(text: String, onClick: () -> Unit) {
