@@ -310,25 +310,61 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    val activeTab = Tab.entries.getOrElse(tab) { Tab.HOME }
-                    AppHeader(
-                        title = activeTab.title,
-                        subtitle = when (activeTab) {
-                            Tab.HOME -> "Musik pilihan untukmu"
-                            Tab.SEARCH -> when {
-                                search.loading -> "Mencari musik…"
-                                search.results.isNotEmpty() -> "${search.results.size} lagu ditemukan"
-                                else -> "Temukan lagu dan artis"
+                    AnimatedContent(
+                        targetState = miniVisible && navCollapsed,
+                        transitionSpec = {
+                            if (targetState) {
+                                (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(240)))
+                                    .togetherWith(slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(180)))
+                            } else {
+                                (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(240)))
+                                    .togetherWith(slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(180)))
                             }
-                            Tab.SOCIAL -> if (social.enabled) "${social.friends.size} mengikuti" else "Musik lebih seru bersama teman"
-                            Tab.LIBRARY -> "${playlists.size} playlist · ${favorites.size} favorit"
                         },
-                        onBack = { backDispatcher?.onBackPressed() },
-                        onSettings = { overlay = Overlay.Settings },
-                        onRecap = { overlay = Overlay.Recap },
-                        onHistory = { overlay = Overlay.History },
-                        onListenTogether = { overlay = Overlay.ListenTogether },
-                    )
+                        label = "topBarTransition",
+                    ) { showMiniAtTop ->
+                        if (showMiniAtTop) {
+                            val song = currentSong
+                            if (song != null) {
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .statusBarsPadding()
+                                        .padding(start = BarMargin, end = BarMargin, top = 6.dp, bottom = 6.dp),
+                                ) {
+                                    LegacyMiniPlayer(
+                                        song = song,
+                                        isPlaying = isPlaying,
+                                        positionMs = positionMs,
+                                        durationMs = durationMs,
+                                        onTogglePlay = { engine.togglePlay() },
+                                        onNext = { engine.next() },
+                                        onClick = { overlay = Overlay.Player },
+                                    )
+                                }
+                            }
+                        } else {
+                            val activeTab = Tab.entries.getOrElse(tab) { Tab.HOME }
+                            AppHeader(
+                                title = activeTab.title,
+                                subtitle = when (activeTab) {
+                                    Tab.HOME -> "Musik pilihan untukmu"
+                                    Tab.SEARCH -> when {
+                                        search.loading -> "Mencari musik…"
+                                        search.results.isNotEmpty() -> "${search.results.size} lagu ditemukan"
+                                        else -> "Temukan lagu dan artis"
+                                    }
+                                    Tab.SOCIAL -> if (social.enabled) "${social.friends.size} mengikuti" else "Musik lebih seru bersama teman"
+                                    Tab.LIBRARY -> "${playlists.size} playlist · ${favorites.size} favorit"
+                                },
+                                onBack = { backDispatcher?.onBackPressed() },
+                                onSettings = { overlay = Overlay.Settings },
+                                onRecap = { overlay = Overlay.Recap },
+                                onHistory = { overlay = Overlay.History },
+                                onListenTogether = { overlay = Overlay.ListenTogether },
+                            )
+                        }
+                    }
                 },
             ) { padding ->
                 Box(Modifier.fillMaxSize()) {
@@ -425,89 +461,21 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AnimatedVisibility(
-                            visible = miniVisible,
+                            visible = miniVisible && !navCollapsed,
                             enter = slideInVertically(LiquidMotion.gentle()) { it / 2 } + fadeIn(LiquidMotion.snappy()),
                             exit = slideOutVertically(LiquidMotion.snappy()) { it / 2 } + fadeOut(LiquidMotion.snappy()),
                         ) {
                             val song = currentSong
                             if (song != null) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .height(MiniHeight)
-                                        .clickable { overlay = Overlay.Player },
-                                ) {
-                                    Box(
-                                        Modifier
-                                            .matchParentSize()
-                                            .clip(RoundedCornerShape(20.dp))
-                                            .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
-                                    )
-                                    Row(
-                                        modifier = Modifier.matchParentSize().padding(horizontal = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        Artwork(song.thumbnail, 44.dp, corner = 12.dp)
-                                        Crossfade(
-                                            targetState = song.videoId,
-                                            modifier = Modifier.weight(1f),
-                                            label = "miniTitle",
-                                        ) { _ ->
-                                            Column {
-                                                Text(
-                                                    song.title,
-                                                    color = MiuixTheme.colorScheme.onSurface,
-                                                    fontSize = 13.5.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                Text(
-                                                    song.artist,
-                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                    fontSize = 11.5.sp,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                        }
-                                        IconButton(onClick = { engine.togglePlay() }, modifier = Modifier.size(40.dp)) {
-                                            PlayPauseIcon(
-                                                isPlaying = isPlaying,
-                                                tint = MiuixTheme.colorScheme.onSurface,
-                                                modifier = Modifier.size(28.dp),
-                                            )
-                                        }
-                                        IconButton(onClick = { engine.next() }, modifier = Modifier.size(40.dp)) {
-                                            Icon(
-                                                Icons.Rounded.SkipNext,
-                                                contentDescription = "Berikutnya",
-                                                tint = MiuixTheme.colorScheme.onSurface,
-                                                modifier = Modifier.size(26.dp),
-                                            )
-                                        }
-                                    }
-                                    // Progress tipis di dasar mini player (custom,
-                                    // tanpa stop-indicator bawaan Material yang
-                                    // meninggalkan titik mengambang di kanan).
-                                    val frac = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
-                                    Box(
-                                        Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .fillMaxWidth()
-                                            .height(2.5.dp)
-                                            .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                                            .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f)),
-                                    ) {
-                                        Box(
-                                            Modifier
-                                                .fillMaxWidth(frac.coerceIn(0f, 1f))
-                                                .height(2.5.dp)
-                                                .background(MiuixTheme.colorScheme.primary),
-                                        )
-                                    }
-                                }
+                                LegacyMiniPlayer(
+                                    song = song,
+                                    isPlaying = isPlaying,
+                                    positionMs = positionMs,
+                                    durationMs = durationMs,
+                                    onTogglePlay = { engine.togglePlay() },
+                                    onNext = { engine.next() },
+                                    onClick = { overlay = Overlay.Player },
+                                )
                             }
                         }
 
@@ -972,6 +940,93 @@ private fun LegacyNavBar(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LegacyMiniPlayer(
+    song: Song,
+    isPlaying: Boolean,
+    positionMs: Long,
+    durationMs: Long,
+    onTogglePlay: () -> Unit,
+    onNext: () -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(MiniHeight)
+            .clickable(onClick = onClick),
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(20.dp))
+                .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
+        )
+        Row(
+            modifier = Modifier.matchParentSize().padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Artwork(song.thumbnail, 44.dp, corner = 12.dp)
+            Crossfade(
+                targetState = song.videoId,
+                modifier = Modifier.weight(1f),
+                label = "miniTitle",
+            ) { _ ->
+                Column {
+                    Text(
+                        song.title,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        song.artist,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            IconButton(onClick = onTogglePlay, modifier = Modifier.size(40.dp)) {
+                PlayPauseIcon(
+                    isPlaying = isPlaying,
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    Icons.Rounded.SkipNext,
+                    contentDescription = "Berikutnya",
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+        }
+        val frac = if (durationMs > 0) positionMs.toFloat() / durationMs else 0f
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(2.5.dp)
+                .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
+                .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(frac.coerceIn(0f, 1f))
+                    .height(2.5.dp)
+                    .background(MiuixTheme.colorScheme.primary),
+            )
         }
     }
 }
