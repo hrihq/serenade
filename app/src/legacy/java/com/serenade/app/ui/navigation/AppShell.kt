@@ -77,7 +77,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
@@ -162,7 +161,7 @@ private sealed interface Overlay {
 
 private val BarMargin = 16.dp
 private val BarHeight = 64.dp
-private val MiniHeight = 64.dp
+private val MiniHeight = 68.dp
 private val BarPressedScale = 1.0f
 
 /**
@@ -307,30 +306,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         targetValue = if (navCollapsed) 58.dp else BarHeight,
         animationSpec = tween(340, easing = FastOutSlowInEasing),
         label = "navHeight",
-    )
-
-    var isNavMoving by remember { mutableStateOf(false) }
-    LaunchedEffect(navCollapsed) {
-        isNavMoving = true
-        kotlinx.coroutines.delay(260)
-        isNavMoving = false
-    }
-    val navMotionBlur by animateDpAsState(
-        targetValue = if (isNavMoving) 3.5.dp else 0.dp,
-        animationSpec = tween(120),
-        label = "navMotionBlur",
-    )
-
-    var isIslandMoving by remember { mutableStateOf(false) }
-    LaunchedEffect(isFloatingPlayerIsland, isIslandActive, currentSong?.videoId) {
-        isIslandMoving = true
-        kotlinx.coroutines.delay(260)
-        isIslandMoving = false
-    }
-    val islandMotionBlur by animateDpAsState(
-        targetValue = if (isIslandMoving) 3.5.dp else 0.dp,
-        animationSpec = tween(120),
-        label = "islandMotionBlur",
     )
 
     BackHandler(enabled = overlay == null && tab != Tab.HOME.ordinal) { tab = Tab.HOME.ordinal }
@@ -601,7 +576,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     scaleX = barScale
                                     scaleY = barScale
                                 }
-                                .blur(navMotionBlur),
+                                .clip(RoundedCornerShape(50)),
                         ) {
                             Box(
                                 Modifier
@@ -1044,10 +1019,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 fadeOut(tween(180)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 10.dp)
-                .zIndex(14f)
-                .blur(islandMotionBlur),
+                .padding(top = 8.dp)
+                .zIndex(14f),
         ) {
             if (currentSong != null) {
                 DynamicIslandPlayer(
@@ -1076,10 +1049,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 fadeOut(tween(180)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 10.dp)
-                .zIndex(15f)
-                .blur(islandMotionBlur),
+                .padding(top = 8.dp)
+                .zIndex(15f),
         ) {
             if (nextSong != null) {
                 Box(
@@ -1195,11 +1166,11 @@ private fun LegacyMiniPlayer(
                 .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
         )
         Row(
-            modifier = Modifier.matchParentSize().padding(start = 10.dp, end = 12.dp),
+            modifier = Modifier.matchParentSize().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Artwork(song.thumbnail, 44.dp, corner = 14.dp)
+            Artwork(song.thumbnail, 42.dp, corner = 13.dp)
             Crossfade(
                 targetState = song.videoId,
                 modifier = Modifier.weight(1f),
@@ -1243,9 +1214,9 @@ private fun LegacyMiniPlayer(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 24.dp, end = 24.dp, bottom = 6.dp)
+                .padding(start = 20.dp, end = 20.dp, bottom = 6.dp)
                 .fillMaxWidth()
-                .height(3.5.dp)
+                .height(2.5.dp)
                 .clip(RoundedCornerShape(50))
                 .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.2f)),
         ) {

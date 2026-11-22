@@ -6,7 +6,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,28 +37,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.InnerTube
-import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
 import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
@@ -160,20 +150,6 @@ fun HomeScreen(
         if (state.loading || state.error != null) return@LazyColumn
 
         val feed = state.feed
-
-        // ── Stacked Cards Deck untuk Mix Utama ──
-        if (feed != null && feed.shelves.isNotEmpty() && (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MIXES)) {
-            val primaryShelf = feed.shelves.firstOrNull { it.songs.isNotEmpty() }
-            if (primaryShelf != null) {
-                item(key = "stacked-deck") {
-                    StackedCardDeck(
-                        songs = primaryShelf.songs,
-                        onPlay = onPlaySongs,
-                        modifier = Modifier.animateItem(),
-                    )
-                }
-            }
-        }
 
         // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
         if (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.ARTISTS) {
@@ -296,172 +272,6 @@ private fun FolderCategoryTabs(
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                     color = if (isSelected) colors.onPrimary else colors.onSurface,
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StackedCardDeck(
-    songs: List<Song>,
-    onPlay: (List<Song>, Int) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (songs.isEmpty()) return
-    var topIndex by remember { mutableIntStateOf(0) }
-    val displaySongs = remember(songs, topIndex) {
-        val count = songs.size.coerceAtMost(3)
-        List(count) { i -> songs[(topIndex + i) % songs.size] }
-    }
-    val currentSong = displaySongs.firstOrNull() ?: return
-    val colors = MiuixTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    var dragOffsetX by remember { mutableFloatStateOf(0f) }
-    val swipeThreshold = 130f
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(colors.surfaceContainer)
-            .border(1.dp, colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
-            .padding(16.dp)
-            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Koleksi Stacked",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = colors.onSurface,
-            )
-            Text(
-                "${topIndex + 1}/${songs.size}",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurfaceVariantSummary,
-            )
-        }
-        Spacer(Modifier.height(14.dp))
-
-        // 3D Overlapping Stack Deck with horizontal swipe
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-            contentAlignment = Alignment.Center,
-        ) {
-            // Layer 2 (back)
-            if (displaySongs.size > 2) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.82f)
-                        .height(130.dp)
-                        .offset(y = (-14).dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.surfaceContainerHighest.copy(alpha = 0.45f)),
-                )
-            }
-            // Layer 1 (mid)
-            if (displaySongs.size > 1) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.89f)
-                        .height(140.dp)
-                        .offset(y = (-7).dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.surfaceContainerHighest.copy(alpha = 0.75f)),
-                )
-            }
-            // Layer 0 (top active card): swipeable & dynamically expands for multi-line title
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth(0.96f)
-                    .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
-                    .graphicsLayer {
-                        rotationZ = (dragOffsetX / 28f).coerceIn(-10f, 10f)
-                    }
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(colors.surfaceContainerHigh)
-                    .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
-                    .padding(14.dp)
-                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
-                    .pointerInput(topIndex, songs.size) {
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                dragOffsetX += dragAmount
-                            },
-                            onDragEnd = {
-                                if (abs(dragOffsetX) > swipeThreshold) {
-                                    topIndex = (topIndex + 1) % songs.size
-                                    dragOffsetX = 0f
-                                } else {
-                                    scope.launch {
-                                        androidx.compose.animation.core.animate(
-                                            initialValue = dragOffsetX,
-                                            targetValue = 0f,
-                                        ) { v, _ -> dragOffsetX = v }
-                                    }
-                                }
-                            },
-                            onDragCancel = {
-                                dragOffsetX = 0f
-                            },
-                        )
-                    },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Artwork(
-                    url = currentSong.thumbnail,
-                    size = 94.dp,
-                    corner = 14.dp,
-                )
-                Spacer(Modifier.width(14.dp))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        currentSong.title,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 19.sp,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        currentSong.artist,
-                        fontSize = 12.sp,
-                        color = colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(colors.primary)
-                            .clickable { onPlay(songs, topIndex) }
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.PlayArrow, null, tint = colors.onPrimary, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("Putar Lagu", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = colors.onPrimary)
-                        }
-                    }
-                }
             }
         }
     }

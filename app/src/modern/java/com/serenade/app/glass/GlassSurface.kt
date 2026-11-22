@@ -219,7 +219,7 @@ fun Modifier.liquidGlass(
     // 里面不能调用 @Composable。无条件调用以保证组合调用的次数稳定。
     val grainBrush = rememberGrainBrush()
 
-    return this.drawBackdrop(
+    return this.clip(shape).drawBackdrop(
         backdrop = backdrop,
         shape = { shape },
         highlight = { highlight },

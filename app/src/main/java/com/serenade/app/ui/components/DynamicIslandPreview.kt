@@ -1,6 +1,5 @@
 package com.serenade.app.ui.components
 
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -24,6 +23,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,48 +60,71 @@ fun DynamicIslandContent(
 ) {
     val colors = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
-    val dragX = remember { Animatable(0f) }
-    val dragY = remember { Animatable(0f) }
+    var dragX by remember { mutableFloatStateOf(0f) }
+    var dragY by remember { mutableFloatStateOf(0f) }
     var isDismissing by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
-            .offset { IntOffset(dragX.value.roundToInt(), dragY.value.roundToInt()) }
-            .alpha((1f - (abs(dragX.value) / 260f) - (abs(dragY.value) / 100f)).coerceIn(0f, 1f))
+            .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+            .alpha((1f - (abs(dragX) / 260f) - (abs(dragY) / 100f)).coerceIn(0f, 1f))
             .pointerInput(song.videoId) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
                         change.consume()
                         if (!isDismissing) {
-                            scope.launch {
-                                dragX.snapTo(dragX.value + dragAmount.x)
-                                dragY.snapTo((dragY.value + dragAmount.y).coerceAtMost(12f))
-                            }
+                            dragX += dragAmount.x
+                            dragY = (dragY + dragAmount.y).coerceAtMost(12f)
                         }
                     },
                     onDragEnd = {
-                        if (!isDismissing && (dragY.value < -26f || abs(dragX.value) > 60f)) {
+                        if (!isDismissing && (dragY < -26f || abs(dragX) > 60f)) {
                             isDismissing = true
                             scope.launch {
-                                val targetX = if (dragX.value > 0) 400f else if (dragX.value < 0) -400f else 0f
-                                val targetY = if (dragY.value < -12f) -220f else 0f
-                                if (targetY != 0f) dragY.animateTo(targetY, tween(140))
-                                if (targetX != 0f) dragX.animateTo(targetX, tween(140))
+                                val targetX = if (dragX > 0) 400f else if (dragX < 0) -400f else 0f
+                                val targetY = if (dragY < -12f) -220f else 0f
+                                launch {
+                                    androidx.compose.animation.core.animate(
+                                        initialValue = dragX,
+                                        targetValue = targetX,
+                                        animationSpec = tween(140),
+                                    ) { v, _ -> dragX = v }
+                                }
+                                if (targetY != 0f) {
+                                    launch {
+                                        androidx.compose.animation.core.animate(
+                                            initialValue = dragY,
+                                            targetValue = targetY,
+                                            animationSpec = tween(140),
+                                        ) { v, _ -> dragY = v }
+                                    }
+                                }
+                                kotlinx.coroutines.delay(140)
                                 onDismiss()
                             }
                         } else if (!isDismissing) {
                             scope.launch {
-                                dragX.animateTo(0f, tween(160))
-                                dragY.animateTo(0f, tween(160))
+                                launch {
+                                    androidx.compose.animation.core.animate(
+                                        initialValue = dragX,
+                                        targetValue = 0f,
+                                        animationSpec = tween(160),
+                                    ) { v, _ -> dragX = v }
+                                }
+                                launch {
+                                    androidx.compose.animation.core.animate(
+                                        initialValue = dragY,
+                                        targetValue = 0f,
+                                        animationSpec = tween(160),
+                                    ) { v, _ -> dragY = v }
+                                }
                             }
                         }
                     },
                     onDragCancel = {
                         if (!isDismissing) {
-                            scope.launch {
-                                dragX.animateTo(0f, tween(160))
-                                dragY.animateTo(0f, tween(160))
-                            }
+                            dragX = 0f
+                            dragY = 0f
                         }
                     },
                 )
