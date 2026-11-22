@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.28 / versionCode 36**. OAuth YouTube Music & Spotify, Dynamic Island expandable player, redesign Home folders & stacked cards, streak flame di Stats, NetEase FLAC di Search, Miuix liquid glass widget, custom color palette picker, dan directional slide+bounce tab transitions diimplementasikan. Desktop on hold.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.28 / versionCode 36** (CI run 45010799174 SUKSES). OAuth YouTube Music & Spotify, Dynamic Island expandable player, redesign Home folders & stacked cards, streak flame di Stats, NetEase FLAC di Search, Miuix liquid glass widget, custom color palette picker, dan directional slide+bounce tab transitions diimplementasikan. Desktop on hold.
 Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 
 ## Identitas
@@ -9,7 +9,7 @@ Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Rilis situs publik terakhir: **1.23** (versionCode 27). Kode mobile lokal & repo saat ini: **1.28 / versionCode 36** (CI build berjalan). Klien Desktop: **desktop/** (Pure Rust, tanpa webview).
+- Rilis situs publik terakhir: **1.23** (versionCode 27). Kode mobile lokal & repo saat ini: **1.28 / versionCode 36** (CI sukses; tahan publikasi ke situs hingga instruksi user). Klien Desktop: **desktop/** (Pure Rust, tanpa webview).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
