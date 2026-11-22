@@ -636,17 +636,20 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             val song = currentSong
             if (song != null) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.38f))) {
+                    val safeSidePad = playerPillSidePad.coerceAtLeast(0.dp)
+                    val safeBottomPad = playerPillBottomPad.coerceAtLeast(0.dp)
+                    val safeCorner = playerPillCorner.coerceAtLeast(0.dp)
                     Box(
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = playerPillSidePad)
-                            .padding(bottom = playerPillBottomPad)
+                            .padding(horizontal = safeSidePad)
+                            .padding(bottom = safeBottomPad)
                             .clip(
                                 RoundedCornerShape(
-                                    topStart = if (playerPillCorner == 0.dp) 28.dp else playerPillCorner,
-                                    topEnd = if (playerPillCorner == 0.dp) 28.dp else playerPillCorner,
-                                    bottomStart = playerPillCorner,
-                                    bottomEnd = playerPillCorner,
+                                    topStart = if (safeCorner <= 0.5.dp) 28.dp else safeCorner,
+                                    topEnd = if (safeCorner <= 0.5.dp) 28.dp else safeCorner,
+                                    bottomStart = safeCorner,
+                                    bottomEnd = safeCorner,
                                 )
                             )
                     ) {
