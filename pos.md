@@ -551,12 +551,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **Optimalisasi CI Build**: Matikan `checkReleaseBuilds` dan bypass `lintVital` pada task release Gradle via `build.gradle.kts` dan `-x lint` di workflow untuk mengeliminasi freeze/hang 25+ menit pada tahap desugaring legacy di GitHub Actions runner.
 - **Refinement v1.28 & Fitur Sosial Baru**:
   - Hapus system overlay luar aplikasi `DynamicIslandOverlayService` dan izin `SYSTEM_ALERT_WINDOW`.
-  - Notifikasi Ganti Lagu & Lagu Berikutnya: komponen `TrackNotificationCapsule` melayang di atas layar saat ganti lagu (NowPlaying dengan visualizer live selama 3.5 detik) dan saat mendekati akhir lagu (<15 detik dengan tombol skip). Dilengkapi swipe dismiss interaktif dan saklar di Pengaturan.
+  - Notifikasi Ganti Lagu & Lagu Berikutnya: komponen `TrackNotificationCapsule` melayang di atas layar saat ganti lagu (NowPlaying dengan visualizer live selama 3.5 detik) dan saat mendekati akhir lagu (<15 detik dengan tombol skip). Dilengkapi swipe dismiss interaktif, saklar di Pengaturan, serta transisi halus di mana header/bar atas otomatis bergeser ke atas (`-100.dp` fade-out) saat notifikasi muncul sehingga tidak saling menumpuk.
   - Fitur Share Link Playlist: serialisasi playlist (`PlaylistShare`) berbasis GZIP + Base64 URL-safe (`https://serenade.app/playlist?d=...` / `serenade://playlist`). Terintegrasi dengan deep link `MainActivity` dan `PlaylistImport` untuk impor 1-tap instan tanpa scraping.
   - Fitur Invite Teman Listen Together & Fallback Handshake: dialog ajak teman di dalam room, backend RPC `listen_room_invite`, serta fallback instan share sheet per-teman jika backend RPC belum diaplikasikan di Supabase, ditambah deep link `serenade://together?room=...`.
   - Kembalikan Mini Player ke Tinggi Semula & Bentuk Dinamis: `MiniHeight` dikembalikan ke 64dp, artwork 40dp (corner 12dp), progress bar ramping 2dp dengan padding horizontal 22dp dan bottom 4dp, berhias border gradasi halus `Brush.horizontalGradient` pada kapsul `RoundedCornerShape(50)`.
   - Halaman Awal Install Dinamis: `OnboardingScreen` diperbarui dengan visualizer audio mikro beranimasi live, ring ripple gelombang berdenyut berulang, kartu fitur interaktif, dan CTA "Mulai Mendengarkan".
-- **Validasi CI Sebelumnya**: GitHub Actions **45022832448 SUKSES** untuk commit `2c6fa64`.
+- **Validasi CI Sebelumnya**: GitHub Actions **45025519786 SUKSES** untuk commit `b9027e4`.
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 

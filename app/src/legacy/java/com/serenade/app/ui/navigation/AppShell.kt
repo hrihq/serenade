@@ -220,6 +220,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     var dismissedNextSongId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(currentSongId) { dismissedNextSongId = null }
     val showUpcomingNotif = trackNotifEnabled && isPlaying && nextSong != null && durationMs > 18_000L && remainingMs in 1_000L..15_000L && overlay !is Overlay.Player && nextSong.videoId != dismissedNextSongId && !showTrackChangeNotif
+    val isTrackNotifActive = ((showTrackChangeNotif && currentSong != null && currentSong.videoId != dismissedChangeSongId) || showUpcomingNotif) && overlay !is Overlay.Player
 
     val isPlayerOpen = overlay is Overlay.Player
     val playerPillCorner by animateDpAsState(
@@ -375,7 +376,22 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    Box(Modifier.fillMaxWidth()) {
+                    val headerOffset by animateDpAsState(
+                        targetValue = if (isTrackNotifActive) (-100).dp else 0.dp,
+                        animationSpec = spring(dampingRatio = 0.80f, stiffness = 240f),
+                        label = "headerOffset",
+                    )
+                    val headerAlpha by animateFloatAsState(
+                        targetValue = if (isTrackNotifActive) 0f else 1f,
+                        animationSpec = tween(200, easing = FastOutSlowInEasing),
+                        label = "headerAlpha",
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .offset(y = headerOffset)
+                            .alpha(headerAlpha),
+                    ) {
                         AnimatedContent(
                             targetState = miniVisible && navCollapsed,
                             transitionSpec = {
@@ -1003,12 +1019,12 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 
         // ── Notifikasi Melayang Ganti Lagu & Lagu Berikutnya ──
         AnimatedVisibility(
-            visible = (showTrackChangeNotif && currentSong != null && currentSong.videoId != dismissedChangeSongId) || showUpcomingNotif,
-            enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
-                scaleIn(spring(0.72f, 280f), initialScale = 0.85f) +
-                fadeIn(spring(stiffness = 300f)),
-            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 300f)) { -it * 2 } +
-                scaleOut(tween(180), targetScale = 0.85f) +
+            visible = isTrackNotifActive,
+            enter = slideInVertically(spring(dampingRatio = 0.76f, stiffness = 220f)) { -it * 2 } +
+                scaleIn(spring(0.76f, 220f), initialScale = 0.86f) +
+                fadeIn(tween(220, delayMillis = 40, easing = FastOutSlowInEasing)),
+            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 280f)) { -it * 2 } +
+                scaleOut(tween(180), targetScale = 0.86f) +
                 fadeOut(tween(180)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
