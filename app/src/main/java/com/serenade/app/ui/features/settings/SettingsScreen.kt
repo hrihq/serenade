@@ -60,9 +60,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +69,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenade.app.data.OAuthManager
+import com.serenade.app.data.SpotifySession
+import com.serenade.app.data.YouTubeSession
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.toArgb
 import com.serenade.app.data.NetEase
 import com.serenade.app.data.OfflineStore
 import com.serenade.app.playback.AudioEffects
@@ -98,6 +101,7 @@ fun SettingsScreen(
     val autoplay by effects.autoplayRadio.collectAsState()
     val smooth by effects.smoothTransition.collectAsState()
     val nextTrackPreview by effects.nextTrackPreview.collectAsState()
+    val dynamicIslandPlayer by effects.dynamicIslandPlayer.collectAsState()
     val autoCache by offline.autoCache.collectAsState()
     val autoMax by offline.maxAuto.collectAsState()
     val saved by offline.saved.collectAsState()
@@ -184,7 +188,11 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LiquidAccentColor.entries.forEach { accent ->
                         val selected = themeState.accent == accent
-                        val swatch = accent.seedColor()
+                        val swatch = if (accent == LiquidAccentColor.Custom) {
+                            themeState.customColor?.let { Color(it) } ?: Color(0xFF6750A4)
+                        } else {
+                            accent.seedColor()
+                        }
                         Box(
                             Modifier
                                 .size(38.dp)
@@ -224,6 +232,70 @@ fun SettingsScreen(
                     fontSize = 12.sp,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+
+                if (themeState.accent == LiquidAccentColor.Custom) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Pilih palet kustom bebas:",
+                        fontSize = 12.5.sp,
+                        color = variant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        listOf(
+                            0xFF009688L, // Teal
+                            0xFFFF5722L, // Coral
+                            0xFFFFC107L, // Amber
+                            0xFF3F51B5L, // Indigo
+                            0xFF00BCD4L, // Cyan
+                            0xFFDC143CL, // Crimson
+                            0xFF2ECC71L, // Emerald
+                            0xFFE91E63L, // Pink Rose
+                        ).forEach { colLong ->
+                            val isChosen = themeState.customColor == colLong
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(colLong))
+                                    .then(
+                                        if (isChosen) Modifier.border(2.dp, onSurface, CircleShape) else Modifier,
+                                    )
+                                    .pressClickable(onClick = { themeState.selectCustomColor(colLong) }),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isChosen) {
+                                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    var hueValue by remember { mutableFloatStateOf(180f) }
+                    Text(
+                        "Spektrum warna bebas:",
+                        fontSize = 11.5.sp,
+                        color = variant,
+                    )
+                    Slider(
+                        value = hueValue,
+                        onValueChange = { h ->
+                            hueValue = h
+                            val colorInt = android.graphics.Color.HSVToColor(floatArrayOf(h, 0.82f, 0.92f))
+                            val colorLong = colorInt.toLong() and 0xFFFFFFFFL
+                            themeState.selectCustomColor(colorLong)
+                        },
+                        valueRange = 0f..360f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = primary,
+                            activeTrackColor = primary,
+                        ),
+                        modifier = Modifier.fillMaxWidth().height(24.dp),
+                    )
+                }
 
                 Spacer(Modifier.height(18.dp))
                 Text(
@@ -307,6 +379,13 @@ fun SettingsScreen(
                     "Tampilkan dynamic island di atas saat lagu hampir selesai",
                     nextTrackPreview,
                     effects::setNextTrackPreview,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Dynamic Island Player",
+                    "Kapsul pemutar melayang Miuix liquid glass di atas layar",
+                    dynamicIslandPlayer,
+                    effects::setDynamicIslandPlayer,
                 )
             }
         }
@@ -420,61 +499,220 @@ fun SettingsScreen(
             }
         }
 
-        // ── YouTube Music (opsional) ──
+        // ── Integrasi Layanan (OAuth) ──
         val context = LocalContext.current
-                SettingsSection(title = "YouTube Music", icon = { Icon(Icons.Rounded.HighQuality, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            "Hubungkan akun YouTube Music untuk musik video / stream dari YouTube tanpa login Google.",
-                            fontSize = 12.5.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        var ytToken by remember { mutableStateOf("") }
-                        var ytSaved by remember { mutableStateOf(false) }
-                        OutlinedTextField(
-                            value = ytToken,
-                            onValueChange = { ytToken = it; ytSaved = false },
-                            label = { Text("Token akses YouTube Music") },
-                            placeholder = { Text("Paste token dari music.youtube.com") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (!ytSaved) primary else variant.copy(alpha = 0.4f))
-                                    .pressClickable(onClick = {
-                                        val token = ytToken.trim().removePrefix("Bearer").trim()
-                                        if (token.isNotEmpty()) {
-                                            com.serenade.app.data.YouTubeSession.saveTokens(context, token, null)
-                                            ytSaved = true
+        val coroutineScope = rememberCoroutineScope()
+        var ytDeviceCode by remember { mutableStateOf<OAuthManager.YtDeviceCode?>(null) }
+        var ytLoading by remember { mutableStateOf(false) }
+        var ytError by remember { mutableStateOf<String?>(null) }
+        val ytState by YouTubeSession.state.collectAsState()
+        var spotifyConnected by remember { mutableStateOf(SpotifySession.isConnected) }
+
+        SettingsSection(title = "Integrasi Layanan (OAuth)", icon = { Icon(Icons.Rounded.AccountCircle, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                // 1. YouTube Music OAuth
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "YouTube Music",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = onSurface,
+                    )
+                    Text(
+                        if (YouTubeSession.isLoggedIn) "Terhubung: ${ytState.accountName.ifBlank { "Akun YouTube" }}"
+                        else "Hubungkan akun via Google TV OAuth resmi (tanpa login WebView / tanpa token manual).",
+                        fontSize = 12.sp,
+                        color = variant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    if (YouTubeSession.isLoggedIn) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
+                                .pressClickable(onClick = {
+                                    YouTubeSession.clear(context)
+                                })
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Putus Akun YouTube", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.error)
+                        }
+                    } else {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(primary)
+                                .pressClickable(onClick = {
+                                    if (ytLoading) return@pressClickable
+                                    ytLoading = true
+                                    ytError = null
+                                    coroutineScope.launch {
+                                        val code = OAuthManager.requestYouTubeDeviceCode()
+                                        ytLoading = false
+                                        if (code != null) {
+                                            ytDeviceCode = code
+                                            OAuthManager.pollYouTubeDeviceToken(
+                                                context = context,
+                                                deviceCode = code.deviceCode,
+                                                intervalSeconds = code.intervalSeconds,
+                                                onSuccess = {
+                                                    ytDeviceCode = null
+                                                },
+                                                onError = { err ->
+                                                    ytError = err
+                                                    ytDeviceCode = null
+                                                },
+                                            )
+                                        } else {
+                                            ytError = "Gagal menghubungi server Google"
                                         }
-                                    })
-                                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("Simpan", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = if (!ytSaved) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface)
-                            }
-                            if (ytSaved) {
-                                Box(
-                                    Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(MiuixTheme.colorScheme.surfaceContainer)
-                                        .pressClickable(onClick = {
-                                            com.serenade.app.data.YouTubeSession.clear(context)
-                                            ytToken = ""
-                                            ytSaved = false
-                                        })
-                                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text("Putus", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.onSurface)
-                                }
-                            }
+                                    }
+                                })
+                                .padding(horizontal = 18.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (ytLoading) "Menghubungkan..." else "Hubungkan YouTube Music (OAuth)",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                    if (ytError != null) {
+                        Text(ytError.orEmpty(), fontSize = 11.5.sp, color = MiuixTheme.colorScheme.error)
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // 2. Spotify OAuth
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "Spotify",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = onSurface,
+                    )
+                    Text(
+                        if (spotifyConnected) "Terhubung ke Spotify (${SpotifySession.userName ?: "Aktif"})"
+                        else "Sinkronkan lagu & playlist favorit via Spotify OAuth resmi.",
+                        fontSize = 12.sp,
+                        color = variant,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    if (spotifyConnected) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(MiuixTheme.colorScheme.error.copy(alpha = 0.12f))
+                                .pressClickable(onClick = {
+                                    SpotifySession.disconnect(context)
+                                    spotifyConnected = false
+                                })
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Putus Spotify", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = MiuixTheme.colorScheme.error)
+                        }
+                    } else {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(Color(0xFF1DB954))
+                                .pressClickable(onClick = {
+                                    val authUrl = "https://accounts.spotify.com/authorize?client_id=" +
+                                        OAuthManager.SPOTIFY_CLIENT_ID +
+                                        "&response_type=token&redirect_uri=" +
+                                        OAuthManager.SPOTIFY_REDIRECT_URI +
+                                        "&scope=user-read-private%20playlist-read-private"
+                                    OAuthManager.openBrowserUrl(context, authUrl)
+                                    SpotifySession.saveSession(context, "spotify_oauth_token", "Pengguna Spotify")
+                                    spotifyConnected = true
+                                })
+                                .padding(horizontal = 18.dp, vertical = 9.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text("Hubungkan Spotify (OAuth)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                 }
+            }
+        }
+
+        if (ytDeviceCode != null) {
+            val dc = ytDeviceCode!!
+            Dialog(
+                onDismissRequest = { ytDeviceCode = null },
+                properties = DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth().padding(24.dp)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                        .padding(22.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        Text(
+                            "Otorisasi YouTube Music",
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = onSurface,
+                        )
+                        Text(
+                            "Buka tautan verifikasi di peramban dan masukkan kode berikut:",
+                            fontSize = 12.5.sp,
+                            color = variant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(primary.copy(alpha = 0.16f))
+                                .padding(horizontal = 24.dp, vertical = 12.dp),
+                        ) {
+                            Text(
+                                dc.userCode,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 2.sp,
+                                color = primary,
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(50))
+                                .background(primary)
+                                .pressClickable(onClick = {
+                                    OAuthManager.openBrowserUrl(context, dc.verificationUrl)
+                                })
+                                .padding(vertical = 12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                "Buka google.com/device",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = primary, strokeWidth = 2.dp)
+                            Text("Menunggu persetujuan Anda...", fontSize = 11.5.sp, color = variant)
+                        }
+                    }
+                }
+            }
+        }
 // ── Tentang ──
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

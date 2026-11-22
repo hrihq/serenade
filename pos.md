@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.27 / versionCode 35** (CI run 45000419867 SUKSES). Dynamic Island floating dark capsule, swipe-to-dismiss, expanding pill player, dan eliminasi pemotongan/clipping navbar saat ditekan/drag selesai diimplementasikan. Klien desktop Windows native Pure Rust (Slint UI + Rodio WASAPI) diinisialisasi dan berhasil dikompilasi di desktop/. Rilis situs/OTA menunggu konfirmasi eksplisit pengguna.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.28 / versionCode 36**. OAuth YouTube Music & Spotify, Dynamic Island expandable player, redesign Home folders & stacked cards, streak flame di Stats, NetEase FLAC di Search, Miuix liquid glass widget, custom color palette picker, dan directional slide+bounce tab transitions diimplementasikan. Desktop on hold.
 Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 
 ## Identitas
@@ -538,6 +538,18 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
     - Kolom lagu full-width dengan tag status pembeda `PC LOKAL` vs `STREAM`, info durasi/ukuran file.
     - Tombol "Pindai Ulang" di tab Musik Lokal untuk me-refresh berkas musik komputer secara instan.
     - Kontrol player responsif dengan status playback real-time (Offline vs Streaming).
+
+## v1.28 (Pengembangan Berjalan)
+
+- **Versi**: `versionCode = 36`, `versionName = "1.28"`.
+- **Integrasi OAuth YouTube Music & Spotify**: Hapus input manual token di Pengaturan. Ditambahkan `OAuthManager.kt` dengan alur resmi Google TV Device Flow (`/device/code` & polling token) serta integrasi Spotify OAuth (`SpotifySession.kt`).
+- **Dynamic Island Player Expandable**: Kapsul melayang Miuix liquid glass di atas layar (`DynamicIslandPlayer.kt`) dengan animasi gelombang audio, drag-to-dismiss, dan mode ekspansi kontrol pemutaran penuh (skip, prev, seek, play/pause) dengan switch on/off di Pengaturan.
+- **Redesain Beranda (Home)**: Kategori bergaya tab folder (`FolderCategoryTabs`: Semua, Koleksi Mix, Suasana, Artis Pilihan), kartu tumpuk bertingkat (`StackedCardDeck`), dan kartu Hadiah Streak Mendengarkan (`ListeningStreakRewardsCard.kt`) dengan tingkatan reward progresif.
+- **Fitur Api (Streak Flame) Pindah ke Stats/Recap**: Kobaran api dinamis berbasis procedural canvas (`RealisticFireAnimation.kt`) dengan lidah api bertingkat dan percikan bara api dipindahkan ke layar Stats (`RecapScreen.kt`) bersama statistik playlist dan koleksi.
+- **NetEase FLAC Pindah ke Layar Cari**: Filter pencarian di `SearchScreen.kt` dan `SearchViewModel.kt` kini mencakup chip "NetEase FLAC" berdampingan dengan "Lagu" dan "Playlist Orang Lain".
+- **Widget Miuix Liquid Glass & Aksen Warna Halus**: Latar belakang widget (`widget_bg.xml`, `widget_pill_bg.xml`) diperbarui dengan gradien kaca Miuix. Pembaruan tema aplikasi kini otomatis menyegarkan warna aksen widget secara halus.
+- **Pemilih Palet Kustom Bebas**: Pengguna dapat memilih preset warna aksen bebas atau menggeser spektrum warna secara dinamis di Pengaturan (`LiquidTheme.kt`, `ThemeState.kt`).
+- **Animasi Tab Slide & Bounce Dinamis**: Transisi pergantian tab navigasi di `modern` dan `legacy` AppShell menggunakan slide terarah dengan pantulan elastis (`LiquidMotion.bouncy()`).
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 

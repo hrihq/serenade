@@ -56,11 +56,17 @@ import com.serenade.app.data.RecapPeriod
 import com.serenade.app.data.Song
 import com.serenade.app.data.Stats
 import com.serenade.app.ui.components.Artwork
+import com.serenade.app.ui.components.RealisticFireAnimation
 import com.serenade.app.ui.components.SectionTitle
 import com.serenade.app.ui.components.pressClickable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 private val MONTHS_FULL = listOf(
@@ -96,6 +102,23 @@ fun RecapScreen(
     val year = Stats.currentYear()
     val months = remember(filtered) { Stats.monthly(filtered, year) }
     val bestMonth = Stats.mostActiveMonth(months)
+
+    val zone = remember { ZoneId.systemDefault() }
+    val today = remember { LocalDate.now(zone) }
+    val days = remember(events, zone) {
+        events.mapTo(HashSet()) { Instant.ofEpochMilli(it.atMs).atZone(zone).toLocalDate() }
+    }
+    val listenedToday = today in days
+    val streak = remember(days, today) {
+        var day = if (listenedToday) today else today.minusDays(1)
+        var count = 0
+        while (day in days) {
+            count++
+            day = day.minusDays(1)
+        }
+        count
+    }
+    val dayFormat = remember { DateTimeFormatter.ofPattern("EEE", Locale.forLanguageTag("id-ID")) }
 
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
@@ -307,6 +330,84 @@ fun RecapScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         StatCard(Icons.Rounded.Timer, "$minutes", "menit didengar", Modifier.weight(1f))
                         StatCard(Icons.Rounded.Mic, "$artists", "artis berbeda", Modifier.weight(1f))
+                    }
+                }
+
+                // ── Fitur Api: Streak Api Mendengarkan (Procedural Fire Canvas) ──
+                item(key = "streak_flame") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(container)
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        RealisticFireAnimation(size = 85.dp)
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            "$streak Hari Beruntun",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = onSurface,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (listenedToday) "Api musikmu menyala membara hari ini! Terus jaga ritmemu."
+                            else "Putar satu lagu hari ini agar api streak tidak padam.",
+                            fontSize = 12.5.sp,
+                            color = variant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            for (offset in 6L downTo 0L) {
+                                val day = today.minusDays(offset)
+                                val played = day in days
+                                val label = if (offset == 0L) "Hari ini" else day.format(dayFormat)
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(26.dp)
+                                            .background(
+                                                if (played) primary else onSurface.copy(alpha = 0.08f),
+                                                CircleShape,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (played) {
+                                            Icon(
+                                                Icons.Rounded.PlayArrow,
+                                                null,
+                                                Modifier.size(15.dp),
+                                                tint = MiuixTheme.colorScheme.onPrimary,
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        label,
+                                        fontSize = 10.sp,
+                                        color = if (played) primary else variant,
+                                        fontWeight = if (played) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── Playlist & Koleksi Stats ──
+                item(key = "playlist_stats") {
+                    val uniqueTracks = filtered.map { it.song.videoId }.distinct().size
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        StatCard(Icons.Rounded.MusicNote, "$uniqueTracks", "lagu unik dikoleksi", Modifier.weight(1f))
+                        StatCard(Icons.Rounded.BarChart, "${(plays / 5).coerceAtLeast(1)}", "sesi playlist diputar", Modifier.weight(1f))
                     }
                 }
 

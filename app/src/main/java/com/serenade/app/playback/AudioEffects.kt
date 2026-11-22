@@ -46,6 +46,9 @@ class AudioEffects(context: Context) {
     private val _nextTrackPreview = MutableStateFlow(prefs.getBoolean("next_track_preview", true))
     val nextTrackPreview: StateFlow<Boolean> = _nextTrackPreview
 
+    private val _dynamicIslandPlayer = MutableStateFlow(prefs.getBoolean("dynamic_island_player", true))
+    val dynamicIslandPlayer: StateFlow<Boolean> = _dynamicIslandPlayer
+
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var boundSessionId = -1
@@ -144,6 +147,11 @@ class AudioEffects(context: Context) {
     fun setNextTrackPreview(on: Boolean) {
         _nextTrackPreview.value = on
         prefs.edit().putBoolean("next_track_preview", on).apply()
+    }
+
+    fun setDynamicIslandPlayer(on: Boolean) {
+        _dynamicIslandPlayer.value = on
+        prefs.edit().putBoolean("dynamic_island_player", on).apply()
     }
 
     private fun release() {

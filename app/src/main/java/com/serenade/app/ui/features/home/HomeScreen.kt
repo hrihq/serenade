@@ -2,6 +2,8 @@ package com.serenade.app.ui.features.home
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -72,6 +75,13 @@ private val MOODS = listOf(
     "Romantis" to "lagu romantis indonesia",
 )
 
+enum class HomeFolder(val label: String) {
+    ALL("Semua"),
+    MIXES("Koleksi Mix"),
+    MOODS("Suasana"),
+    ARTISTS("Artis Pilihan"),
+}
+
 @Composable
 fun HomeScreen(
     state: HomeUiState,
@@ -86,13 +96,18 @@ fun HomeScreen(
     topPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    var activeFolder by remember { mutableStateOf(HomeFolder.ALL) }
+
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 20.dp),
     ) {
         item(key = "greeting") { GreetingHeader() }
-        item(key = "streak") { Box(Modifier.animateItem()) { ListeningStreakCard(events) } }
+        item(key = "streak_rewards") { Box(Modifier.animateItem()) { ListeningStreakRewardsCard(events) } }
+        item(key = "folder_tabs") {
+            FolderCategoryTabs(active = activeFolder, onSelect = { activeFolder = it })
+        }
 
         if (state.loading) {
             item(key = "loading") { HomeShimmer() }
@@ -132,7 +147,24 @@ fun HomeScreen(
         }
         if (state.loading || state.error != null) return@LazyColumn
 
-            // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
+        val feed = state.feed
+
+        // ── Stacked Cards Deck untuk Mix Utama ──
+        if (feed != null && feed.shelves.isNotEmpty() && (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MIXES)) {
+            val primaryShelf = feed.shelves.firstOrNull { it.songs.isNotEmpty() }
+            if (primaryShelf != null) {
+                item(key = "stacked-deck") {
+                    StackedCardDeck(
+                        songs = primaryShelf.songs,
+                        onPlay = onPlaySongs,
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+        }
+
+        // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
+        if (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.ARTISTS) {
             item(key = "artist-shelf") {
                 val artist = remember { ArtistRotator.next() }
                 var artistSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
@@ -158,8 +190,10 @@ fun HomeScreen(
                     }
                 }
             }
+        }
 
-            // ── Mood discovery: chip mood → langsung putar mix ──
+        // ── Mood discovery: chip mood → langsung putar mix ──
+        if (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MOODS) {
             item(key = "moods") {
                 Column(Modifier.animateItem()) {
                     SectionTitle("Mood discovery")
@@ -186,17 +220,18 @@ fun HomeScreen(
                     }
                 }
             }
+        }
 
-            if (favoritesCount > 0) {
-                item(key = "fav-quick") {
-                    Box(Modifier.animateItem()) {
-                        FavoritesQuickCard(count = favoritesCount, onClick = onPlayFavorites)
-                    }
+        if (favoritesCount > 0 && (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MIXES)) {
+            item(key = "fav-quick") {
+                Box(Modifier.animateItem()) {
+                    FavoritesQuickCard(count = favoritesCount, onClick = onPlayFavorites)
                 }
             }
+        }
 
-            val feed = state.feed ?: return@LazyColumn
-            itemsIndexed(feed.shelves, key = { _, s -> "shelf-${s.title}" }) { _, shelf ->
+        if (feed != null && (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MIXES)) {
+            itemsIndexed(feed.shelves, key = { _, s -> "shelf-${s.title}" }) { index, shelf ->
                 Column(Modifier.animateItem()) {
                     Spacer(Modifier.height(6.dp))
                     SectionTitle(shelf.title)
@@ -205,18 +240,185 @@ fun HomeScreen(
                             contentPadding = PaddingValues(horizontal = 20.dp),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            itemsIndexed(shelf.songs, key = { _, s -> "s-${s.videoId}" }) { index, song ->
+                            itemsIndexed(shelf.songs, key = { _, s -> "s-${s.videoId}" }) { idx, song ->
                                 SongCard(
                                     song = song,
-                                    onClick = { onPlaySongs(shelf.songs, index) },
+                                    onClick = { onPlaySongs(shelf.songs, idx) },
                                     modifier = Modifier.animateItem(),
-                                    index = index,
+                                    index = idx,
                                 )
                             }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FolderCategoryTabs(
+    active: HomeFolder,
+    onSelect: (HomeFolder) -> Unit,
+) {
+    LazyRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        itemsIndexed(HomeFolder.entries) { _, folder ->
+            val isSelected = active == folder
+            val colors = MiuixTheme.colorScheme
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
+                    .background(if (isSelected) colors.primary else colors.surfaceContainer)
+                    .pressClickable(onClick = { onSelect(folder) })
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    folder.label,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) colors.onPrimary else colors.onSurface,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StackedCardDeck(
+    songs: List<Song>,
+    onPlay: (List<Song>, Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (songs.isEmpty()) return
+    var topIndex by remember { mutableStateOf(0) }
+    val displaySongs = remember(songs, topIndex) {
+        val count = songs.size.coerceAtMost(3)
+        List(count) { i -> songs[(topIndex + i) % songs.size] }
+    }
+    val currentSong = displaySongs.firstOrNull() ?: return
+    val colors = MiuixTheme.colorScheme
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(colors.surfaceContainer)
+            .border(1.dp, colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+            .padding(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Koleksi Stacked",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.onSurface,
+            )
+            Text(
+                "Ketuk kartu untuk geser tumpukan",
+                fontSize = 11.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+
+        // 3D Overlapping Stack Deck
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(140.dp)
+                .clickable {
+                    topIndex = (topIndex + 1) % songs.size
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            // Layer 2 (back)
+            if (displaySongs.size > 2) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.82f)
+                        .height(115.dp)
+                        .offset(y = (-14).dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.surfaceContainerHighest.copy(alpha = 0.45f)),
+                )
+            }
+            // Layer 1 (mid)
+            if (displaySongs.size > 1) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.89f)
+                        .height(125.dp)
+                        .offset(y = (-7).dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(colors.surfaceContainerHighest.copy(alpha = 0.75f)),
+                )
+            }
+            // Layer 0 (top active card)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(0.96f)
+                    .height(135.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(colors.surfaceContainerHigh)
+                    .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Artwork(
+                    url = currentSong.thumbnail,
+                    size = 90.dp,
+                    corner = 14.dp,
+                )
+                Spacer(Modifier.width(14.dp))
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        currentSong.title,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        currentSong.artist,
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(colors.primary)
+                            .clickable { onPlay(songs, topIndex) }
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.PlayArrow, null, tint = colors.onPrimary, modifier = Modifier.size(15.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Putar Lagu", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = colors.onPrimary)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

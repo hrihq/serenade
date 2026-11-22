@@ -29,6 +29,7 @@ class SerenadeApp : Application() {
         super.onCreate()
         StreamResolver.init()
         YouTubeSession.load(this)
+        com.serenade.app.data.SpotifySession.load(this)
         com.serenade.app.data.NetEase.init(this)
         library = LibraryStore(this)
         offline = com.serenade.app.data.OfflineStore(this)

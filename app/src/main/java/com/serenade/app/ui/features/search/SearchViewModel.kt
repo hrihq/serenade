@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-enum class SearchType { SONGS, PLAYLISTS }
+enum class SearchType { SONGS, PLAYLISTS, NETEASE }
 
 data class SearchUiState(
     val query: String = "",
@@ -77,14 +77,22 @@ class SearchViewModel(
         // Hasil lama tetap tampil selama loading (tidak kedip kosong).
         _state.value = _state.value.copy(loading = true, error = null)
         try {
-            if (type == SearchType.SONGS) {
-                val results = InnerTube.searchSongs(q)
-                _state.value = _state.value.copy(loading = false, results = results, searched = true)
-                if (results.isNotEmpty()) onSearched(q)
-            } else {
-                val playlists = InnerTube.searchPlaylists(q)
-                _state.value = _state.value.copy(loading = false, playlistResults = playlists, searched = true)
-                if (playlists.isNotEmpty()) onSearched(q)
+            when (type) {
+                SearchType.SONGS -> {
+                    val results = InnerTube.searchSongs(q)
+                    _state.value = _state.value.copy(loading = false, results = results, searched = true)
+                    if (results.isNotEmpty()) onSearched(q)
+                }
+                SearchType.PLAYLISTS -> {
+                    val playlists = InnerTube.searchPlaylists(q)
+                    _state.value = _state.value.copy(loading = false, playlistResults = playlists, searched = true)
+                    if (playlists.isNotEmpty()) onSearched(q)
+                }
+                SearchType.NETEASE -> {
+                    val results = com.serenade.app.data.NetEase.searchSongs(q)
+                    _state.value = _state.value.copy(loading = false, results = results, searched = true)
+                    if (results.isNotEmpty()) onSearched(q)
+                }
             }
         } catch (e: Exception) {
             _state.value = _state.value.copy(

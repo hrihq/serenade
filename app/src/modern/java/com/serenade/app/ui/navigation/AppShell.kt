@@ -110,6 +110,7 @@ import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.DynamicIslandContent
+import com.serenade.app.ui.components.DynamicIslandPlayer
 import com.serenade.app.ui.components.AppHeader
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
@@ -203,16 +204,19 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val currentSong: Song? = queue.getOrNull(queueIndex)
 
     val nextTrackPreview by app.effects.nextTrackPreview.collectAsState()
+    val dynamicIslandEnabled by app.effects.dynamicIslandPlayer.collectAsState()
     val nextSong = remember(queue, queueIndex, shuffle, repeat) { engine.peekNextSong() }
     val remainingMs = durationMs - positionMs
     val showNextTrackIsland = isPlaying && nextTrackPreview && nextSong != null && durationMs > 18_000L && remainingMs in 1_000L..15_000L && overlay !is Overlay.Player
 
     var dismissedNextSongId by remember { mutableStateOf<String?>(null) }
+    var dismissedPlayerSongId by remember { mutableStateOf<String?>(null) }
     val currentSongId = currentSong?.videoId
     LaunchedEffect(currentSongId) {
         dismissedNextSongId = null
     }
     val isIslandActive = showNextTrackIsland && (nextSong?.videoId != dismissedNextSongId)
+    val isFloatingPlayerIsland = dynamicIslandEnabled && currentSong != null && overlay !is Overlay.Player && !isIslandActive && (currentSong.videoId != dismissedPlayerSongId)
 
     val isPlayerOpen = overlay is Overlay.Player
     val playerPillCorner by animateDpAsState(
@@ -463,16 +467,16 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             targetState = tab,
                             transitionSpec = {
                                 val forward = targetState > initialState
-                                val enter: (Int) -> Int = { if (forward) it / 3 else -it / 3 }
-                                val exit: (Int) -> Int = { if (forward) -it / 3 else it / 3 }
+                                val enter: (Int) -> Int = { if (forward) (it * 0.42f).toInt() else (-it * 0.42f).toInt() }
+                                val exit: (Int) -> Int = { if (forward) (-it * 0.42f).toInt() else (it * 0.42f).toInt() }
                                 (
                                     fadeIn(LiquidMotion.snappy()) +
-                                        slideInHorizontally(LiquidMotion.gentle(), enter) +
-                                        scaleIn(initialScale = 0.94f, animationSpec = LiquidMotion.gentle())
+                                        slideInHorizontally(LiquidMotion.bouncy(), enter) +
+                                        scaleIn(initialScale = 0.92f, animationSpec = LiquidMotion.bouncy())
                                     ).togetherWith(
                                     fadeOut(LiquidMotion.snappy()) +
-                                        slideOutHorizontally(LiquidMotion.snappy(), exit) +
-                                        scaleOut(targetScale = 0.94f, animationSpec = LiquidMotion.snappy()),
+                                        slideOutHorizontally(LiquidMotion.bouncy(), exit) +
+                                        scaleOut(targetScale = 0.92f, animationSpec = LiquidMotion.bouncy()),
                                 )
                             },
                             label = "page",
@@ -1017,6 +1021,37 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 },
                 onDismiss = { deleteTarget = null },
             )
+        }
+
+        // ── Dynamic Island Player: Kapsul pemutar melayang expandable ──
+        AnimatedVisibility(
+            visible = isFloatingPlayerIsland,
+            enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
+                scaleIn(spring(0.72f, 280f), initialScale = 0.80f) +
+                fadeIn(spring(stiffness = 300f)),
+            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 300f)) { -it * 2 } +
+                scaleOut(tween(180), targetScale = 0.80f) +
+                fadeOut(tween(180)),
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 10.dp)
+                .zIndex(14f),
+        ) {
+            if (currentSong != null) {
+                DynamicIslandPlayer(
+                    song = currentSong,
+                    isPlaying = isPlaying,
+                    positionMs = positionMs,
+                    durationMs = durationMs,
+                    onTogglePlay = { engine.togglePlay() },
+                    onNext = { engine.next() },
+                    onPrev = { engine.previous() },
+                    onSeek = { engine.seekTo(it) },
+                    onOpenFullPlayer = { overlay = Overlay.Player },
+                    onDismiss = { dismissedPlayerSongId = currentSong.videoId },
+                )
+            }
         }
 
         // ── Dynamic Island: Notifikasi preview lagu berikutnya ──

@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
 
         val app = application as SerenadeApp
         val prefs = getSharedPreferences("serenade_settings", MODE_PRIVATE)
-        val themeState = ThemeState(prefs)
+        val themeState = ThemeState(prefs) { com.serenade.app.widget.WidgetUpdater.updateAll(this) }
 
         setContent {
             val dark = themeState.dark ?: isSystemInDarkTheme()
@@ -45,7 +45,11 @@ class MainActivity : ComponentActivity() {
             // Onboarding lama tidak lagi menahan pengguna; app langsung siap dipakai.
             var onboarded by rememberSaveable { mutableStateOf(true) }
 
-            LiquidTheme(accentColor = themeState.accent, darkTheme = themeState.dark) {
+            LiquidTheme(
+                accentColor = themeState.accent,
+                customColor = themeState.customColor,
+                darkTheme = themeState.dark,
+            ) {
                 Box(Modifier.fillMaxSize().background(top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.background)) {
                     if (!onboarded) OnboardingScreen(
                         onContinue = {

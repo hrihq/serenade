@@ -164,14 +164,16 @@ object WidgetUpdater {
             )
         }
 
+        val accent = getAccentColor(context)
+
         // Kontrol lengkap (medium/wide): shuffle, repeat, cast.
         if (v.hasFullControls) {
             rv.setOnClickPendingIntent(R.id.w_shuffle, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_SHUFFLE, 13))
             rv.setOnClickPendingIntent(R.id.w_repeat, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_REPEAT, 14))
             rv.setOnClickPendingIntent(R.id.w_cast, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_OUTPUT, 15))
-            rv.setInt(R.id.w_shuffle, "setColorFilter", if (shuffle) WHITE else GRAY)
+            rv.setInt(R.id.w_shuffle, "setColorFilter", if (shuffle) accent else GRAY)
             rv.setImageViewResource(R.id.w_repeat, if (repeat == 2) R.drawable.ic_w_repeat_one else R.drawable.ic_w_repeat)
-            rv.setInt(R.id.w_repeat, "setColorFilter", if (repeat > 0) WHITE else GRAY)
+            rv.setInt(R.id.w_repeat, "setColorFilter", if (repeat > 0) accent else GRAY)
         } else if (!v.compact) {
             // small & nowplaying: cast saja bila ada di layout.
             rv.setOnClickPendingIntent(R.id.w_cast, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_OUTPUT, 15))
@@ -181,7 +183,7 @@ object WidgetUpdater {
         if (!v.compact) {
             val frame = if (playing) EQ_FRAMES[((System.currentTimeMillis() / 450) % 4).toInt()] else R.drawable.ic_w_eq_f1
             rv.setImageViewResource(R.id.w_eq, frame)
-            rv.setInt(R.id.w_eq, "setColorFilter", if (playing) WHITE else GRAY)
+            rv.setInt(R.id.w_eq, "setColorFilter", if (playing) accent else GRAY)
         }
 
         // Ganti lagu: fade lembut masuk (alpha dipulihkan pada tick berikutnya).
@@ -207,6 +209,22 @@ object WidgetUpdater {
         paint.shader = BitmapShader(scaled, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), radius, radius, paint)
         return out
+    }
+
+    private fun getAccentColor(context: Context): Int {
+        val prefs = context.getSharedPreferences("serenade_settings", Context.MODE_PRIVATE)
+        val accentStr = prefs.getString("accent", "Dynamic")
+        if (accentStr == "Custom" && prefs.contains("custom_color")) {
+            return prefs.getLong("custom_color", 0xFF3482FFL).toInt()
+        }
+        return when (accentStr) {
+            "MiuBlue" -> 0xFF3482FF.toInt()
+            "Blue" -> 0xFF415F91.toInt()
+            "Violet" -> 0xFF6750A4.toInt()
+            "Green" -> 0xFF356A35.toInt()
+            "Orange" -> 0xFF8B4F23.toInt()
+            else -> 0xFF3482FF.toInt()
+        }
     }
 
     private const val WHITE = 0xFFFFFFFF.toInt()

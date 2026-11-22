@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Search
@@ -97,7 +98,16 @@ fun SearchScreen(
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)
                 .height(54.dp),
-            placeholder = { Text(if (state.type == SearchType.SONGS) "Cari lagu atau artis" else "Cari playlist publik", fontSize = 14.5.sp) },
+            placeholder = {
+                Text(
+                    when (state.type) {
+                        SearchType.SONGS -> "Cari lagu atau artis"
+                        SearchType.PLAYLISTS -> "Cari playlist publik"
+                        SearchType.NETEASE -> "Cari lagu FLAC / Lossless (NetEase)"
+                    },
+                    fontSize = 14.5.sp,
+                )
+            },
             leadingIcon = {
                 Icon(
                     Icons.Rounded.Search,
@@ -188,9 +198,34 @@ fun SearchScreen(
                     )
                 }
             }
+
+            val isNetEase = state.type == SearchType.NETEASE
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isNetEase) primary.copy(alpha = 0.16f) else colors.surfaceContainer)
+                    .pressClickable(onClick = { onTypeChange(SearchType.NETEASE) })
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.HighQuality,
+                        null,
+                        tint = if (isNetEase) primary else colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "NetEase FLAC",
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isNetEase) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isNetEase) primary else colors.onSurfaceVariantSummary,
+                    )
+                }
+            }
         }
 
-        val hasResults = if (state.type == SearchType.SONGS) state.results.isNotEmpty() else state.playlistResults.isNotEmpty()
+        val hasResults = if (state.type == SearchType.PLAYLISTS) state.playlistResults.isNotEmpty() else state.results.isNotEmpty()
 
         val displayPhase = when {
             state.loading && !hasResults -> 0

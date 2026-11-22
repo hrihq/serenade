@@ -180,17 +180,18 @@ private fun Colors.toMaterialScheme(dark: Boolean): ColorScheme {
  * 这就是「动态取色」。其余几项是固定色，供用户在设置里锁定。
  */
 enum class LiquidAccentColor(val label: String, private val seed: Long?) {
-    /** 跟随壁纸（Monet）。 */
+    /** Mengikuti wallpaper (Monet). */
     Dynamic("Ikut Wallpaper", null),
-    /** MIUI 默认蓝，与 miuix 内置 primary 完全一致。 */
+    /** MIUI biru bawaan. */
     MiuBlue("Biru MIUI", 0xFF3482FF),
     Blue("Biru", 0xFF415F91),
     Violet("Ungu", 0xFF6750A4),
     Green("Hijau", 0xFF356A35),
     Orange("Oranye", 0xFF8B4F23),
+    Custom("Palet Kustom", null),
     ;
 
-    /** 固定色的种子；[Dynamic] 返回 null（由系统提供）。 */
+    /** Fixed color seed; [Dynamic] & [Custom] return null/handled separately. */
     fun seedColor(): androidx.compose.ui.graphics.Color? =
         seed?.let { androidx.compose.ui.graphics.Color(it) }
 
@@ -227,32 +228,30 @@ enum class LiquidAccentColor(val label: String, private val seed: Long?) {
 @Composable
 fun LiquidTheme(
     accentColor: LiquidAccentColor = LiquidAccentColor.Default,
+    customColor: Long? = null,
     darkTheme: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     val dark = darkTheme ?: isSystemInDarkTheme()
     val context = LocalContext.current
 
-    // Monet 与非 Monet 是两套模式，深浅三态与之正交。
+    // Monet vs Non-Monet mode
     val mode = if (accentColor == LiquidAccentColor.MiuBlue) {
         if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light
     } else {
         if (dark) ColorSchemeMode.MonetDark else ColorSchemeMode.MonetLight
     }
 
-    // Dynamic 交给系统（keyColor = null）；固定色用枚举里的种子。
-    // MiuBlue 也用 null —— 走的是 miuix 内置配色，不需要种子。
-    val keyColor = if (accentColor == LiquidAccentColor.Dynamic || accentColor == LiquidAccentColor.MiuBlue) {
-        null
-    } else {
-        accentColor.seedColor()
+    val keyColor = when {
+        accentColor == LiquidAccentColor.Custom -> customColor?.let { Color(it) } ?: Color(0xFF6750A4)
+        accentColor == LiquidAccentColor.Dynamic || accentColor == LiquidAccentColor.MiuBlue -> null
+        else -> accentColor.seedColor()
     }
 
-    val controller = remember(accentColor, dark) {
+    val controller = remember(accentColor, customColor, dark) {
         ThemeController(
             colorSchemeMode = mode,
             keyColor = keyColor,
-            // Neutral：surface / background 保持中性，不被强调色染色。
             paletteStyle = ThemePaletteStyle.Neutral,
             isDark = dark,
         )
