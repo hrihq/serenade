@@ -1,5 +1,6 @@
--- Migration 005: Perpanjang toleransi aktif teman dari 45 detik ke 3 menit
--- dan perbaiki social_heartbeat agar auto-pulih jika status sharing ter-reset.
+-- Migration 005: Perpanjang toleransi aktif teman dari 45 detik ke 3 menit,
+-- perbaiki social_follow agar memvalidasi profil sebelum insert (cegah HTTP 409),
+-- dan reload schema pgrst.
 
 create or replace function public.social_feed()
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -30,5 +31,31 @@ begin
   return jsonb_build_object('friends',friends,'leaders',leaders,'followers',followers);
 end $$;
 
+create or replace function public.social_follow(friend_code text, remove_friend boolean default false)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare target uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists(select 1 from social_private.profiles where id=auth.uid()) then
+    raise exception using message = 'PROFILE_REQUIRED', errcode = 'P0001';
+  end if;
+  select id into target from social_private.profiles where code=trim(friend_code);
+  if target is null or target=auth.uid() then raise exception 'Invalid friend code'; end if;
+  if remove_friend then
+    delete from social_private.follows where owner=auth.uid() and friend=target;
+  else
+    if (select count(*) from social_private.follows where owner=auth.uid()) >= 100 then
+      raise exception 'Friend limit reached';
+    end if;
+    insert into social_private.follows(owner, friend) values(auth.uid(), target) on conflict do nothing;
+  end if;
+  return '{}'::jsonb;
+end $$;
+
 revoke all on function public.social_feed() from public,anon;
 grant execute on function public.social_feed() to authenticated;
+
+revoke all on function public.social_follow(text, boolean) from public,anon;
+grant execute on function public.social_follow(text, boolean) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -22,7 +22,7 @@ object SongShareImage {
         val width = 1080f
         val height = 1920f
         val accentColor = accent or (0xFF shl 24)
-        val style = ShareCardStyle(accent)
+        val cardStyle = ShareCardStyle(accent)
 
         // Upgrade thumbnail URL to highest resolution possible
         val rawThumb = song.thumbnail
@@ -40,7 +40,7 @@ object SongShareImage {
                 "https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg"
             else -> ""
         }
-        val artwork = style.artwork(context, thumbUrl, 1080)
+        val artwork = cardStyle.artwork(context, thumbUrl, 1080)
 
         val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -108,7 +108,7 @@ object SongShareImage {
         val artSize = innerWidth
         val artRect = RectF(cardRect.left + pad, artTop, cardRect.right - pad, artTop + artSize)
 
-        style.cover(canvas, artwork, artRect, 32f)
+        cardStyle.cover(canvas, artwork, artRect, 32f)
         val artBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = 1.5f

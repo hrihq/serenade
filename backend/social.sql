@@ -68,6 +68,9 @@ returns jsonb language plpgsql security definer set search_path = '' as $$
 declare target uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if not exists(select 1 from social_private.profiles where id=auth.uid()) then
+    raise exception using message = 'PROFILE_REQUIRED', errcode = 'P0001';
+  end if;
   select id into target from social_private.profiles where code=trim(friend_code);
   if target is null or target=auth.uid() then raise exception 'Invalid friend code'; end if;
   if remove_friend then
@@ -76,7 +79,7 @@ begin
     if (select count(*) from social_private.follows where owner=auth.uid()) >= 100 then
       raise exception 'Friend limit reached';
     end if;
-    insert into social_private.follows values(auth.uid(),target) on conflict do nothing;
+    insert into social_private.follows(owner, friend) values(auth.uid(),target) on conflict do nothing;
   end if;
   return '{}'::jsonb;
 end $$;

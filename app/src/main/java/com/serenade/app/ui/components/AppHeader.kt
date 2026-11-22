@@ -177,7 +177,7 @@ private fun HeaderMenu(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
-                            .pressClickable { onDismiss(); action() }
+                            .pressClickable(onClick = { onDismiss(); action() })
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

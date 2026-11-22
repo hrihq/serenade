@@ -297,6 +297,12 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
     }
 
     fun follow(code: String, remove: Boolean = false) {
+        if (!configured || mutable.value.busy) return
+        val savedName = prefs.getString("name", "").orEmpty().trim()
+        if (savedName.isBlank()) {
+            mutable.value = mutable.value.copy(error = "Isi dan simpan nama profil Anda terlebih dahulu.")
+            return
+        }
         scope.launch {
             var succeeded = false
             lock.withLock {
@@ -383,21 +389,27 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
     }
 
     private suspend fun rpc(name: String, body: JSONObject): Any = withContext(Dispatchers.IO) {
-        if (access.isBlank() || System.currentTimeMillis() >= expiresAt - 60_000) {
+        suspend fun authenticate(forceSignup: Boolean = false): JSONObject {
             val refresh = prefs.getString("refresh", "").orEmpty()
-            val session = try {
-                request(
-                    if (refresh.isBlank()) "/auth/v1/signup" else "/auth/v1/token?grant_type=refresh_token",
-                    if (refresh.isBlank()) JSONObject() else JSONObject().put("refresh_token", refresh), "",
-                ) as JSONObject
-            } catch (authErr: Exception) {
-                if (refresh.isNotBlank()) {
+            return if (!forceSignup && refresh.isNotBlank()) {
+                try {
+                    request("/auth/v1/token?grant_type=refresh_token", JSONObject().put("refresh_token", refresh), "") as JSONObject
+                } catch (_: Exception) {
                     prefs.edit().remove("access").remove("refresh").remove("user_id").remove("expires").apply()
                     access = ""
                     expiresAt = 0
                     request("/auth/v1/signup", JSONObject(), "") as JSONObject
-                } else throw authErr
+                }
+            } else {
+                prefs.edit().remove("access").remove("refresh").remove("user_id").remove("expires").apply()
+                access = ""
+                expiresAt = 0
+                request("/auth/v1/signup", JSONObject(), "") as JSONObject
             }
+        }
+
+        if (access.isBlank() || System.currentTimeMillis() >= expiresAt - 60_000) {
+            val session = authenticate()
             access = session.getString("access_token")
             expiresAt = System.currentTimeMillis() + session.getLong("expires_in") * 1000
             prefs.edit().putString("access", access).putString("refresh", session.getString("refresh_token"))
@@ -405,7 +417,30 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                     ?.takeIf { !it.isNullOrBlank() } ?: prefs.getString("user_id", ""))
                 .putLong("expires", expiresAt).apply()
         }
-        request("/rest/v1/rpc/$name", body, access)
+        try {
+            request("/rest/v1/rpc/$name", body, access)
+        } catch (e: Exception) {
+            val msg = e.message.orEmpty()
+            if (msg.contains("401") || msg.contains("409")) {
+                val newSession = authenticate(forceSignup = true)
+                access = newSession.getString("access_token")
+                expiresAt = System.currentTimeMillis() + newSession.getLong("expires_in") * 1000
+                prefs.edit().putString("access", access).putString("refresh", newSession.getString("refresh_token"))
+                    .putString("user_id", newSession.optJSONObject("user")?.optString("id")
+                        ?.takeIf { !it.isNullOrBlank() } ?: "")
+                    .putLong("expires", expiresAt).apply()
+
+                val savedName = prefs.getString("name", "").orEmpty()
+                if (savedName.isNotBlank() && name != "social_profile") {
+                    runCatching {
+                        request("/rest/v1/rpc/social_profile", JSONObject().put("display_name", savedName).put("sharing", mutable.value.enabled), access)
+                    }
+                }
+                request("/rest/v1/rpc/$name", body, access)
+            } else {
+                throw e
+            }
+        }
     }
 
     private fun request(path: String, body: JSONObject, token: String): Any {
@@ -424,6 +459,7 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
             if (status >= 400) throw IllegalStateException(when {
                 serverMessage == "SOCIAL_NAME_TAKEN" -> "Nama sudah digunakan. Silakan pilih nama lain."
                 serverMessage == "SOCIAL_NAME_INVALID" -> "Nama harus 2–32 karakter."
+                serverMessage == "PROFILE_REQUIRED" -> "Simpan nama di profil terlebih dahulu sebelum mengikuti teman."
                 serverMessage == "Sharing disabled" -> "Berbagi musik belum aktif. Simpan profil kembali untuk mengaktifkan."
                 serverMessage == "LISTEN_NAME_INVALID" -> "Username harus 2–32 karakter."
                 serverMessage == "LISTEN_ROOM_FULL" -> "Room sudah penuh. Maksimal 20 pendengar."
@@ -437,8 +473,8 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                 status == 404 && path.contains("/rpc/social_find_profiles") ->
                     "Pencarian nama belum aktif di server. Jalankan backend/migrations/001_social_find_profiles.sql di Supabase SQL Editor."
                 status == 404 -> "Endpoint layanan tidak ditemukan (HTTP 404). Periksa URL Supabase yang dipakai build aplikasi."
-                status == 401 -> "Sesi kedaluwarsa. Coba lagi atau periksa konfigurasi layanan."
-                status == 409 -> "Terjadi benturan data profil. Coba simpan ulang nama atau segarkan profil."
+                status == 401 -> "Sesi kedaluwarsa (HTTP 401). Memperbarui sesi…"
+                status == 409 -> "Benturan sesi (HTTP 409). Memperbarui sesi otomatis…"
                 status == 429 -> "Terlalu banyak permintaan. Coba lagi nanti."
                 else -> "Aktivitas belum tersinkron (HTTP $status). Periksa koneksi dan pengaturan layanan."
             })

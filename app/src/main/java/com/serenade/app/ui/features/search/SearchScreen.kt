@@ -134,7 +134,7 @@ fun SearchScreen(
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (isSongs) primary.copy(alpha = 0.16f) else colors.surfaceContainer)
-                    .pressClickable { onTypeChange(SearchType.SONGS) }
+                    .pressClickable(onClick = { onTypeChange(SearchType.SONGS) })
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -159,7 +159,7 @@ fun SearchScreen(
                 Modifier
                     .clip(RoundedCornerShape(50))
                     .background(if (isPlaylists) primary.copy(alpha = 0.16f) else colors.surfaceContainer)
-                    .pressClickable { onTypeChange(SearchType.PLAYLISTS) }
+                    .pressClickable(onClick = { onTypeChange(SearchType.PLAYLISTS) })
                     .padding(horizontal = 14.dp, vertical = 7.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -322,7 +322,7 @@ fun SearchScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .animateItem()
-                                    .pressClickable { onPickPlaylist(playlist) }
+                                    .pressClickable(onClick = { onPickPlaylist(playlist) })
                                     .padding(horizontal = 20.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
