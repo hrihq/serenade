@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -72,7 +73,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
@@ -202,6 +205,13 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val nextSong = remember(queue, queueIndex, shuffle, repeat) { engine.peekNextSong() }
     val remainingMs = durationMs - positionMs
     val showNextTrackIsland = isPlaying && nextTrackPreview && nextSong != null && durationMs > 18_000L && remainingMs in 1_000L..15_000L && overlay !is Overlay.Player
+
+    var dismissedNextSongId by remember { mutableStateOf<String?>(null) }
+    val currentSongId = currentSong?.videoId
+    LaunchedEffect(currentSongId) {
+        dismissedNextSongId = null
+    }
+    val isIslandActive = showNextTrackIsland && (nextSong?.videoId != dismissedNextSongId)
 
     val isPlayerOpen = overlay is Overlay.Player
     val playerPillCorner by animateDpAsState(
@@ -354,69 +364,86 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    AnimatedContent(
-                        targetState = miniVisible && navCollapsed,
-                        transitionSpec = {
-                            if (targetState) {
-                                (slideInVertically(spring(dampingRatio = 0.70f, stiffness = 220f)) { screenHeightPx } +
-                                    scaleIn(spring(0.70f, 220f), initialScale = 0.88f) +
-                                    fadeIn(spring(stiffness = 280f)))
-                                    .togetherWith(slideOutVertically(spring(dampingRatio = 0.84f, stiffness = 280f)) { -it } +
-                                        scaleOut(tween(180), targetScale = 0.92f) +
-                                        fadeOut(tween(180)))
-                            } else {
-                                (slideInVertically(spring(dampingRatio = 0.78f, stiffness = 260f)) { -it } +
-                                    scaleIn(spring(0.78f, 260f), initialScale = 0.92f) +
-                                    fadeIn(spring(stiffness = 260f)))
-                                    .togetherWith(slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 260f)) { screenHeightPx } +
-                                        scaleOut(tween(200), targetScale = 0.88f) +
-                                        fadeOut(tween(200)))
-                            }
-                        },
-                        label = "topBarTransition",
-                    ) { showMiniAtTop ->
-                        if (showMiniAtTop) {
-                            val song = currentSong
-                            if (song != null) {
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .statusBarsPadding()
-                                        .padding(start = BarMargin, end = BarMargin, top = 6.dp, bottom = 6.dp),
-                                ) {
-                                    LiquidMiniPlayer(
-                                        song = song,
-                                        backdrop = backdrop,
-                                        isPlaying = isPlaying,
-                                        positionMs = positionMs,
-                                        durationMs = durationMs,
-                                        onTogglePlay = { engine.togglePlay() },
-                                        onNext = { engine.next() },
-                                        onClick = { overlay = Overlay.Player },
-                                    )
+                    val headerOffset by animateDpAsState(
+                        targetValue = if (isIslandActive) (-80).dp else 0.dp,
+                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 260f),
+                        label = "headerOffset",
+                    )
+                    val headerAlpha by animateFloatAsState(
+                        targetValue = if (isIslandActive) 0f else 1f,
+                        animationSpec = tween(200),
+                        label = "headerAlpha",
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .offset(y = headerOffset)
+                            .alpha(headerAlpha),
+                    ) {
+                        AnimatedContent(
+                            targetState = miniVisible && navCollapsed,
+                            transitionSpec = {
+                                if (targetState) {
+                                    (slideInVertically(spring(dampingRatio = 0.70f, stiffness = 220f)) { screenHeightPx } +
+                                        scaleIn(spring(0.70f, 220f), initialScale = 0.88f) +
+                                        fadeIn(spring(stiffness = 280f)))
+                                        .togetherWith(slideOutVertically(spring(dampingRatio = 0.84f, stiffness = 280f)) { -it } +
+                                            scaleOut(tween(180), targetScale = 0.92f) +
+                                            fadeOut(tween(180)))
+                                } else {
+                                    (slideInVertically(spring(dampingRatio = 0.78f, stiffness = 260f)) { -it } +
+                                        scaleIn(spring(0.78f, 260f), initialScale = 0.92f) +
+                                        fadeIn(spring(stiffness = 260f)))
+                                        .togetherWith(slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 260f)) { screenHeightPx } +
+                                            scaleOut(tween(200), targetScale = 0.88f) +
+                                            fadeOut(tween(200)))
                                 }
-                            }
-                        } else {
-                            val activeTab = Tab.entries.getOrElse(tab) { Tab.HOME }
-                            AppHeader(
-                                title = activeTab.title,
-                                subtitle = when (activeTab) {
-                                    Tab.HOME -> "Musik pilihan untukmu"
-                                    Tab.SEARCH -> when {
-                                        search.loading -> "Mencari musik…"
-                                        search.type == SearchType.PLAYLISTS && search.playlistResults.isNotEmpty() -> "${search.playlistResults.size} playlist ditemukan"
-                                        search.results.isNotEmpty() -> "${search.results.size} lagu ditemukan"
-                                        else -> "Temukan lagu dan playlist"
+                            },
+                            label = "topBarTransition",
+                        ) { showMiniAtTop ->
+                            if (showMiniAtTop) {
+                                val song = currentSong
+                                if (song != null) {
+                                    Box(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .statusBarsPadding()
+                                            .padding(start = BarMargin, end = BarMargin, top = 6.dp, bottom = 6.dp),
+                                    ) {
+                                        LiquidMiniPlayer(
+                                            song = song,
+                                            backdrop = backdrop,
+                                            isPlaying = isPlaying,
+                                            positionMs = positionMs,
+                                            durationMs = durationMs,
+                                            onTogglePlay = { engine.togglePlay() },
+                                            onNext = { engine.next() },
+                                            onClick = { overlay = Overlay.Player },
+                                        )
                                     }
-                                    Tab.SOCIAL -> if (social.enabled) "${social.friends.size} mengikuti" else "Musik lebih seru bersama teman"
-                                    Tab.LIBRARY -> "${playlists.size} playlist · ${favorites.size} favorit"
-                                },
-                                onBack = { backDispatcher?.onBackPressed() },
-                                onSettings = { overlay = Overlay.Settings },
-                                onRecap = { overlay = Overlay.Recap },
-                                onHistory = { overlay = Overlay.History },
-                                onListenTogether = { overlay = Overlay.ListenTogether },
-                            )
+                                }
+                            } else {
+                                val activeTab = Tab.entries.getOrElse(tab) { Tab.HOME }
+                                AppHeader(
+                                    title = activeTab.title,
+                                    subtitle = when (activeTab) {
+                                        Tab.HOME -> "Musik pilihan untukmu"
+                                        Tab.SEARCH -> when {
+                                            search.loading -> "Mencari musik…"
+                                            search.type == SearchType.PLAYLISTS && search.playlistResults.isNotEmpty() -> "${search.playlistResults.size} playlist ditemukan"
+                                            search.results.isNotEmpty() -> "${search.results.size} lagu ditemukan"
+                                            else -> "Temukan lagu dan playlist"
+                                        }
+                                        Tab.SOCIAL -> if (social.enabled) "${social.friends.size} mengikuti" else "Musik lebih seru bersama teman"
+                                        Tab.LIBRARY -> "${playlists.size} playlist · ${favorites.size} favorit"
+                                    },
+                                    onBack = { backDispatcher?.onBackPressed() },
+                                    onSettings = { overlay = Overlay.Settings },
+                                    onRecap = { overlay = Overlay.Recap },
+                                    onHistory = { overlay = Overlay.History },
+                                    onListenTogether = { overlay = Overlay.ListenTogether },
+                                )
+                            }
                         }
                     }
                 },
@@ -990,7 +1017,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 
         // ── Dynamic Island: Notifikasi preview lagu berikutnya ──
         AnimatedVisibility(
-            visible = showNextTrackIsland,
+            visible = isIslandActive,
             enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
                 scaleIn(spring(0.72f, 280f), initialScale = 0.80f) +
                 fadeIn(spring(stiffness = 300f)),
@@ -1008,12 +1035,20 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     modifier = Modifier
                         .widthIn(max = 380.dp)
                         .fillMaxWidth(0.92f)
+                        .shadow(
+                            elevation = 18.dp,
+                            shape = RoundedCornerShape(50),
+                            ambientColor = Color.Black.copy(alpha = 0.75f),
+                            spotColor = Color.Black.copy(alpha = 0.75f),
+                        )
                         .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF141419).copy(alpha = 0.94f))
+                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50))
                         .liquidGlass(
                             backdrop = backdrop,
                             shape = RoundedCornerShape(50),
-                            refractionHeight = 14.dp,
-                            refractionAmount = 20.dp,
+                            refractionHeight = 12.dp,
+                            refractionAmount = 16.dp,
                         ),
                 ) {
                     DynamicIslandContent(
@@ -1021,6 +1056,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         secondsLeft = (remainingMs / 1000).toInt().coerceAtLeast(1),
                         onClick = { overlay = Overlay.Player },
                         onSkip = { engine.next() },
+                        onDismiss = { dismissedNextSongId = nextSong.videoId },
                     )
                 }
             }
