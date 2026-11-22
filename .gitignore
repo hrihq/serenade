@@ -20,3 +20,7 @@ search.json
 sr.json
 uhr.json
 web.html
+
+# Rust desktop build
+target/
+desktop/target/

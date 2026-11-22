@@ -1,15 +1,15 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Kode 1.24 kini versionCode 32; perbaikan navbar dan berbagi lirik menunggu validasi GitHub Actions. Migration 002 dan migration baru 003 belum diterapkan di server. Belum diuji di HP atau dirilis lewat OTA. Lihat catatan paling akhir.
-Terakhir diperbarui: 2026-11-21 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.27 / versionCode 35** (CI run 45000419867 SUKSES). Dynamic Island floating dark capsule, swipe-to-dismiss, expanding pill player, dan eliminasi pemotongan/clipping navbar saat ditekan/drag selesai diimplementasikan. Klien desktop Windows native Pure Rust (Slint UI + Rodio WASAPI) diinisialisasi dan berhasil dikompilasi di desktop/. Rilis situs/OTA menunggu konfirmasi eksplisit pengguna.
+Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 
 ## Identitas
 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 32**, belum dibangun; lihat catatan terakhir.
+- Rilis situs publik terakhir: **1.23** (versionCode 27). Kode mobile lokal & repo saat ini: **1.27 / versionCode 35** (CI sukses; tahan publikasi ke situs hingga instruksi user). Klien Desktop: **desktop/** (Pure Rust, tanpa webview).
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -493,8 +493,46 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   - Sinkronisasi anggota room ditangani terpusat di `SocialStore` dengan kompensasi latensi jaringan dan pemeriksaan status resolving, mencegah bentrokan dengan `LaunchedEffect` di UI.
 - VersionCode dinaikkan ke **33**, versionName **1.25**.
 
+## 2026-11-21 — v1.26: Rising pill player, scroll-to-top, dan sinkronisasi aktivitas
+
+- **Rising Pill Mini Player**:
+  - Mini player pill mengangkat dengan animasi spring saat muncul, dilengkapi progress bar pill terintegrasi.
+  - Mengetuk tab Beranda saat aktif otomatis menggulirkan daftar kembali ke posisi paling atas (scroll to top).
+- **Backend & Social Activity**:
+  - Penanganan graceful konflik HTTP 409 saat profiling sosial/room search.
+  - Perbaikan query migrasi SQL Listen Together dan sinkronisasi status playback real-time antar anggota room.
+- **Card Styling**:
+  - Kartu share lagu berbasis vektor, penyempurnaan dark mode room box, dan animasi droplet player.
+
+## 2026-11-22 — v1.27 (versionCode 35): Dynamic Island capsule, expanding pill, dan fix navbar clipping
+
+- **Dynamic Island Next-Track Notification**:
+  - Tampilan notifikasi lagu berikutnya menggunakan kapsul solid gelap (`#141419` opacity 94%) mengambang di atas dengan kontras tinggi, border halus, dan bayangan lembut.
+  - Dilengkapi gesture swipe-up dan swipe horizontal untuk dismiss notifikasi secara interaktif.
+  - Tab header di belakang otomatis tergeser ke atas (`-80.dp`) dengan fade-out alpha saat notifikasi aktif agar tidak bertumpuk.
+- **Expanding Pill Player & Safe Insets**:
+  - Transisi corner radius (`playerPillCorner`), padding samping, dan padding bawah menggunakan interpolasi animasi terikat (clamped non-negative dp) untuk mencegah crash rendering.
+- **Fix Pemotongan Navbar saat Ditekan/Drag**:
+  - Masalah: Navbar tampak terpotong di bagian atas saat disentuh/didrag karena `SliderPressedOverhang` (4dp) memaksa slider keluar batas dock (`y = -4dp`) dan terpotong oleh `animateContentSize` serta container induk.
+  - Solusi:
+    - Menghapus `animateContentSize` pada nav Box (digantikan dengan `animateDpAsState` pada `navHeight`).
+    - Mengurangi `SliderPressedGrowth` menjadi 2.5dp sehingga sisa margin 2.5dp tetap aman di dalam dock tanpa pernah tembus/terpotong.
+    - Menstabilkan `BarPressedScale = 1.0f` agar dock tidak membesar melebihi area kliping.
+- **Validasi CI**:
+  - GitHub Actions **45000419867 SUKSES** untuk commit `557af46`: build modern APK (R8), legacy APK (R8), dan upload kedua artifact berhasil.
+
+## 2026-11-22 — Serenade Desktop Client (Pure Rust Windows)
+
+- **Arsitektur Native Windows**:
+  - Folder `desktop/` disiapkan sebagai aplikasi desktop murni menggunakan Rust 2024 tanpa webview (Tauri/Electron dihindari).
+  - UI menggunakan **Slint 1.19** (`ui/app.slint`): sidebar menu, pencarian langsung dengan input keyboard, daftar kartu lagu, player bar bawah dengan kontrol play/pause/prev/next, dan status buffer.
+  - Audio Engine menggunakan **rodio 0.23** melalui WASAPI native Windows (`DeviceSinkBuilder::open_default_sink()`) memutar stream audio langsung ke perangkat suara sistem.
+  - Client YouTube Music InnerTube (`desktop/src/innertube.rs`) menggunakan `reqwest` & `serde_json` untuk pencarian endpoint `WEB_REMIX` dan resolusi stream audio endpoint `IOS` tanpa cipher/n-sig.
+  - Runtime multi-thread async ditenagai **tokio**.
+  - Kompilasi `cargo build` di host Windows berhasil menghasilkan executable `target/debug/desktop.exe`.
+
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 
 - Untuk iterasi berikutnya, pertimbangkan fitur **Lanjutkan Mendengarkan**: tampilkan lagu terakhir dan posisi pemutaran agar pengguna bisa melanjutkan sesi sebelumnya.
 - Ide lanjutan: **sleep timer** dengan fade-out bertahap.
-- Ini rekomendasi saja; belum ada permintaan untuk mulai implementasi.
+- Rilis OTA v1.27 untuk mobile dan packaging installer desktop (MSI/InnoSetup) menunggu instruksi rilis dari pengguna.
