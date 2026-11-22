@@ -11,7 +11,7 @@ create table if not exists social_private.listen_rooms (
   position_ms bigint not null default 0 check (position_ms >= 0),
   playing boolean not null default false,
   updated_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '4 hours')
+  expires_at timestamptz not null default (now() + interval '4' hour)
 );
 
 create table if not exists social_private.listen_room_members (
@@ -60,7 +60,7 @@ begin
   if room.room_code is null then raise exception using message = 'LISTEN_ROOM_NOT_FOUND', errcode = 'P0001'; end if;
   delete from social_private.listen_room_members
     where social_private.listen_room_members.room_code = room.room_code
-      and last_seen <= now() - interval '30 seconds';
+      and last_seen <= now() - interval '30' second;
   if not exists(select 1 from social_private.listen_room_members where social_private.listen_room_members.room_code = room.room_code and owner = auth.uid())
       and (select count(*) from social_private.listen_room_members where social_private.listen_room_members.room_code = room.room_code) >= 20 then
     raise exception using message = 'LISTEN_ROOM_FULL', errcode = 'P0001';
@@ -68,7 +68,7 @@ begin
   insert into social_private.listen_room_members(room_code, owner, name)
     values(room.room_code, auth.uid(), trim(username))
     on conflict(room_code, owner) do update set name = excluded.name, last_seen = now();
-  update social_private.listen_rooms lr set expires_at = now() + interval '4 hours' where lr.room_code = room.room_code;
+  update social_private.listen_rooms lr set expires_at = now() + interval '4' hour where lr.room_code = room.room_code;
   return jsonb_build_object('room_code', room.room_code, 'host_id', room.host_id);
 end $$;
 
@@ -88,7 +88,7 @@ begin
     'id', m.owner, 'name', m.name, 'host', m.owner = room.host_id
   ) order by m.joined_at), '[]'::jsonb) into members
   from social_private.listen_room_members m
-  where m.room_code = room.room_code and m.last_seen > now() - interval '30 seconds';
+  where m.room_code = room.room_code and m.last_seen > now() - interval '30' second;
   return jsonb_build_object(
     'room_code', room.room_code,
     'host_id', room.host_id,
@@ -114,7 +114,7 @@ begin
     track_artist = left(coalesce(listen_room_publish.track_artist, ''), 256),
     position_ms = least(greatest(coalesce(listen_room_publish.position_ms, 0), 0), 86400000),
     playing = coalesce(listen_room_publish.is_playing, false),
-    updated_at = now(), expires_at = now() + interval '4 hours'
+    updated_at = now(), expires_at = now() + interval '4' hour
   where r.room_code = upper(trim(listen_room_publish.room_code))
     and r.host_id = auth.uid() and r.expires_at > now();
   if not found then raise exception using message = 'LISTEN_ROOM_NOT_HOST', errcode = 'P0001'; end if;
