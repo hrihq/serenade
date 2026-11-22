@@ -5,6 +5,7 @@ export struct SongData {
     title: string,
     artist: string,
     duration: string,
+    is-local: bool,
 }
 
 component NavItem inherits Rectangle {
@@ -59,11 +60,11 @@ component SongRow inherits Rectangle {
     in property <bool> is-current;
     callback clicked();
 
-    height: 56px;
+    height: 58px;
     border-radius: 10px;
-    background: is-current ? #241738 : (touch.has-hover ? #171322 : transparent);
+    background: is-current ? #26173B : (touch.has-hover ? #161220 : transparent);
     border-width: is-current ? 1px : 0px;
-    border-color: #552D8C;
+    border-color: #6333A8;
     animate background { duration: 120ms; }
 
     touch := TouchArea {
@@ -90,16 +91,16 @@ component SongRow inherits Rectangle {
 
         // Serenade artwork badge
         Rectangle {
-            width: 38px;
-            height: 38px;
+            width: 40px;
+            height: 40px;
             border-radius: 8px;
             background: root.is-current ? #381E57 : #1B1726;
             clip: true;
 
             Image {
                 source: @image-url("serenade_icon.png");
-                width: 38px;
-                height: 38px;
+                width: 40px;
+                height: 40px;
             }
         }
 
@@ -116,17 +117,45 @@ component SongRow inherits Rectangle {
                 color: root.is-current ? #D5B4FF : #F3F2F8;
                 overflow: elide;
             }
-            Text {
-                text: root.song.artist;
-                font-size: 12px;
-                color: #837E92;
-                overflow: elide;
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+
+                Text {
+                    text: root.song.artist;
+                    font-size: 12px;
+                    color: #837E92;
+                    overflow: elide;
+                }
+
+                // Tag badge: Lokal vs Streaming
+                Rectangle {
+                    height: 16px;
+                    border-radius: 4px;
+                    background: root.song.is-local ? #1F2E22 : #251B38;
+                    border-width: 1px;
+                    border-color: root.song.is-local ? #335938 : #46306B;
+
+                    HorizontalLayout {
+                        padding-left: 5px;
+                        padding-right: 5px;
+                        alignment: center;
+
+                        Text {
+                            text: root.song.is-local ? "PC LOKAL" : "STREAM";
+                            font-size: 9px;
+                            font-weight: 700;
+                            color: root.song.is-local ? #7AE490 : #B78EFF;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
             }
         }
 
-        // Duration column
+        // Duration / Size column
         Rectangle {
-            width: 60px;
+            width: 70px;
             Text {
                 text: root.song.duration;
                 font-size: 12px;
@@ -139,7 +168,7 @@ component SongRow inherits Rectangle {
 }
 
 export component MainWindow inherits Window {
-    title: "Serenade";
+    title: "Serenade Desktop";
     icon: @image-url("serenade_icon.png");
     min-width: 980px;
     min-height: 640px;
@@ -151,9 +180,9 @@ export component MainWindow inherits Window {
     in-out property <string> search-query: "";
     in-out property <bool> is-playing: false;
     in-out property <string> current-title: "Serenade Desktop";
-    in-out property <string> current-artist: "Streaming musik YouTube Music";
+    in-out property <string> current-artist: "Hybrid: Streaming + Koleksi Lokal PC";
     in-out property <float> progress: 0.0;
-    in-out property <string> time-text: "Siap streaming";
+    in-out property <string> time-text: "Siap memutar";
     in-out property <[SongData]> search-results: [];
     in-out property <string> current-id: "";
     in-out property <string> status-text: "";
@@ -164,6 +193,8 @@ export component MainWindow inherits Window {
     callback seek(float);
     callback search-submit(string);
     callback play-song(int);
+    callback tab-selected(int);
+    callback rescan-local();
 
     VerticalLayout {
         padding: 0;
@@ -212,7 +243,7 @@ export component MainWindow inherits Window {
                                 color: #FFFFFF;
                             }
                             Text {
-                                text: "Streaming Audio";
+                                text: "Hybrid Audio Client";
                                 font-size: 11px;
                                 font-weight: 500;
                                 color: #7B768B;
@@ -224,25 +255,28 @@ export component MainWindow inherits Window {
                         icon-text: "⌂";
                         label: "Beranda";
                         active: root.active-tab == 0;
-                        clicked => { root.active-tab = 0; }
+                        clicked => {
+                            root.active-tab = 0;
+                            root.tab-selected(0);
+                        }
                     }
                     NavItem {
                         icon-text: "⌕";
                         label: "Pencarian";
                         active: root.active-tab == 1;
-                        clicked => { root.active-tab = 1; }
+                        clicked => {
+                            root.active-tab = 1;
+                            root.tab-selected(1);
+                        }
                     }
                     NavItem {
-                        icon-text: "♡";
-                        label: "Koleksi Favorit";
+                        icon-text: "📁";
+                        label: "Musik Lokal (PC)";
                         active: root.active-tab == 2;
-                        clicked => { root.active-tab = 2; }
-                    }
-                    NavItem {
-                        icon-text: "⚙";
-                        label: "Pengaturan";
-                        active: root.active-tab == 3;
-                        clicked => { root.active-tab = 3; }
+                        clicked => {
+                            root.active-tab = 2;
+                            root.tab-selected(2);
+                        }
                     }
 
                     Rectangle { vertical-stretch: 1; }
@@ -291,6 +325,7 @@ export component MainWindow inherits Window {
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                             accepted => {
+                                root.active-tab = 1;
                                 root.search-query = self.text;
                                 root.search-submit(self.text);
                             }
@@ -312,15 +347,48 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         spacing: 2px;
                         Text {
-                            text: root.active-tab == 1 ? "Hasil Pencarian" : "Katalog YouTube Music";
+                            text: root.active-tab == 2 ? "Koleksi Musik Lokal (PC)" : (root.active-tab == 1 ? "Hasil Pencarian" : "Katalog YouTube Music");
                             font-size: 21px;
                             font-weight: 700;
                             color: #FFFFFF;
                         }
                         Text {
-                            text: root.status-text != "" ? root.status-text : "Pilih lagu untuk streaming langsung tanpa download";
+                            text: root.status-text != "" ? root.status-text : (root.active-tab == 2 ? "File audio di folder Music & Downloads" : "Streaming murni in-memory tanpa download ke disk");
                             font-size: 12px;
                             color: #726D81;
+                        }
+                    }
+
+                    // Rescan button for Local Tab
+                    if root.active-tab == 2 : Rectangle {
+                        width: 120px;
+                        height: 34px;
+                        border-radius: 8px;
+                        background: rescan-touch.has-hover ? #2F2147 : #201733;
+                        border-width: 1px;
+                        border-color: #472D74;
+
+                        rescan-touch := TouchArea {
+                            clicked => { root.rescan-local(); }
+                        }
+
+                        HorizontalLayout {
+                            alignment: center;
+                            spacing: 6px;
+
+                            Text {
+                                text: "↻";
+                                font-size: 14px;
+                                color: #B386FF;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: "Pindai Ulang";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: #DDC8FF;
+                                vertical-alignment: center;
+                            }
                         }
                     }
                 }
@@ -342,7 +410,7 @@ export component MainWindow inherits Window {
                             horizontal-alignment: center;
                         }
                         Text {
-                            width: 38px;
+                            width: 40px;
                             text: "";
                         }
                         Text {
@@ -353,8 +421,8 @@ export component MainWindow inherits Window {
                             color: #585368;
                         }
                         Text {
-                            width: 60px;
-                            text: "DURASI";
+                            width: 70px;
+                            text: "DURASI / UKURAN";
                             font-size: 11px;
                             font-weight: 700;
                             color: #585368;
@@ -399,7 +467,7 @@ export component MainWindow inherits Window {
 
                 // Left: Playing Song Info with Serenade real icon
                 HorizontalLayout {
-                    width: 280px;
+                    width: 300px;
                     spacing: 14px;
                     alignment: start;
 

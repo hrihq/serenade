@@ -69,6 +69,20 @@ impl AudioPlayer {
         Ok(())
     }
 
+    /// Play local audio file directly from disk (MP3, FLAC, WAV, M4A, etc.)
+    pub fn play_file<P: AsRef<Path>>(&self, path: P) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let file = std::fs::File::open(path)?;
+        let reader = std::io::BufReader::new(file);
+        let decoder = Decoder::new(reader)?;
+
+        let player = self.player.lock().unwrap();
+        player.clear();
+        player.append(decoder);
+        player.play();
+
+        Ok(())
+    }
+
     pub fn toggle_play(&self) -> bool {
         let player = self.player.lock().unwrap();
         if player.is_paused() {
