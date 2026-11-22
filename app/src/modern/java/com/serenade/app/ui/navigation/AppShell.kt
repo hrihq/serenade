@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,6 +39,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -76,7 +78,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -232,9 +236,15 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     }
 
     val backdrop = rememberGlassBackdrop()
+    val homeListState = rememberLazyListState()
+    val screenHeightPx = with(LocalDensity.current) {
+        LocalConfiguration.current.screenHeightDp.dp.roundToPx()
+    }
     val shareAccent = MiuixTheme.colorScheme.primary.toArgb()
     var barPressed by remember { mutableStateOf(false) }
     var navCollapsed by remember { mutableStateOf(false) }
+    var wasNavCollapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(navCollapsed) { wasNavCollapsed = navCollapsed }
     val navScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -319,11 +329,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         targetState = miniVisible && navCollapsed,
                         transitionSpec = {
                             if (targetState) {
-                                (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(240)))
-                                    .togetherWith(slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(180)))
+                                (slideInVertically(tween(340, easing = FastOutSlowInEasing)) { screenHeightPx } + fadeIn(tween(220)))
+                                    .togetherWith(slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(180)))
                             } else {
-                                (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(240)))
-                                    .togetherWith(slideOutVertically(tween(220, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(180)))
+                                (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(220)))
+                                    .togetherWith(slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { screenHeightPx } + fadeOut(tween(200)))
                             }
                         },
                         label = "topBarTransition",
@@ -417,6 +427,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                             }
                                         },
                                         bottomPadding = bottomPad,
+                                        listState = homeListState,
                                     )
                                     Tab.SEARCH -> SearchScreen(
                                         state = search,
@@ -473,8 +484,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     ) {
                         AnimatedVisibility(
                             visible = miniVisible && !navCollapsed,
-                            enter = slideInVertically(LiquidMotion.gentle()) { it / 2 } + fadeIn(LiquidMotion.snappy()),
-                            exit = slideOutVertically(LiquidMotion.snappy()) { it / 2 } + fadeOut(LiquidMotion.snappy()),
+                            enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { if (wasNavCollapsed) -screenHeightPx else it } + fadeIn(tween(220)),
+                            exit = slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { if (navCollapsed) -screenHeightPx else it } + fadeOut(tween(200)),
                         ) {
                             val song = currentSong
                             if (song != null) {
@@ -519,7 +530,15 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         Icons.Rounded.People to Tab.SOCIAL.title,
                                         Icons.Rounded.LibraryMusic to Tab.LIBRARY.title,
                                     )[tab.coerceIn(0, 3)]
-                                    IconButton(onClick = { navCollapsed = false }, modifier = Modifier.fillMaxSize()) {
+                                    IconButton(
+                                        onClick = {
+                                            navCollapsed = false
+                                            if (tab == Tab.HOME.ordinal) {
+                                                uiScope.launch { homeListState.animateScrollToItem(0) }
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize(),
+                                    ) {
                                         Icon(item.first, "Buka navigasi ${item.second}", tint = MiuixTheme.colorScheme.primary)
                                     }
                                 } else {
@@ -533,6 +552,9 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         selectedIndex = tab,
                                         onSelect = {
                                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (tab == it && it == Tab.HOME.ordinal) {
+                                                uiScope.launch { homeListState.animateScrollToItem(0) }
+                                            }
                                             tab = it
                                             navCollapsed = false
                                         },
@@ -916,6 +938,7 @@ private fun LiquidMiniPlayer(
         modifier
             .fillMaxWidth()
             .height(MiniHeight)
+            .clip(RoundedCornerShape(50))
             .clickable(onClick = onClick),
     ) {
         Box(
@@ -923,17 +946,17 @@ private fun LiquidMiniPlayer(
                 .matchParentSize()
                 .liquidGlass(
                     backdrop = backdrop,
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(50),
                     refractionHeight = 16.dp,
                     refractionAmount = 24.dp,
                 ),
         )
         Row(
-            modifier = Modifier.matchParentSize().padding(horizontal = 10.dp),
+            modifier = Modifier.matchParentSize().padding(start = 10.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Artwork(song.thumbnail, 44.dp, corner = 12.dp)
+            Artwork(song.thumbnail, 44.dp, corner = 14.dp)
             Crossfade(
                 targetState = song.videoId,
                 modifier = Modifier.weight(1f),
@@ -977,15 +1000,17 @@ private fun LiquidMiniPlayer(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
+                .padding(horizontal = 24.dp, bottom = 6.dp)
                 .fillMaxWidth()
-                .height(2.5.dp)
-                .clip(RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp))
-                .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f)),
+                .height(3.5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.2f)),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(frac.coerceIn(0f, 1f))
-                    .height(2.5.dp)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(50))
                     .background(MiuixTheme.colorScheme.primary),
             )
         }
