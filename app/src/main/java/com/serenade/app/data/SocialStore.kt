@@ -72,7 +72,7 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                 if (engine.isPlaying.value && mutable.value.enabled) elapsedListening += (now - last).coerceIn(0, 1500)
                 last = now
                 if (configured && mutable.value.enabled &&
-                    (engine.isPlaying.value || screenOpen || publishedPlaying) && now - lastSync >= 180_000) {
+                    (engine.isPlaying.value || screenOpen || publishedPlaying) && now - lastSync >= 25_000) {
                     sync()
                     lastSync = SystemClock.elapsedRealtime()
                 }
@@ -82,6 +82,14 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                 }
                 delay(1000)
             }
+        }
+        scope.launch {
+            kotlinx.coroutines.flow.combine(engine.isPlaying, engine.index) { playing, idx -> playing to idx }
+                .collect {
+                    if (configured && mutable.value.enabled) {
+                        sync()
+                    }
+                }
         }
     }
 
@@ -311,9 +319,20 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
             val payload = JSONObject().put("listened_ms", credited)
                 .put("track_id", song?.videoId ?: "").put("track_title", song?.title ?: "")
                 .put("track_artist", song?.artist ?: "")
-            val result = rpc("social_heartbeat", payload) as JSONObject
+            var result = runCatching { rpc("social_heartbeat", payload) as JSONObject }.getOrNull()
+            if (result == null) {
+                val savedName = prefs.getString("name", "").orEmpty()
+                if (savedName.isNotBlank()) {
+                    runCatching {
+                        rpc("social_profile", JSONObject().put("display_name", savedName).put("sharing", true))
+                        result = rpc("social_heartbeat", payload) as JSONObject
+                    }
+                }
+            }
+            if (result == null) throw IllegalStateException("Aktivitas belum tersinkron. Buka profil dan simpan ulang nama.")
+            val finalResult = result!!
             elapsedListening = (elapsedListening - credited).coerceAtLeast(0)
-            mutable.value = mutable.value.copy(code = result.getString("code"), error = null)
+            mutable.value = mutable.value.copy(code = finalResult.getString("code"), error = null)
             publishedPlaying = engine.isPlaying.value
             val feed = runCatching { rpc("social_feed", JSONObject()) as? JSONObject }.getOrNull()
             if (feed != null) {
@@ -364,10 +383,19 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
     private suspend fun rpc(name: String, body: JSONObject): Any = withContext(Dispatchers.IO) {
         if (access.isBlank() || System.currentTimeMillis() >= expiresAt - 60_000) {
             val refresh = prefs.getString("refresh", "").orEmpty()
-            val session = request(
-                if (refresh.isBlank()) "/auth/v1/signup" else "/auth/v1/token?grant_type=refresh_token",
-                if (refresh.isBlank()) JSONObject() else JSONObject().put("refresh_token", refresh), "",
-            ) as JSONObject
+            val session = try {
+                request(
+                    if (refresh.isBlank()) "/auth/v1/signup" else "/auth/v1/token?grant_type=refresh_token",
+                    if (refresh.isBlank()) JSONObject() else JSONObject().put("refresh_token", refresh), "",
+                ) as JSONObject
+            } catch (authErr: Exception) {
+                if (refresh.isNotBlank()) {
+                    prefs.edit().remove("access").remove("refresh").remove("user_id").remove("expires").apply()
+                    access = ""
+                    expiresAt = 0
+                    request("/auth/v1/signup", JSONObject(), "") as JSONObject
+                } else throw authErr
+            }
             access = session.getString("access_token")
             expiresAt = System.currentTimeMillis() + session.getLong("expires_in") * 1000
             prefs.edit().putString("access", access).putString("refresh", session.getString("refresh_token"))
@@ -394,6 +422,7 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
             if (status >= 400) throw IllegalStateException(when {
                 serverMessage == "SOCIAL_NAME_TAKEN" -> "Nama sudah digunakan. Silakan pilih nama lain."
                 serverMessage == "SOCIAL_NAME_INVALID" -> "Nama harus 2–32 karakter."
+                serverMessage == "Sharing disabled" -> "Berbagi musik belum aktif. Simpan profil kembali untuk mengaktifkan."
                 serverMessage == "LISTEN_NAME_INVALID" -> "Username harus 2–32 karakter."
                 serverMessage == "LISTEN_ROOM_FULL" -> "Room sudah penuh. Maksimal 20 pendengar."
                 serverMessage == "LISTEN_ROOM_NOT_FOUND" -> "Room code tidak ditemukan atau sudah kedaluwarsa."

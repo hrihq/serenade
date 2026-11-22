@@ -1,5 +1,6 @@
 package com.serenade.app.ui.features.search
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,11 +9,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +24,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -40,7 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
+import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.SongRow
 import com.serenade.app.ui.components.pressClickable
@@ -50,7 +57,7 @@ private val Moods = listOf(
     "Pop Indonesia", "Lo-fi", "Jazz", "K-Pop", "Akustik", "Rock", "R&B", "Dangdut",
 )
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun SearchScreen(
     state: SearchUiState,
@@ -60,27 +67,32 @@ fun SearchScreen(
     recentSearches: List<String>,
     bottomPadding: Dp,
     onQueryChange: (String) -> Unit,
+    onTypeChange: (SearchType) -> Unit,
     onSearchNow: () -> Unit,
     onPickQuery: (String) -> Unit,
     onClearRecent: () -> Unit,
     onPlay: (List<Song>, Int) -> Unit,
+    onPickPlaylist: (PlaylistRef) -> Unit,
     onToggleFavorite: (Song) -> Unit,
     onMore: (Song) -> Unit,
 ) {
+    val primary = MiuixTheme.colorScheme.primary
+    val colors = MiuixTheme.colorScheme
+
     Column(Modifier.fillMaxSize()) {
         TextField(
             value = state.query,
             onValueChange = onQueryChange,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)
                 .height(54.dp),
-            placeholder = { Text("Cari lagu atau artis", fontSize = 14.5.sp) },
+            placeholder = { Text(if (state.type == SearchType.SONGS) "Cari lagu atau artis" else "Cari playlist publik", fontSize = 14.5.sp) },
             leadingIcon = {
                 Icon(
                     Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    tint = colors.onSurfaceVariantSummary,
                     modifier = Modifier.size(21.dp),
                 )
             },
@@ -90,7 +102,7 @@ fun SearchScreen(
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = "Bersihkan",
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            tint = colors.onSurfaceVariantSummary,
                             modifier = Modifier.size(19.dp),
                         )
                     }
@@ -99,26 +111,85 @@ fun SearchScreen(
             singleLine = true,
             shape = RoundedCornerShape(18.dp),
             colors = TextFieldDefaults.colors(
-                focusedContainerColor = MiuixTheme.colorScheme.surfaceContainer,
-                unfocusedContainerColor = MiuixTheme.colorScheme.surfaceContainer,
+                focusedContainerColor = colors.surfaceContainer,
+                unfocusedContainerColor = colors.surfaceContainer,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
-                focusedTextColor = MiuixTheme.colorScheme.onSurface,
-                unfocusedTextColor = MiuixTheme.colorScheme.onSurface,
-                cursorColor = MiuixTheme.colorScheme.primary,
+                focusedTextColor = colors.onSurface,
+                unfocusedTextColor = colors.onSurface,
+                cursorColor = primary,
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearchNow() }),
         )
 
+        // Tab Pill Pemilih: Lagu / Playlist Orang Lain
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 20.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val isSongs = state.type == SearchType.SONGS
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSongs) primary.copy(alpha = 0.16f) else colors.surfaceContainer)
+                    .pressClickable { onTypeChange(SearchType.SONGS) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.MusicNote,
+                        null,
+                        tint = if (isSongs) primary else colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Lagu",
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSongs) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSongs) primary else colors.onSurfaceVariantSummary,
+                    )
+                }
+            }
+
+            val isPlaylists = state.type == SearchType.PLAYLISTS
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isPlaylists) primary.copy(alpha = 0.16f) else colors.surfaceContainer)
+                    .pressClickable { onTypeChange(SearchType.PLAYLISTS) }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        Icons.Rounded.QueueMusic,
+                        null,
+                        tint = if (isPlaylists) primary else colors.onSurfaceVariantSummary,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Playlist Orang Lain",
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isPlaylists) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isPlaylists) primary else colors.onSurfaceVariantSummary,
+                    )
+                }
+            }
+        }
+
+        val hasResults = if (state.type == SearchType.SONGS) state.results.isNotEmpty() else state.playlistResults.isNotEmpty()
+
         when {
-            state.loading && state.results.isEmpty() -> Box(
+            state.loading && !hasResults -> Box(
                 Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(color = MiuixTheme.colorScheme.primary, strokeWidth = 3.dp)
+                CircularProgressIndicator(color = primary, strokeWidth = 3.dp)
             }
-            state.error != null && state.results.isEmpty() -> EmptyState("Pencarian gagal: ${state.error}")
+            state.error != null && !hasResults -> EmptyState("Pencarian gagal: ${state.error}")
             !state.searched && state.query.isBlank() -> LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = bottomPadding + 20.dp),
@@ -132,7 +203,7 @@ fun SearchScreen(
                             Icon(
                                 Icons.Rounded.History,
                                 contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                tint = colors.onSurfaceVariantSummary,
                                 modifier = Modifier.size(16.dp),
                             )
                             Text(
@@ -140,7 +211,7 @@ fun SearchScreen(
                                 modifier = Modifier.weight(1f).padding(start = 8.dp),
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                color = colors.onSurfaceVariantSummary,
                             )
                             Text(
                                 "Hapus",
@@ -149,7 +220,7 @@ fun SearchScreen(
                                     .pressClickable(onClearRecent)
                                     .padding(horizontal = 8.dp, vertical = 4.dp),
                                 fontSize = 12.5.sp,
-                                color = MiuixTheme.colorScheme.primary,
+                                color = primary,
                             )
                         }
                     }
@@ -171,7 +242,7 @@ fun SearchScreen(
                         modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 8.dp),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
                 item(key = "mood-chips") {
@@ -186,14 +257,13 @@ fun SearchScreen(
                     }
                 }
             }
-            state.results.isEmpty() -> EmptyState("Tidak ada hasil untuk \"${state.query}\"")
+            !hasResults -> EmptyState("Tidak ada hasil untuk \"${state.query}\"")
             else -> Column(Modifier.fillMaxSize()) {
-                // Progress tipis di atas hasil lama: tidak ada kedip kosong.
                 if (state.loading) {
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                        color = MiuixTheme.colorScheme.primary,
-                        trackColor = MiuixTheme.colorScheme.surfaceContainerHigh,
+                        color = primary,
+                        trackColor = colors.surfaceContainerHigh,
                     )
                 }
                 if (state.error != null) {
@@ -201,34 +271,101 @@ fun SearchScreen(
                         "Koneksi lambat — menampilkan hasil terakhir",
                         modifier = Modifier.padding(start = 20.dp, top = 6.dp),
                         fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 20.dp),
-                ) {
-                    item(key = "result-head") {
-                        Text(
-                            text = "${state.results.size} hasil untuk \"${state.query}\"",
-                            modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp),
-                            fontSize = 12.5.sp,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                if (state.type == SearchType.SONGS) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 20.dp),
+                    ) {
+                        item(key = "result-head") {
+                            Text(
+                                text = "${state.results.size} lagu ditemukan untuk \"${state.query}\"",
+                                modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp),
+                                fontSize = 12.5.sp,
+                                color = colors.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        itemsIndexed(state.results, key = { i, s -> "$i-${s.videoId}" }) { index, song ->
+                            SongRow(
+                                modifier = Modifier.animateItem(),
+                                song = song,
+                                isCurrent = song.videoId == currentVideoId,
+                                isPlaying = isPlaying,
+                                isFavorite = song.videoId in favorites,
+                                onClick = { onPlay(state.results, index) },
+                                onToggleFavorite = { onToggleFavorite(song) },
+                                onMore = { onMore(song) },
+                            )
+                        }
                     }
-                    itemsIndexed(state.results, key = { i, s -> "$i-${s.videoId}" }) { index, song ->
-                        SongRow(
-                            modifier = Modifier.animateItem(),
-                            song = song,
-                            isCurrent = song.videoId == currentVideoId,
-                            isPlaying = isPlaying,
-                            isFavorite = song.videoId in favorites,
-                            onClick = { onPlay(state.results, index) },
-                            onToggleFavorite = { onToggleFavorite(song) },
-                            onMore = { onMore(song) },
-                        )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = bottomPadding + 20.dp),
+                    ) {
+                        item(key = "playlist-head") {
+                            Text(
+                                text = "${state.playlistResults.size} playlist ditemukan untuk \"${state.query}\"",
+                                modifier = Modifier.padding(start = 20.dp, top = 6.dp, bottom = 4.dp),
+                                fontSize = 12.5.sp,
+                                color = colors.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        itemsIndexed(state.playlistResults, key = { i, pl -> "$i-${pl.browseId}" }) { _, playlist ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .pressClickable { onPickPlaylist(playlist) }
+                                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(Modifier.size(54.dp)) {
+                                    Artwork(playlist.thumbnail, 54.dp, corner = 14.dp)
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(3.dp)
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(Color.Black.copy(alpha = 0.65f))
+                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.QueueMusic,
+                                            null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(11.dp),
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        playlist.title,
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (playlist.subtitle.isNotBlank()) {
+                                        Text(
+                                            playlist.subtitle,
+                                            fontSize = 12.5.sp,
+                                            color = colors.onSurfaceVariantSummary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

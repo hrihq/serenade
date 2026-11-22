@@ -222,12 +222,17 @@ object LyricsShareImage {
                 this.color = if (dark) ColorUtils.setAlphaComponent(Color.WHITE, 34) else ColorUtils.setAlphaComponent(Color.BLACK, 24)
             }
             canvas.drawRoundRect(thumbBounds, thumbRadius, thumbRadius, placeholder)
-            val notePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.color = ink
-                this.textSize = thumbSize * 0.44f
-                this.textAlign = Paint.Align.CENTER
+            val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = ink
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                strokeCap = Paint.Cap.ROUND
             }
-            canvas.drawText("♫", thumbBounds.centerX(), thumbBounds.centerY() + notePaint.textSize * 0.35f, notePaint)
+            val cx = thumbBounds.centerX()
+            val cy = thumbBounds.centerY()
+            canvas.drawLine(cx - 10f, cy - 6f, cx - 10f, cy + 6f, wavePaint)
+            canvas.drawLine(cx, cy - 14f, cx, cy + 14f, wavePaint)
+            canvas.drawLine(cx + 10f, cy - 8f, cx + 10f, cy + 8f, wavePaint)
         }
 
         val textLeft = thumbBounds.right + 24f
@@ -252,13 +257,25 @@ object LyricsShareImage {
 
         // ── Footer di dalam kartu: watermark branding Spotify-style ──
         val footerY = card.bottom - (if (story) 52f else 38f)
+        val waveBarPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = muted
+            style = Paint.Style.STROKE
+            strokeWidth = 2.5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val footX = card.left + innerPad
+        canvas.drawLine(footX, footerY - 5f, footX, footerY + 5f, waveBarPaint)
+        canvas.drawLine(footX + 6f, footerY - 11f, footX + 6f, footerY + 11f, waveBarPaint)
+        canvas.drawLine(footX + 12f, footerY - 7f, footX + 12f, footerY + 7f, waveBarPaint)
+
         val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = muted
-            textSize = if (story) 25f else 20f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            textSize = if (story) 23f else 18f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            letterSpacing = 0.12f
             textAlign = Paint.Align.LEFT
         }
-        canvas.drawText("♫ Serenade", card.left + innerPad, footerY, brandPaint)
+        canvas.drawText("SERENADE", footX + 22f, footerY + 6f, brandPaint)
 
         // ── Body lirik di dalam kartu: Rata kiri, ukuran adaptif & lebih besar ──
         val selectedText = lines.joinToString("\n").ifBlank { "Pilih lirik untuk dibagikan" }

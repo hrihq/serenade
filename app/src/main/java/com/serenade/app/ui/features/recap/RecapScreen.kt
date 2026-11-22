@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -514,15 +515,26 @@ private fun StatCard(
     modifier: Modifier = Modifier,
 ) {
     val primary = MiuixTheme.colorScheme.primary
+    val colors = MiuixTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .clip(shape)
+            .background(colors.surfaceContainer)
+            .border(1.dp, colors.onSurface.copy(alpha = 0.08f), shape)
             .padding(18.dp),
     ) {
-        Icon(icon, null, tint = primary, modifier = Modifier.size(22.dp))
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(primary.copy(alpha = 0.14f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, null, tint = primary, modifier = Modifier.size(20.dp))
+        }
         Spacer(Modifier.height(10.dp))
-        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
-        Text(label, fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
+        Text(label, fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
     }
 }

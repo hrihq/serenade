@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -109,6 +110,7 @@ import com.serenade.app.ui.features.home.HomeViewModel
 import com.serenade.app.ui.features.library.LibraryScreen
 import com.serenade.app.ui.features.player.PlayerScreen
 import com.serenade.app.ui.features.lyrics.LyricsShareEditor
+import com.serenade.app.ui.features.search.SearchType
 import com.serenade.app.ui.features.together.ListenTogetherScreen
 import com.serenade.app.ui.features.playlist.LocalPlaylistScreen
 import com.serenade.app.ui.features.playlist.PlaylistScreen
@@ -329,11 +331,19 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         targetState = miniVisible && navCollapsed,
                         transitionSpec = {
                             if (targetState) {
-                                (slideInVertically(tween(340, easing = FastOutSlowInEasing)) { screenHeightPx } + fadeIn(tween(220)))
-                                    .togetherWith(slideOutVertically(tween(240, easing = FastOutSlowInEasing)) { -it } + fadeOut(tween(180)))
+                                (slideInVertically(spring(dampingRatio = 0.70f, stiffness = 220f)) { screenHeightPx } +
+                                    scaleIn(spring(0.70f, 220f), initialScale = 0.88f) +
+                                    fadeIn(spring(stiffness = 280f)))
+                                    .togetherWith(slideOutVertically(spring(dampingRatio = 0.84f, stiffness = 280f)) { -it } +
+                                        scaleOut(tween(180), targetScale = 0.92f) +
+                                        fadeOut(tween(180)))
                             } else {
-                                (slideInVertically(tween(280, easing = FastOutSlowInEasing)) { -it } + fadeIn(tween(220)))
-                                    .togetherWith(slideOutVertically(tween(320, easing = FastOutSlowInEasing)) { screenHeightPx } + fadeOut(tween(200)))
+                                (slideInVertically(spring(dampingRatio = 0.78f, stiffness = 260f)) { -it } +
+                                    scaleIn(spring(0.78f, 260f), initialScale = 0.92f) +
+                                    fadeIn(spring(stiffness = 260f)))
+                                    .togetherWith(slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 260f)) { screenHeightPx } +
+                                        scaleOut(tween(200), targetScale = 0.88f) +
+                                        fadeOut(tween(200)))
                             }
                         },
                         label = "topBarTransition",
@@ -367,8 +377,9 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Tab.HOME -> "Musik pilihan untukmu"
                                     Tab.SEARCH -> when {
                                         search.loading -> "Mencari musik…"
+                                        search.type == SearchType.PLAYLISTS && search.playlistResults.isNotEmpty() -> "${search.playlistResults.size} playlist ditemukan"
                                         search.results.isNotEmpty() -> "${search.results.size} lagu ditemukan"
-                                        else -> "Temukan lagu dan artis"
+                                        else -> "Temukan lagu dan playlist"
                                     }
                                     Tab.SOCIAL -> if (social.enabled) "${social.friends.size} mengikuti" else "Musik lebih seru bersama teman"
                                     Tab.LIBRARY -> "${playlists.size} playlist · ${favorites.size} favorit"
@@ -437,10 +448,12 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         recentSearches = recentSearches,
                                         bottomPadding = bottomPad,
                                         onQueryChange = searchViewModel::setQuery,
+                                        onTypeChange = searchViewModel::setType,
                                         onSearchNow = searchViewModel::searchNow,
                                         onPickQuery = searchViewModel::pickQuery,
                                         onClearRecent = library::clearSearches,
                                         onPlay = playSongs,
+                                        onPickPlaylist = { overlay = Overlay.Playlist(it) },
                                         onToggleFavorite = toggleFav,
                                         onMore = { addSongTarget = it; songMenuPlaylist = null },
                                     )
@@ -484,8 +497,12 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     ) {
                         AnimatedVisibility(
                             visible = miniVisible && !navCollapsed,
-                            enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { if (wasNavCollapsed) -screenHeightPx else it } + fadeIn(tween(220)),
-                            exit = slideOutVertically(tween(300, easing = FastOutSlowInEasing)) { if (navCollapsed) -screenHeightPx else it } + fadeOut(tween(200)),
+                            enter = slideInVertically(spring(dampingRatio = 0.70f, stiffness = 220f)) { if (wasNavCollapsed) -screenHeightPx else it } +
+                                scaleIn(spring(0.70f, 220f), initialScale = 0.88f) +
+                                fadeIn(spring(stiffness = 280f)),
+                            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 260f)) { if (navCollapsed) -screenHeightPx else it } +
+                                scaleOut(tween(200), targetScale = 0.88f) +
+                                fadeOut(tween(200)),
                         ) {
                             val song = currentSong
                             if (song != null) {
@@ -571,11 +588,23 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             }
         }
 
-        // ── Overlay: player penuh (masuk halus, tanpa pantulan) ──
+        // ── Overlay: player penuh (masuk halus, mengembang elastis dari mini player) ──
         AnimatedVisibility(
             visible = overlay is Overlay.Player,
-            enter = slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(180)),
-            exit = slideOutVertically(tween(200, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(150)),
+            enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = 280f)) { it / 3 } +
+                scaleIn(
+                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 280f),
+                    initialScale = 0.84f,
+                    transformOrigin = TransformOrigin(0.5f, 0.96f),
+                ) +
+                fadeIn(spring(stiffness = 320f)),
+            exit = slideOutVertically(spring(dampingRatio = 0.86f, stiffness = 320f)) { it / 3 } +
+                scaleOut(
+                    animationSpec = spring(dampingRatio = 0.86f, stiffness = 320f),
+                    targetScale = 0.84f,
+                    transformOrigin = TransformOrigin(0.5f, 0.96f),
+                ) +
+                fadeOut(tween(180)),
         ) {
             val song = currentSong
             if (song != null) {

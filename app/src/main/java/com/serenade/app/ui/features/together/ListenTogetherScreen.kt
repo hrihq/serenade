@@ -742,13 +742,13 @@ internal fun RoomCodeBoxes(
                 val border by animateColorAsState(
                     when {
                         active -> accent
-                        char != null -> accent.copy(alpha = 0.35f)
-                        else -> Color.Transparent
+                        char != null -> accent.copy(alpha = 0.55f)
+                        else -> foreground.copy(alpha = 0.22f)
                     },
                     tween(180), label = "codeBoxBorder"
                 )
                 val pop by animateFloatAsState(
-                    if (char != null) 1f else 0.92f,
+                    if (char != null) 1f else 0.94f,
                     spring(dampingRatio = 0.45f, stiffness = 700f), label = "codeBoxPop"
                 )
                 Box(
@@ -757,16 +757,31 @@ internal fun RoomCodeBoxes(
                         .aspectRatio(0.82f)
                         .scale(pop)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(if (char != null) accent.copy(alpha = 0.12f) else card)
-                        .border(2.dp, border, RoundedCornerShape(14.dp)),
+                        .background(
+                            when {
+                                char != null -> accent.copy(alpha = 0.16f)
+                                active -> accent.copy(alpha = 0.08f)
+                                else -> foreground.copy(alpha = 0.06f)
+                            }
+                        )
+                        .border(1.5.dp, border, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = char?.toString() ?: "",
-                        color = foreground,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    if (char != null) {
+                        Text(
+                            text = char.toString(),
+                            color = foreground,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    } else {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(foreground.copy(alpha = if (active) 0.5f else 0.22f))
+                        )
+                    }
                 }
             }
         }

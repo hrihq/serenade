@@ -24,6 +24,8 @@ object InnerTube {
 
     // Filter "Songs" untuk search (protobuf params standar YouTube Music).
     private const val PARAMS_SONGS = "EgWKAQIIAWoKEAkQBRAKEAMQBA=="
+    // Filter "Community Playlists" untuk search playlist publik pengguna lain.
+    private const val PARAMS_PLAYLISTS = "Eg-KAQwIABAAGAAgACgBMABqChAJEAcQAxAEEAU="
 
     private fun context(): JSONObject = JSONObject().put(
         "client",
@@ -104,6 +106,22 @@ object InnerTube {
             parseSong(item)?.let { out.add(it) }
         }
         return out.distinctBy { it.videoId }
+    }
+
+    suspend fun searchPlaylists(query: String): List<PlaylistRef> {
+        val body = JSONObject()
+            .put("context", context())
+            .put("query", query)
+            .put("params", PARAMS_PLAYLISTS)
+        val r = post("search", body)
+        val out = ArrayList<PlaylistRef>()
+        for (item in r.findAll("musicResponsiveListItemRenderer")) {
+            parsePlaylistListItem(item)?.let { out.add(it) }
+        }
+        for (item in r.findAll("musicTwoRowItemRenderer")) {
+            parsePlaylistRef(item)?.let { out.add(it) }
+        }
+        return out.distinctBy { it.browseId }
     }
 
     // ── Beranda (tanpa login: rak "Song mixes" + playlist komunitas) ────────
@@ -225,6 +243,23 @@ object InnerTube {
         if (browseId.isBlank()) return null
         val title = item.optJSONObject("title")?.runsText() ?: return null
         val subtitle = item.optJSONObject("subtitle")?.runsText().orEmpty()
+        val thumb = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")
+            ?.optJSONObject("thumbnail")?.bestThumbnail() ?: ""
+        return PlaylistRef(browseId, title, subtitle, thumb)
+    }
+
+    private fun parsePlaylistListItem(item: JSONObject): PlaylistRef? {
+        val cols = item.optJSONArray("flexColumns").orEmpty()
+        val c0 = (cols.getOrNull(0) as? JSONObject)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+        val title = c0?.optJSONObject("text")?.runsText() ?: return null
+        val c1 = (cols.getOrNull(1) as? JSONObject)?.optJSONObject("musicResponsiveListItemFlexColumnRenderer")
+        val subtitle = c1?.optJSONObject("text")?.runsText().orEmpty()
+        val browseId = item.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+            .ifBlank {
+                c0.optJSONObject("text")?.optJSONArray("runs")?.optJSONObject(0)
+                    ?.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+            }
+        if (browseId.isBlank()) return null
         val thumb = item.optJSONObject("thumbnail")?.optJSONObject("musicThumbnailRenderer")
             ?.optJSONObject("thumbnail")?.bestThumbnail() ?: ""
         return PlaylistRef(browseId, title, subtitle, thumb)

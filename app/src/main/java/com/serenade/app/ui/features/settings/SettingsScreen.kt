@@ -648,26 +648,29 @@ private fun SettingsSection(
     icon: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
+    val shape = RoundedCornerShape(24.dp)
     Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         ) {
             icon()
             Text(
                 title,
-                fontSize = 13.sp,
+                fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 0.3.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                color = colors.onSurfaceVariantSummary,
             )
         }
         Box(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(MiuixTheme.colorScheme.surfaceContainer),
+                .clip(shape)
+                .background(colors.surfaceContainer)
+                .border(1.dp, colors.onSurface.copy(alpha = 0.08f), shape),
         ) {
             content()
         }

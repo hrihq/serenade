@@ -1,23 +1,31 @@
 package com.serenade.app.ui.features.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -25,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -33,7 +42,6 @@ import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.Artwork
 import com.serenade.app.ui.components.EmptyState
-import com.serenade.app.ui.components.SectionTitle
 import com.serenade.app.ui.components.pressClickable
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
@@ -42,7 +50,7 @@ import java.util.Locale
 
 /**
  * Riwayat putar lengkap (bertimestamp), dikelompokkan per hari:
- * Hari ini / Kemarin / tanggal. Tap lagu → putar dari grup itu.
+ * Hari ini / Kemarin / tanggal. Desain modern dengan kartu kaca dan ringkasan aktivitas.
  */
 @Composable
 fun HistoryScreen(
@@ -51,6 +59,7 @@ fun HistoryScreen(
     onPlay: (List<Song>, Int) -> Unit,
     onClear: () -> Unit,
 ) {
+    val colors = MiuixTheme.colorScheme
     val groups = remember(events) {
         val cal = Calendar.getInstance()
         cal.set(Calendar.HOUR_OF_DAY, 0)
@@ -61,7 +70,6 @@ fun HistoryScreen(
         val yesterdayStart = todayStart - 86_400_000L
         val dayFmt = SimpleDateFormat("d MMMM yyyy", Locale("id"))
         val timeFmt = SimpleDateFormat("HH:mm", Locale("id"))
-        // events sudah urut terbaru dulu; groupBy mempertahankan urutan.
         val map = LinkedHashMap<String, MutableList<Pair<PlayEvent, String>>>()
         for (e in events.take(400)) {
             val label = when {
@@ -77,7 +85,7 @@ fun HistoryScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface)
+            .background(colors.surface)
             .statusBarsPadding(),
     ) {
         Row(
@@ -85,63 +93,134 @@ fun HistoryScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = MiuixTheme.colorScheme.onSurface)
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = colors.onSurface)
             }
-            Text("Riwayat putar", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MiuixTheme.colorScheme.onSurface)
+            Text("Riwayat putar", fontSize = 18.5.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
             Spacer(Modifier.weight(1f))
             if (events.isNotEmpty()) {
                 IconButton(onClick = onClear) {
                     Icon(
                         Icons.Rounded.DeleteSweep,
                         contentDescription = "Hapus riwayat",
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        tint = colors.onSurfaceVariantSummary,
                     )
                 }
             }
         }
 
         if (groups.isEmpty()) {
-            EmptyState("Belum ada riwayat putar")
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(colors.surfaceContainerHigh),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.History, null, tint = colors.onSurfaceVariantSummary, modifier = Modifier.size(32.dp))
+                    }
+                    Text("Belum ada riwayat putar", color = colors.onSurfaceVariantSummary, fontSize = 14.sp)
+                }
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 40.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
+                // Header badge ringkasan total lagu
+                item(key = "history-summary") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(colors.primary.copy(alpha = 0.10f))
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Rounded.Headphones, null, tint = colors.primary, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "${events.size} pemutaran tercatat",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary,
+                        )
+                    }
+                }
+
                 groups.forEach { (label, items) ->
-                    item(key = "h-$label") { SectionTitle(label) }
-                    itemsIndexed(items, key = { i, pair -> "h-$label-$i-${pair.first.atMs}" }) { index, (event, time) ->
-                        Row(
-                            modifier = Modifier
+                    item(key = "h-section-$label") {
+                        Text(
+                            label,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+                        )
+                    }
+
+                    item(key = "h-group-$label") {
+                        val shape = RoundedCornerShape(20.dp)
+                        Column(
+                            Modifier
                                 .fillMaxWidth()
-                                .pressClickable(onClick = { onPlay(items.map { it.first.song }, index) })
-                                .padding(horizontal = 20.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .clip(shape)
+                                .background(colors.surfaceContainer)
+                                .border(1.dp, colors.onSurface.copy(alpha = 0.08f), shape),
                         ) {
-                            Artwork(event.song.thumbnail, 44.dp, corner = 12.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    event.song.title,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    event.song.artist,
-                                    fontSize = 12.sp,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            items.forEachIndexed { index, (event, time) ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .pressClickable(onClick = { onPlay(items.map { it.first.song }, index) })
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Artwork(event.song.thumbnail, 46.dp, corner = 12.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            event.song.title,
+                                            fontSize = 14.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = colors.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            event.song.artist,
+                                            fontSize = 12.5.sp,
+                                            color = colors.onSurfaceVariantSummary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Box(
+                                        Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(colors.surfaceContainerHigh)
+                                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                                    ) {
+                                        Text(
+                                            time,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = colors.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                }
+                                if (index < items.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 72.dp, end = 14.dp),
+                                        thickness = 0.5.dp,
+                                        color = colors.onSurface.copy(alpha = 0.06f),
+                                    )
+                                }
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                time,
-                                fontSize = 12.sp,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
                         }
                     }
                 }
