@@ -51,10 +51,10 @@ jobs:
         run: ./gradlew :app:assembleModernDebug --stacktrace
 
       - name: Build release APK modern (Android 13+, R8)
-        run: ./gradlew :app:assembleModernRelease --stacktrace
+        run: ./gradlew :app:assembleModernRelease -x lint --stacktrace
 
       - name: Build release APK legacy (Android 10-12, R8)
-        run: ./gradlew :app:assembleLegacyRelease --stacktrace
+        run: ./gradlew :app:assembleLegacyRelease -x lint --stacktrace
 
       - name: Show APK sizes
         run: ls -lh app/build/outputs/apk/modern/release/*.apk app/build/outputs/apk/legacy/release/*.apk

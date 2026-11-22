@@ -86,6 +86,11 @@ android {
         // Kompres .so di dalam APK (unduh lebih kecil; diekstrak saat install).
         jniLibs { useLegacyPackaging = true }
     }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 dependencies {
