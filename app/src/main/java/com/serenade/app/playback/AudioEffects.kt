@@ -49,6 +49,9 @@ class AudioEffects(context: Context) {
     private val _dynamicIslandPlayer = MutableStateFlow(prefs.getBoolean("dynamic_island_player", true))
     val dynamicIslandPlayer: StateFlow<Boolean> = _dynamicIslandPlayer
 
+    private val _systemIslandOverlay = MutableStateFlow(prefs.getBoolean("system_island_overlay", false))
+    val systemIslandOverlay: StateFlow<Boolean> = _systemIslandOverlay
+
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var boundSessionId = -1
@@ -152,6 +155,11 @@ class AudioEffects(context: Context) {
     fun setDynamicIslandPlayer(on: Boolean) {
         _dynamicIslandPlayer.value = on
         prefs.edit().putBoolean("dynamic_island_player", on).apply()
+    }
+
+    fun setSystemIslandOverlay(on: Boolean) {
+        _systemIslandOverlay.value = on
+        prefs.edit().putBoolean("system_island_overlay", on).apply()
     }
 
     private fun release() {

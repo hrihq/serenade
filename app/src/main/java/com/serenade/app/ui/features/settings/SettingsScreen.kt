@@ -1,6 +1,9 @@
 package com.serenade.app.ui.features.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -13,6 +16,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,9 +74,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.serenade.app.data.OAuthManager
 import com.serenade.app.data.SpotifySession
 import com.serenade.app.data.YouTubeSession
+import com.serenade.app.ui.components.DynamicIslandOverlayService
+import com.serenade.app.ui.components.SpotifyLoginDialog
+import com.serenade.app.ui.components.YouTubeLoginDialog
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.graphics.toArgb
@@ -102,6 +109,7 @@ fun SettingsScreen(
     val smooth by effects.smoothTransition.collectAsState()
     val nextTrackPreview by effects.nextTrackPreview.collectAsState()
     val dynamicIslandPlayer by effects.dynamicIslandPlayer.collectAsState()
+    val systemIslandOverlay by effects.systemIslandOverlay.collectAsState()
     val autoCache by offline.autoCache.collectAsState()
     val autoMax by offline.maxAuto.collectAsState()
     val saved by offline.saved.collectAsState()
@@ -109,10 +117,15 @@ fun SettingsScreen(
     val primary = MiuixTheme.colorScheme.primary
     val onSurface = MiuixTheme.colorScheme.onSurface
     val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val animatedBg by animateColorAsState(
+        targetValue = MiuixTheme.colorScheme.surface,
+        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        label = "settBgAnim",
+    )
     Column(
         Modifier
             .fillMaxSize()
-            .background(MiuixTheme.colorScheme.surface)
+            .background(animatedBg)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState()),
     ) {
@@ -241,9 +254,11 @@ fun SettingsScreen(
                         color = variant,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().animateContentSize(),
                     ) {
                         listOf(
                             0xFF009688L, // Teal
@@ -258,17 +273,17 @@ fun SettingsScreen(
                             val isChosen = themeState.customColor == colLong
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(Color(colLong))
                                     .then(
-                                        if (isChosen) Modifier.border(2.dp, onSurface, CircleShape) else Modifier,
+                                        if (isChosen) Modifier.border(2.5.dp, onSurface, CircleShape) else Modifier,
                                     )
                                     .pressClickable(onClick = { themeState.selectCustomColor(colLong) }),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 if (isChosen) {
-                                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                    Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -383,10 +398,32 @@ fun SettingsScreen(
                 Spacer(Modifier.height(14.dp))
                 SwitchRow(
                     "Dynamic Island Player",
-                    "Kapsul pemutar melayang Miuix liquid glass di atas layar",
+                    "Kapsul pemutar melayang Miuix liquid glass di dalam aplikasi",
                     dynamicIslandPlayer,
                     effects::setDynamicIslandPlayer,
                 )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Dynamic Island di Luar Aplikasi",
+                    "Kapsul pemutar melayang di atas aplikasi lain (memerlukan izin tampilan)",
+                    systemIslandOverlay,
+                ) { enable ->
+                    if (enable) {
+                        if (!android.provider.Settings.canDrawOverlays(context)) {
+                            val intent = Intent(
+                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                            context.startActivity(intent)
+                        } else {
+                            effects.setSystemIslandOverlay(true)
+                            DynamicIslandOverlayService.start(context)
+                        }
+                    } else {
+                        effects.setSystemIslandOverlay(false)
+                        DynamicIslandOverlayService.stop(context)
+                    }
+                }
             }
         }
 
@@ -499,18 +536,16 @@ fun SettingsScreen(
             }
         }
 
-        // ── Integrasi Layanan (OAuth) ──
+        // ── Integrasi Layanan ──
         val context = LocalContext.current
-        val coroutineScope = rememberCoroutineScope()
-        var ytDeviceCode by remember { mutableStateOf<OAuthManager.YtDeviceCode?>(null) }
-        var ytLoading by remember { mutableStateOf(false) }
-        var ytError by remember { mutableStateOf<String?>(null) }
+        var showYtLogin by remember { mutableStateOf(false) }
+        var showSpotifyLogin by remember { mutableStateOf(false) }
         val ytState by YouTubeSession.state.collectAsState()
         var spotifyConnected by remember { mutableStateOf(SpotifySession.isConnected) }
 
-        SettingsSection(title = "Integrasi Layanan (OAuth)", icon = { Icon(Icons.Rounded.AccountCircle, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
+        SettingsSection(title = "Integrasi Layanan Akun", icon = { Icon(Icons.Rounded.AccountCircle, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                // 1. YouTube Music OAuth
+                // 1. YouTube Music
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "YouTube Music",
@@ -519,8 +554,8 @@ fun SettingsScreen(
                         color = onSurface,
                     )
                     Text(
-                        if (YouTubeSession.isLoggedIn) "Terhubung: ${ytState.accountName.ifBlank { "Akun YouTube" }}"
-                        else "Hubungkan akun via Google TV OAuth resmi (tanpa login WebView / tanpa token manual).",
+                        if (YouTubeSession.isLoggedIn) "Terhubung: ${ytState.accountName.ifBlank { "Akun YouTube Music" }}"
+                        else "Masuk akun resmi via web login untuk sinkronisasi playlist, rekomendasi, dan koleksi pribadi.",
                         fontSize = 12.sp,
                         color = variant,
                     )
@@ -543,51 +578,23 @@ fun SettingsScreen(
                             Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(primary)
-                                .pressClickable(onClick = {
-                                    if (ytLoading) return@pressClickable
-                                    ytLoading = true
-                                    ytError = null
-                                    coroutineScope.launch {
-                                        val code = OAuthManager.requestYouTubeDeviceCode()
-                                        ytLoading = false
-                                        if (code != null) {
-                                            ytDeviceCode = code
-                                            OAuthManager.pollYouTubeDeviceToken(
-                                                context = context,
-                                                deviceCode = code.deviceCode,
-                                                intervalSeconds = code.intervalSeconds,
-                                                onSuccess = {
-                                                    ytDeviceCode = null
-                                                },
-                                                onError = { err ->
-                                                    ytError = err
-                                                    ytDeviceCode = null
-                                                },
-                                            )
-                                        } else {
-                                            ytError = "Gagal menghubungi server Google"
-                                        }
-                                    }
-                                })
+                                .pressClickable(onClick = { showYtLogin = true })
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                if (ytLoading) "Menghubungkan..." else "Hubungkan YouTube Music (OAuth)",
+                                "Masuk ke YouTube Music",
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MiuixTheme.colorScheme.onPrimary,
                             )
                         }
                     }
-                    if (ytError != null) {
-                        Text(ytError.orEmpty(), fontSize = 11.5.sp, color = MiuixTheme.colorScheme.error)
-                    }
                 }
 
                 Spacer(Modifier.height(4.dp))
 
-                // 2. Spotify OAuth
+                // 2. Spotify
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         "Spotify",
@@ -597,7 +604,7 @@ fun SettingsScreen(
                     )
                     Text(
                         if (spotifyConnected) "Terhubung ke Spotify (${SpotifySession.userName ?: "Aktif"})"
-                        else "Sinkronkan lagu & playlist favorit via Spotify OAuth resmi.",
+                        else "Masuk akun Spotify via web login untuk sinkronkan pustaka & playlist.",
                         fontSize = 12.sp,
                         color = variant,
                     )
@@ -621,97 +628,32 @@ fun SettingsScreen(
                             Modifier
                                 .clip(RoundedCornerShape(50))
                                 .background(Color(0xFF1DB954))
-                                .pressClickable(onClick = {
-                                    val authUrl = "https://accounts.spotify.com/authorize?client_id=" +
-                                        OAuthManager.SPOTIFY_CLIENT_ID +
-                                        "&response_type=token&redirect_uri=" +
-                                        OAuthManager.SPOTIFY_REDIRECT_URI +
-                                        "&scope=user-read-private%20playlist-read-private"
-                                    OAuthManager.openBrowserUrl(context, authUrl)
-                                    SpotifySession.saveSession(context, "spotify_oauth_token", "Pengguna Spotify")
-                                    spotifyConnected = true
-                                })
+                                .pressClickable(onClick = { showSpotifyLogin = true })
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("Hubungkan Spotify (OAuth)", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("Masuk ke Spotify", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                         }
                     }
                 }
             }
         }
 
-        if (ytDeviceCode != null) {
-            val dc = ytDeviceCode!!
-            Dialog(
-                onDismissRequest = { ytDeviceCode = null },
-                properties = DialogProperties(usePlatformDefaultWidth = false),
-            ) {
-                Box(
-                    Modifier.fillMaxWidth().padding(24.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(MiuixTheme.colorScheme.surfaceContainerHighest)
-                        .padding(22.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Text(
-                            "Otorisasi YouTube Music",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = onSurface,
-                        )
-                        Text(
-                            "Buka tautan verifikasi di peramban dan masukkan kode berikut:",
-                            fontSize = 12.5.sp,
-                            color = variant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(primary.copy(alpha = 0.16f))
-                                .padding(horizontal = 24.dp, vertical = 12.dp),
-                        ) {
-                            Text(
-                                dc.userCode,
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 2.sp,
-                                color = primary,
-                            )
-                        }
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(50))
-                                .background(primary)
-                                .pressClickable(onClick = {
-                                    OAuthManager.openBrowserUrl(context, dc.verificationUrl)
-                                })
-                                .padding(vertical = 12.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                "Buka google.com/device",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MiuixTheme.colorScheme.onPrimary,
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            CircularProgressIndicator(modifier = Modifier.size(16.dp), color = primary, strokeWidth = 2.dp)
-                            Text("Menunggu persetujuan Anda...", fontSize = 11.5.sp, color = variant)
-                        }
-                    }
-                }
-            }
+        if (showYtLogin) {
+            YouTubeLoginDialog(
+                onDismiss = { showYtLogin = false },
+                onSuccess = { showYtLogin = false },
+            )
+        }
+
+        if (showSpotifyLogin) {
+            SpotifyLoginDialog(
+                onDismiss = { showSpotifyLogin = false },
+                onSuccess = {
+                    showSpotifyLogin = false
+                    spotifyConnected = SpotifySession.isConnected
+                },
+            )
         }
 // ── Tentang ──
         SettingsSection(title = "Tentang", icon = { Icon(Icons.Rounded.Info, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp)) }) {

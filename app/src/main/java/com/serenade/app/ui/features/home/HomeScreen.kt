@@ -1,9 +1,12 @@
 package com.serenade.app.ui.features.home
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,19 +38,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.InnerTube
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
@@ -296,13 +308,16 @@ private fun StackedCardDeck(
     modifier: Modifier = Modifier,
 ) {
     if (songs.isEmpty()) return
-    var topIndex by remember { mutableStateOf(0) }
+    var topIndex by remember { mutableIntStateOf(0) }
     val displaySongs = remember(songs, topIndex) {
         val count = songs.size.coerceAtMost(3)
         List(count) { i -> songs[(topIndex + i) % songs.size] }
     }
     val currentSong = displaySongs.firstOrNull() ?: return
     val colors = MiuixTheme.colorScheme
+    val scope = rememberCoroutineScope()
+    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+    val swipeThreshold = 130f
 
     Column(
         modifier = modifier
@@ -311,7 +326,8 @@ private fun StackedCardDeck(
             .clip(RoundedCornerShape(24.dp))
             .background(colors.surfaceContainer)
             .border(1.dp, colors.onSurface.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
-            .padding(16.dp),
+            .padding(16.dp)
+            .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -325,21 +341,19 @@ private fun StackedCardDeck(
                 color = colors.onSurface,
             )
             Text(
-                "Ketuk kartu untuk geser tumpukan",
-                fontSize = 11.sp,
+                "${topIndex + 1}/${songs.size}",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = colors.onSurfaceVariantSummary,
             )
         }
         Spacer(Modifier.height(14.dp))
 
-        // 3D Overlapping Stack Deck
+        // 3D Overlapping Stack Deck with horizontal swipe
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(140.dp)
-                .clickable {
-                    topIndex = (topIndex + 1) % songs.size
-                },
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
             contentAlignment = Alignment.Center,
         ) {
             // Layer 2 (back)
@@ -347,7 +361,7 @@ private fun StackedCardDeck(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.82f)
-                        .height(115.dp)
+                        .height(130.dp)
                         .offset(y = (-14).dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(colors.surfaceContainerHighest.copy(alpha = 0.45f)),
@@ -358,42 +372,73 @@ private fun StackedCardDeck(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(0.89f)
-                        .height(125.dp)
+                        .height(140.dp)
                         .offset(y = (-7).dp)
                         .clip(RoundedCornerShape(20.dp))
                         .background(colors.surfaceContainerHighest.copy(alpha = 0.75f)),
                 )
             }
-            // Layer 0 (top active card)
+            // Layer 0 (top active card): swipeable & dynamically expands for multi-line title
             Row(
                 modifier = Modifier
                     .fillMaxWidth(0.96f)
-                    .height(135.dp)
+                    .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
+                    .graphicsLayer {
+                        rotationZ = (dragOffsetX / 28f).coerceIn(-10f, 10f)
+                    }
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surfaceContainerHigh)
                     .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(20.dp))
-                    .padding(12.dp),
+                    .padding(14.dp)
+                    .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
+                    .pointerInput(topIndex, songs.size) {
+                        detectHorizontalDragGestures(
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                dragOffsetX += dragAmount
+                            },
+                            onDragEnd = {
+                                if (abs(dragOffsetX) > swipeThreshold) {
+                                    topIndex = (topIndex + 1) % songs.size
+                                    dragOffsetX = 0f
+                                } else {
+                                    scope.launch {
+                                        androidx.compose.animation.core.animate(
+                                            initialValue = dragOffsetX,
+                                            targetValue = 0f,
+                                        ) { v, _ -> dragOffsetX = v }
+                                    }
+                                }
+                            },
+                            onDragCancel = {
+                                dragOffsetX = 0f
+                            },
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(
                     url = currentSong.thumbnail,
-                    size = 90.dp,
+                    size = 94.dp,
                     corner = 14.dp,
                 )
                 Spacer(Modifier.width(14.dp))
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
                         currentSong.title,
-                        fontSize = 14.sp,
+                        fontSize = 14.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = colors.onSurface,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        lineHeight = 19.sp,
                     )
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         currentSong.artist,
                         fontSize = 12.sp,
@@ -407,12 +452,12 @@ private fun StackedCardDeck(
                             .clip(RoundedCornerShape(50))
                             .background(colors.primary)
                             .clickable { onPlay(songs, topIndex) }
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.PlayArrow, null, tint = colors.onPrimary, modifier = Modifier.size(15.dp))
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(5.dp))
                             Text("Putar Lagu", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = colors.onPrimary)
                         }
                     }

@@ -16,12 +16,26 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.serenade.app.ui.components.DynamicIslandOverlayService
 import com.serenade.app.ui.features.onboarding.OnboardingScreen
 import com.serenade.app.ui.navigation.AppShell
 import com.serenade.app.ui.theme.LiquidTheme
 import com.serenade.app.ui.theme.ThemeState
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        DynamicIslandOverlayService.stop(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        val app = application as? SerenadeApp ?: return
+        if (app.effects.systemIslandOverlay.value && app.engine.isPlaying.value) {
+            DynamicIslandOverlayService.start(this)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

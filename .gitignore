@@ -27,3 +27,10 @@ desktop/target/
 desktop/cache/
 desktop/bin/
 release-*/
+.opencode/
+/classes.jar
+/com/
+/dist-*/
+/nul
+
+

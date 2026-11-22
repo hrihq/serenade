@@ -542,14 +542,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 ## v1.28 (Pengembangan Berjalan)
 
 - **Versi**: `versionCode = 36`, `versionName = "1.28"`.
-- **Integrasi OAuth YouTube Music & Spotify**: Hapus input manual token di Pengaturan. Ditambahkan `OAuthManager.kt` dengan alur resmi Google TV Device Flow (`/device/code` & polling token) serta integrasi Spotify OAuth (`SpotifySession.kt`).
-- **Dynamic Island Player Expandable**: Kapsul melayang Miuix liquid glass di atas layar (`DynamicIslandPlayer.kt`) dengan animasi gelombang audio, drag-to-dismiss, dan mode ekspansi kontrol pemutaran penuh (skip, prev, seek, play/pause) dengan switch on/off di Pengaturan.
-- **Redesain Beranda (Home)**: Kategori bergaya tab folder (`FolderCategoryTabs`: Semua, Koleksi Mix, Suasana, Artis Pilihan), kartu tumpuk bertingkat (`StackedCardDeck`), dan kartu Hadiah Streak Mendengarkan (`ListeningStreakRewardsCard.kt`) dengan tingkatan reward progresif.
-- **Fitur Api (Streak Flame) Pindah ke Stats/Recap**: Kobaran api dinamis berbasis procedural canvas (`RealisticFireAnimation.kt`) dengan lidah api bertingkat dan percikan bara api dipindahkan ke layar Stats (`RecapScreen.kt`) bersama statistik playlist dan koleksi.
-- **NetEase FLAC Pindah ke Layar Cari**: Filter pencarian di `SearchScreen.kt` dan `SearchViewModel.kt` kini mencakup chip "NetEase FLAC" berdampingan dengan "Lagu" dan "Playlist Orang Lain".
-- **Widget Miuix Liquid Glass & Aksen Warna Halus**: Latar belakang widget (`widget_bg.xml`, `widget_pill_bg.xml`) diperbarui dengan gradien kaca Miuix. Pembaruan tema aplikasi kini otomatis menyegarkan warna aksen widget secara halus.
-- **Pemilih Palet Kustom Bebas**: Pengguna dapat memilih preset warna aksen bebas atau menggeser spektrum warna secara dinamis di Pengaturan (`LiquidTheme.kt`, `ThemeState.kt`).
-- **Animasi Tab Slide & Bounce Dinamis**: Transisi pergantian tab navigasi di `modern` dan `legacy` AppShell menggunakan slide terarah dengan pantulan elastis (`LiquidMotion.bouncy()`).
+- **System Overlay Dynamic Island di Luar Aplikasi**: Service `DynamicIslandOverlayService` dengan izin `SYSTEM_ALERT_WINDOW` (`Settings.canDrawOverlays`) menampilkan kapsul pemutar Miuix liquid glass melayang di atas aplikasi lain saat pengguna meminimalkan aplikasi.
+- **Autentikasi YouTube Music & Spotify via Web Login**: Menggantikan Google TV device flow dan OAuth client ID yang ditolak dengan dialog login berbasis WebView (`YouTubeLoginDialog`, `SpotifyLoginDialog`), mengekstrak cookie `SAPISID`/`SID` untuk InnerTube dan `sp_dc` untuk Spotify Web Player API.
+- **Stacked Card Deck Swipeable & Auto-Expand**: Tumpukan kartu lagu di Beranda kini mendukung gesture geser horizontal (`detectHorizontalDragGestures`), auto-rotate saat digeser, label teks instruksi dihapus diganti indikator indeks, dan tinggi kartu mengembang dinamis dengan `animateContentSize` sehingga judul 2 baris dan tombol "Putar Lagu" tidak pernah terpotong.
+- **Pemilih Palet Kustom FlowRow & Transisi Tema Animasi**: Baris lingkaran warna palet di Pengaturan menggunakan `FlowRow` yang membungkus ke bawah saat sempit, dilengkapi animasi transisi warna halus (`animateColorAsState`) saat berganti mode gelap/terang.
+- **Transisi Tab Slide Terarah Standar**: Pergantian tab navigasi di `modern` dan `legacy` AppShell diubah dari bounce elastis menjadi slide terarah murni (`FastOutSlowInEasing`) yang stabil dan presisi.
+- **Efek Motion Blur pada Navbar & Dynamic Island**: Navbar saat menyusut/mengembang dan Dynamic Island saat bergerak/masuk/digeser kini menerapkan efek motion blur dinamis (`Modifier.blur`).
 - **Optimalisasi CI Build**: Matikan `checkReleaseBuilds` dan bypass `lintVital` pada task release Gradle via `build.gradle.kts` dan `-x lint` di workflow untuk mengeliminasi freeze/hang 25+ menit pada tahap desugaring legacy di GitHub Actions runner.
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)

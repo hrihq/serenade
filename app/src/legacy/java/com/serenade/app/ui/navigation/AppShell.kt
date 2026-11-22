@@ -77,6 +77,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
@@ -308,6 +309,30 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         label = "navHeight",
     )
 
+    var isNavMoving by remember { mutableStateOf(false) }
+    LaunchedEffect(navCollapsed) {
+        isNavMoving = true
+        kotlinx.coroutines.delay(260)
+        isNavMoving = false
+    }
+    val navMotionBlur by animateDpAsState(
+        targetValue = if (isNavMoving) 3.5.dp else 0.dp,
+        animationSpec = tween(120),
+        label = "navMotionBlur",
+    )
+
+    var isIslandMoving by remember { mutableStateOf(false) }
+    LaunchedEffect(isFloatingPlayerIsland, isIslandActive, currentSong?.videoId) {
+        isIslandMoving = true
+        kotlinx.coroutines.delay(260)
+        isIslandMoving = false
+    }
+    val islandMotionBlur by animateDpAsState(
+        targetValue = if (isIslandMoving) 3.5.dp else 0.dp,
+        animationSpec = tween(120),
+        label = "islandMotionBlur",
+    )
+
     BackHandler(enabled = overlay == null && tab != Tab.HOME.ordinal) { tab = Tab.HOME.ordinal }
     BackHandler(enabled = overlay != null) { overlay = null }
 
@@ -460,16 +485,14 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                             targetState = tab,
                             transitionSpec = {
                                 val forward = targetState > initialState
-                                val enter: (Int) -> Int = { if (forward) (it * 0.42f).toInt() else (-it * 0.42f).toInt() }
-                                val exit: (Int) -> Int = { if (forward) (-it * 0.42f).toInt() else (it * 0.42f).toInt() }
+                                val enter: (Int) -> Int = { if (forward) it else -it }
+                                val exit: (Int) -> Int = { if (forward) -it else it }
                                 (
-                                    fadeIn(LiquidMotion.snappy()) +
-                                        slideInHorizontally(LiquidMotion.bouncy(), enter) +
-                                        scaleIn(initialScale = 0.92f, animationSpec = LiquidMotion.bouncy())
+                                    fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                                        slideInHorizontally(tween(300, easing = FastOutSlowInEasing), enter)
                                     ).togetherWith(
-                                    fadeOut(LiquidMotion.snappy()) +
-                                        slideOutHorizontally(LiquidMotion.bouncy(), exit) +
-                                        scaleOut(targetScale = 0.92f, animationSpec = LiquidMotion.bouncy()),
+                                    fadeOut(tween(200, easing = FastOutSlowInEasing)) +
+                                        slideOutHorizontally(tween(300, easing = FastOutSlowInEasing), exit)
                                 )
                             },
                             label = "page",
@@ -577,7 +600,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                 .graphicsLayer {
                                     scaleX = barScale
                                     scaleY = barScale
-                                },
+                                }
+                                .blur(navMotionBlur),
                         ) {
                             Box(
                                 Modifier
@@ -1022,7 +1046,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 10.dp)
-                .zIndex(14f),
+                .zIndex(14f)
+                .blur(islandMotionBlur),
         ) {
             if (currentSong != null) {
                 DynamicIslandPlayer(
@@ -1053,7 +1078,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 10.dp)
-                .zIndex(15f),
+                .zIndex(15f)
+                .blur(islandMotionBlur),
         ) {
             if (nextSong != null) {
                 Box(

@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
@@ -112,10 +113,13 @@ fun DynamicIslandPlayer(
         label = "w3",
     )
 
+    val motionBlurRadius = (abs(dragX.value) / 30f + abs(dragY.value) / 18f).coerceIn(0f, 6f).dp
+
     Box(
         modifier = modifier
             .offset { IntOffset(dragX.value.roundToInt(), dragY.value.roundToInt()) }
             .alpha((1f - (abs(dragX.value) / 300f) - (abs(dragY.value) / 140f)).coerceIn(0f, 1f))
+            .blur(motionBlurRadius)
             .pointerInput(song.videoId) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->

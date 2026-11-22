@@ -59,6 +59,10 @@ object InnerTube {
                         conn.setRequestProperty("X-YouTube-Client-Version", CLIENT_VERSION)
                         conn.setRequestProperty("Origin", "https://music.youtube.com")
                         conn.setRequestProperty("Referer", "https://music.youtube.com/")
+                        val cookie = YouTubeSession.cookieHeader()
+                        if (cookie != null) {
+                            conn.setRequestProperty("Cookie", cookie)
+                        }
                         if (auth != null) {
                             conn.setRequestProperty("Authorization", auth)
                             conn.setRequestProperty("X-Goog-AuthUser", "0")
