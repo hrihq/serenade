@@ -92,6 +92,7 @@ import com.serenade.app.glass.LocalGlassBackdrop
 import com.serenade.app.glass.glassNavBar
 import com.serenade.app.glass.liquidGlass
 import com.serenade.app.glass.rememberGlassBackdrop
+import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
@@ -902,7 +903,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 @Composable
 private fun LiquidMiniPlayer(
     song: Song,
-    backdrop: com.serenade.app.glass.GlassBackdrop,
+    backdrop: LayerBackdrop,
     isPlaying: Boolean,
     positionMs: Long,
     durationMs: Long,
