@@ -1,4 +1,5 @@
 begin;
+create schema if not exists social_private;
 lock table social_private.profiles in share row exclusive mode;
 
 create table if not exists social_private.name_claims (

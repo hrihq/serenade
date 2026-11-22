@@ -221,36 +221,50 @@ object LyricsShareImage {
         }
         canvas.drawText("♫ Serenade", card.left + innerPad, footerY, brandPaint)
 
-        // ── Body lirik di dalam kartu: Rata kiri, ukuran proporsional ──
+        // ── Body lirik di dalam kartu: Rata kiri, ukuran adaptif & lebih besar ──
         val selectedText = lines.joinToString("\n").ifBlank { "Pilih lirik untuk dibagikan" }
         val count = lines.size.coerceAtLeast(1)
-        val lyricSize = when {
-            count <= 2 -> if (story) 58f else 44f
-            count <= 4 -> if (story) 48f else 38f
-            count <= 7 -> if (story) 40f else 32f
-            count <= 10 -> if (story) 35f else 28f
-            else -> if (story) 30f else 24f
-        }
-        val maxLines = if (story) 16 else 9
 
-        val lyricContentWidth = (card.width() - innerPad * 2f).toInt()
+        val availableTop = thumbBounds.bottom + (if (story) 56f else 38f)
+        val availableBottom = footerY - (if (story) 48f else 32f)
+        val availableHeight = availableBottom - availableTop
+        val lyricContentWidth = (card.width() - innerPad * 2f).toInt().coerceAtLeast(100)
+
+        // Target ukuran font lebih besar dan berani seperti Spotify
+        val initialSize = when {
+            count <= 2 -> if (story) 84f else 64f
+            count <= 4 -> if (story) 68f else 52f
+            count <= 7 -> if (story) 54f else 42f
+            count <= 10 -> if (story) 44f else 34f
+            else -> if (story) 36f else 28f
+        }
+        val minSize = if (story) 24f else 18f
+        val maxLines = if (story) 18 else 11
+        val lineSpacingExtra = if (story) 16f else 10f
+
         val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = ink
-            textSize = lyricSize
             typeface = Typeface.create(family, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
         }
-        val layout = StaticLayout.Builder.obtain(selectedText, 0, selectedText.length, lyricPaint, lyricContentWidth)
-            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-            .setIncludePad(false)
-            .setLineSpacing(if (story) 18f else 12f, 1.15f)
-            .setMaxLines(maxLines)
-            .setEllipsize(TextUtils.TruncateAt.END)
-            .build()
 
-        val availableTop = thumbBounds.bottom + (if (story) 64f else 42f)
-        val availableBottom = footerY - (if (story) 48f else 32f)
-        val availableHeight = availableBottom - availableTop
+        var currentSize = initialSize
+        var layout: StaticLayout
+        while (true) {
+            lyricPaint.textSize = currentSize
+            layout = StaticLayout.Builder.obtain(selectedText, 0, selectedText.length, lyricPaint, lyricContentWidth)
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setIncludePad(false)
+                .setLineSpacing(lineSpacingExtra, 1.15f)
+                .setMaxLines(maxLines)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build()
+            if (layout.height <= availableHeight || currentSize <= minSize) {
+                break
+            }
+            currentSize -= 2f
+        }
+
         val lyricTop = if (layout.height < availableHeight) {
             availableTop + (availableHeight - layout.height) / 2f
         } else {

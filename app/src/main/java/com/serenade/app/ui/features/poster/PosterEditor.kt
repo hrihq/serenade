@@ -22,8 +22,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -66,7 +71,16 @@ fun PosterEditor(song: Song, accent: Int, onDismiss: () -> Unit) {
     var format by rememberSaveable(song.videoId) { mutableStateOf(PosterFormat.PORTRAIT) }
     var exportFormat by rememberSaveable(song.videoId) { mutableStateOf(ExportFormat.PNG) }
     var message by rememberSaveable(song.videoId) { mutableStateOf("") }
-    val options = PosterOptions(design, format, exportFormat, message)
+    var customPhotoUri by rememberSaveable(song.videoId) { mutableStateOf<String?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) {
+            customPhotoUri = uri.toString()
+            if (design != PosterDesign.DEPTH) {
+                design = PosterDesign.DEPTH
+            }
+        }
+    }
+    val options = PosterOptions(design, format, exportFormat, message, customPhotoUri)
     var rendered by remember(song.videoId) { mutableStateOf<Pair<PosterOptions, Bitmap>?>(null) }
     var rendering by remember { mutableStateOf(true) }
     var exporting by remember { mutableStateOf(false) }
@@ -202,6 +216,33 @@ fun PosterEditor(song: Song, accent: Int, onDismiss: () -> Unit) {
                             enabled = !exporting,
                             label = { Text(item.label) },
                         )
+                    }
+                }
+
+                Text("Foto kustom (Latar / Wallpaper)", fontWeight = FontWeight.SemiBold, color = colors.onSurface, fontSize = 13.sp)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FilledTonalButton(
+                        onClick = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                        enabled = !exporting,
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(Icons.Rounded.Image, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (customPhotoUri != null) "Ganti foto" else "Pilih dari galeri", fontSize = 12.sp)
+                    }
+                    if (customPhotoUri != null) {
+                        OutlinedButton(
+                            onClick = { customPhotoUri = null },
+                            enabled = !exporting,
+                            shape = RoundedCornerShape(16.dp),
+                        ) {
+                            Icon(Icons.Rounded.Delete, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Hapus", fontSize = 12.sp)
+                        }
                     }
                 }
 

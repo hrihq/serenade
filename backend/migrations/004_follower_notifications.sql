@@ -1,5 +1,7 @@
 -- 004_follower_notifications.sql
 -- Run in Supabase SQL Editor to enable follower notifications in social feed.
+create schema if not exists social_private;
+
 alter table social_private.follows add column if not exists created_at timestamptz not null default now();
 
 create or replace function public.social_feed()

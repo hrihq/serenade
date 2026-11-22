@@ -5,10 +5,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -20,10 +23,17 @@ import android.text.TextPaint
 import android.text.TextUtils
 import androidx.core.content.FileProvider
 import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.drawable.toBitmap
+import coil.Coil
+import coil.request.ImageRequest
 import com.serenade.app.data.Song
 import com.serenade.app.ui.features.recap.ShareCardStyle
 import java.io.File
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -32,6 +42,7 @@ enum class PosterDesign(val label: String) {
     MIDNIGHT("Midnight Dark"),
     VINYL("Vinyl Disc"),
     EDITORIAL("Editorial"),
+    DEPTH("Depth Lockscreen"),
 }
 
 enum class PosterFormat(val label: String, val width: Int, val height: Int, val ratio: Float) {
@@ -50,6 +61,7 @@ data class PosterOptions(
     val format: PosterFormat = PosterFormat.PORTRAIT,
     val exportFormat: ExportFormat = ExportFormat.PNG,
     val message: String = "",
+    val customPhotoUri: String? = null,
 )
 
 object SongPoster {
@@ -65,6 +77,10 @@ object SongPoster {
             } else ""
         }
         val artwork = style.artwork(context, thumbUrl, 900)
+        val customBitmap = options.customPhotoUri?.let { uriStr ->
+            loadScaledBitmap(context, uriStr, 1920)
+        }
+        val effectiveArtwork = if (options.design != PosterDesign.DEPTH && customBitmap != null) customBitmap else artwork
 
         val bitmap = Bitmap.createBitmap(options.format.width, options.format.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
@@ -72,60 +88,68 @@ object SongPoster {
 
         // ── 1. Latar Belakang Poster ──
         val isAesthetic = options.design == PosterDesign.AESTHETIC
-        val isDark = options.design == PosterDesign.MIDNIGHT || options.design == PosterDesign.VINYL
+        val isDark = options.design == PosterDesign.MIDNIGHT || options.design == PosterDesign.VINYL || options.design == PosterDesign.DEPTH
 
-        val bgStart = when (options.design) {
-            PosterDesign.AESTHETIC -> Color.rgb(247, 244, 239)
-            PosterDesign.MIDNIGHT -> Color.rgb(18, 14, 26)
-            PosterDesign.VINYL -> Color.rgb(15, 13, 20)
-            PosterDesign.EDITORIAL -> Color.rgb(246, 241, 232)
-        }
-        val bgEnd = when (options.design) {
-            PosterDesign.AESTHETIC -> Color.rgb(238, 233, 226)
-            PosterDesign.MIDNIGHT -> Color.rgb(46, 22, 52)
-            PosterDesign.VINYL -> Color.rgb(28, 22, 36)
-            PosterDesign.EDITORIAL -> Color.rgb(230, 222, 210)
-        }
-        paint.shader = LinearGradient(0f, 0f, width, height, bgStart, bgEnd, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, width, height, paint)
-        paint.shader = null
-
-        // Pendar lembut warna aksen di latar belakang
-        paint.color = ColorUtils.setAlphaComponent(accentColor, if (isDark) 35 else 22)
-        canvas.drawCircle(width * 0.84f, height * 0.15f, width * 0.44f, paint)
-
-        if (options.design == PosterDesign.EDITORIAL) {
-            renderEditorialCard(canvas, song, artwork, options, width, height, style)
+        if (options.design == PosterDesign.DEPTH) {
+            renderDepthLockscreen(canvas, song, artwork, customBitmap, options, width, height, accentColor, style)
         } else {
-            renderFloatingPlayerCard(canvas, song, artwork, options, width, height, accentColor, isAesthetic, isDark, style)
+            val bgStart = when (options.design) {
+                PosterDesign.AESTHETIC -> Color.rgb(247, 244, 239)
+                PosterDesign.MIDNIGHT -> Color.rgb(18, 14, 26)
+                PosterDesign.VINYL -> Color.rgb(15, 13, 20)
+                PosterDesign.EDITORIAL -> Color.rgb(246, 241, 232)
+                else -> Color.rgb(24, 20, 32)
+            }
+            val bgEnd = when (options.design) {
+                PosterDesign.AESTHETIC -> Color.rgb(238, 233, 226)
+                PosterDesign.MIDNIGHT -> Color.rgb(46, 22, 52)
+                PosterDesign.VINYL -> Color.rgb(28, 22, 36)
+                PosterDesign.EDITORIAL -> Color.rgb(230, 222, 210)
+                else -> Color.rgb(16, 14, 22)
+            }
+            paint.shader = LinearGradient(0f, 0f, width, height, bgStart, bgEnd, Shader.TileMode.CLAMP)
+            canvas.drawRect(0f, 0f, width, height, paint)
+            paint.shader = null
+
+            // Pendar lembut warna aksen di latar belakang
+            paint.color = ColorUtils.setAlphaComponent(accentColor, if (isDark) 35 else 22)
+            canvas.drawCircle(width * 0.84f, height * 0.15f, width * 0.44f, paint)
+
+            if (options.design == PosterDesign.EDITORIAL) {
+                renderEditorialCard(canvas, song, effectiveArtwork, options, width, height, style)
+            } else {
+                renderFloatingPlayerCard(canvas, song, effectiveArtwork, options, width, height, accentColor, isAesthetic, isDark, style)
+            }
         }
 
-        // ── 2. Watermark Branding Kapsul Serenade ──
-        val pillWidth = 224f
-        val pillHeight = 52f
-        val pillLeft = (width - pillWidth) / 2f
-        val pillTop = height - (if (options.format == PosterFormat.STORY) 72f else 54f)
-        val pillRect = RectF(pillLeft, pillTop, pillLeft + pillWidth, pillTop + pillHeight)
+        if (options.design != PosterDesign.DEPTH) {
+            // ── 2. Watermark Branding Kapsul Serenade ──
+            val pillWidth = 224f
+            val pillHeight = 52f
+            val pillLeft = (width - pillWidth) / 2f
+            val pillTop = height - (if (options.format == PosterFormat.STORY) 72f else 54f)
+            val pillRect = RectF(pillLeft, pillTop, pillLeft + pillWidth, pillTop + pillHeight)
 
-        val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = if (isDark) Color.argb(175, 24, 20, 34) else Color.argb(190, 255, 255, 255)
-        }
-        canvas.drawRoundRect(pillRect, 26f, 26f, pillBg)
+            val pillBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = if (isDark) Color.argb(175, 24, 20, 34) else Color.argb(190, 255, 255, 255)
+            }
+            canvas.drawRoundRect(pillRect, 26f, 26f, pillBg)
 
-        val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.style = Paint.Style.STROKE
-            this.strokeWidth = 1.5f
-            this.color = if (isDark) Color.argb(55, 255, 255, 255) else Color.argb(32, 0, 0, 0)
-        }
-        canvas.drawRoundRect(pillRect, 26f, 26f, pillBorder)
+            val pillBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.style = Paint.Style.STROKE
+                this.strokeWidth = 1.5f
+                this.color = if (isDark) Color.argb(55, 255, 255, 255) else Color.argb(32, 0, 0, 0)
+            }
+            canvas.drawRoundRect(pillRect, 26f, 26f, pillBorder)
 
-        val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = if (isDark) Color.WHITE else Color.rgb(64, 56, 51)
-            this.textSize = 21f
-            this.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            this.textAlign = Paint.Align.CENTER
+            val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = if (isDark) Color.WHITE else Color.rgb(64, 56, 51)
+                this.textSize = 21f
+                this.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                this.textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("♫ Serenade", pillRect.centerX(), pillRect.centerY() + 7f, brandPaint)
         }
-        canvas.drawText("♫ Serenade", pillRect.centerX(), pillRect.centerY() + 7f, brandPaint)
 
         bitmap
     }
@@ -358,6 +382,303 @@ object SongPoster {
         if (options.message.isNotBlank()) {
             drawTextBlock(canvas, options.message.trim(), 90f, bounds.bottom + 184f, (width - 180f).toInt(), style.text(26f, ink), 2)
         }
+    }
+
+    private suspend fun loadScaledBitmap(context: Context, uriString: String, maxDim: Int): Bitmap? = try {
+        Coil.imageLoader(context).execute(
+            ImageRequest.Builder(context)
+                .data(uriString)
+                .allowHardware(false)
+                .size(maxDim)
+                .build()
+        ).drawable?.toBitmap()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun renderDepthLockscreen(
+        canvas: Canvas,
+        song: Song,
+        artwork: Bitmap?,
+        customBitmap: Bitmap?,
+        options: PosterOptions,
+        width: Float,
+        height: Float,
+        accentColor: Int,
+        style: ShareCardStyle,
+    ) {
+        val now = ZonedDateTime.now()
+        val dateStr = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("id", "ID")))
+            .replaceFirstChar { it.uppercase() }
+        val timeStr = now.format(DateTimeFormatter.ofPattern("HH:mm"))
+
+        val isStory = options.format == PosterFormat.STORY
+        val isPortrait = options.format == PosterFormat.PORTRAIT
+
+        // 1. Gambar latar belakang wallpaper
+        val wallpaper = customBitmap ?: artwork
+        if (wallpaper != null) {
+            val scale = maxOf(width / wallpaper.width, height / wallpaper.height)
+            val matrix = Matrix().apply {
+                setScale(scale, scale)
+                postTranslate((width - wallpaper.width * scale) / 2f, (height - wallpaper.height * scale) / 2f)
+            }
+            val wpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                shader = BitmapShader(wallpaper, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    setLocalMatrix(matrix)
+                }
+            }
+            canvas.drawRect(0f, 0f, width, height, wpPaint)
+
+            if (customBitmap == null) {
+                // Beri lapisan gelap elegan bila menggunakan artwork album sebagai wallpaper
+                canvas.drawRect(0f, 0f, width, height, Paint().apply { color = Color.argb(150, 14, 12, 18) })
+            }
+        } else {
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, width, height, Color.rgb(18, 16, 24), Color.rgb(38, 22, 45), Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(0f, 0f, width, height, bgPaint)
+        }
+
+        // Pendar aksen lembut
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.setAlphaComponent(accentColor, 40)
+        }
+        canvas.drawCircle(width * 0.5f, height * 0.28f, width * 0.45f, glowPaint)
+
+        // Scrim gelap di bagian atas dan bawah agar teks dan kartu kontras maksimal
+        val topScrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, 0f, 0f, height * 0.38f, Color.argb(130, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, 0f, width, height * 0.38f, topScrim)
+
+        val botScrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(0f, height * 0.5f, 0f, height, Color.TRANSPARENT, Color.argb(160, 0, 0, 0), Shader.TileMode.CLAMP)
+        }
+        canvas.drawRect(0f, height * 0.5f, width, height, botScrim)
+
+        // 2. Lockscreen Clock (iOS / HyperOS Style)
+        val lockY = if (isStory) 100f else if (isPortrait) 75f else 55f
+        val dateY = if (isStory) 180f else if (isPortrait) 130f else 95f
+        val clockY = if (isStory) 350f else if (isPortrait) 265f else 205f
+        val clockSize = if (isStory) 175f else if (isPortrait) 138f else 105f
+
+        val lockPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(220, 255, 255, 255)
+            textSize = if (isStory) 28f else 22f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("🔒", width / 2f, lockY, lockPaint)
+
+        val datePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(235, 255, 255, 255)
+            textSize = if (isStory) 30f else if (isPortrait) 26f else 22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            setShadowLayer(8f, 0f, 3f, Color.argb(100, 0, 0, 0))
+        }
+        canvas.drawText(dateStr, width / 2f, dateY, datePaint)
+
+        val clockPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = clockSize
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            textAlign = Paint.Align.CENTER
+            setShadowLayer(16f, 0f, 4f, Color.argb(110, 0, 0, 0))
+        }
+        canvas.drawText(timeStr, width / 2f, clockY, clockPaint)
+
+        // Depth effect: Bila custom photo memiliki transparansi (cutout/sticker), gambar kembali subject di depan jam
+        if (customBitmap != null && customBitmap.hasAlpha()) {
+            val scale = maxOf(width / customBitmap.width, height / customBitmap.height)
+            val matrix = Matrix().apply {
+                setScale(scale, scale)
+                postTranslate((width - customBitmap.width * scale) / 2f, (height - customBitmap.height * scale) / 2f)
+            }
+            val fgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                shader = BitmapShader(customBitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                    setLocalMatrix(matrix)
+                }
+            }
+            canvas.drawRect(0f, 0f, width, height, fgPaint)
+        }
+
+        // 3. Floating Player Card (Frosted Glass iOS Style)
+        val cardMargin = if (isStory) 48f else 40f
+        val cardWidth = width - cardMargin * 2f
+        val cardHeight = if (isStory) 440f else if (isPortrait) 380f else 320f
+        val cardTop = if (isStory) 1240f else if (isPortrait) 820f else 620f
+        val cardRect = RectF(cardMargin, cardTop, cardMargin + cardWidth, cardTop + cardHeight)
+        val cardRadius = 40f
+
+        // Drop shadow kartu pemutar musik
+        canvas.drawRoundRect(RectF(cardRect.left - 6f, cardRect.top + 8f, cardRect.right + 6f, cardRect.bottom + 18f), cardRadius, cardRadius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 0, 0, 0) })
+
+        // Latar frosted glass kartu
+        val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(195, 20, 20, 25)
+        }
+        canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBg)
+
+        val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f
+            color = Color.argb(60, 255, 255, 255)
+        }
+        canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBorder)
+
+        // Thumbnail lagu di kiri kartu
+        val pad = if (isStory) 34f else 28f
+        val thumbSize = if (isStory) 170f else if (isPortrait) 150f else 125f
+        val thumbRect = RectF(cardRect.left + pad, cardRect.top + pad, cardRect.left + pad + thumbSize, cardRect.top + pad + thumbSize)
+        style.cover(canvas, artwork, thumbRect, 22f)
+
+        val thumbBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1f
+            color = Color.argb(50, 255, 255, 255)
+        }
+        canvas.drawRoundRect(thumbRect, 22f, 22f, thumbBorder)
+
+        // Judul Lagu & Artis di samping thumbnail
+        val textLeft = thumbRect.right + 24f
+        val textWidth = cardRect.right - pad - textLeft
+
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = if (isStory) 36f else if (isPortrait) 30f else 26f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+        }
+        val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(180, 180, 190)
+            textSize = if (isStory) 24f else if (isPortrait) 22f else 19f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        canvas.drawText(
+            TextUtils.ellipsize(song.title, titlePaint, textWidth - 60f, TextUtils.TruncateAt.END).toString(),
+            textLeft,
+            thumbRect.top + (if (isStory) 46f else 38f),
+            titlePaint,
+        )
+        canvas.drawText(
+            TextUtils.ellipsize(song.artist, artistPaint, textWidth - 60f, TextUtils.TruncateAt.END).toString(),
+            textLeft,
+            thumbRect.top + (if (isStory) 88f else 74f),
+            artistPaint,
+        )
+
+        // Badge output audio di kanan judul
+        val badgePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.6f)
+            textSize = 22f
+            textAlign = Paint.Align.RIGHT
+        }
+        canvas.drawText("((•))", cardRect.right - pad, thumbRect.top + 42f, badgePaint)
+
+        // Pesan pribadi opsional bila ada
+        if (options.message.isNotBlank() && isStory) {
+            val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(215, 215, 225)
+                textSize = 20f
+                typeface = Typeface.create("sans-serif-italic", Typeface.NORMAL)
+            }
+            canvas.drawText(
+                TextUtils.ellipsize("“${options.message.trim()}”", msgPaint, textWidth, TextUtils.TruncateAt.END).toString(),
+                textLeft,
+                thumbRect.top + 126f,
+                msgPaint,
+            )
+        }
+
+        // Seekbar / Progress
+        val seekY = thumbRect.bottom + (if (isStory) 34f else 26f)
+        val barLeft = cardRect.left + pad
+        val barRight = cardRect.right - pad
+        val barTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(55, 255, 255, 255)
+            strokeWidth = 5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val barPlayed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.45f)
+            strokeWidth = 5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val playedProgress = (barRight - barLeft) * 0.42f
+        canvas.drawLine(barLeft, seekY, barRight, seekY, barTrack)
+        canvas.drawLine(barLeft, seekY, barLeft + playedProgress, seekY, barPlayed)
+        canvas.drawCircle(barLeft + playedProgress, seekY, 6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+
+        // Waktu lagu
+        val timeY = seekY + 24f
+        val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(160, 160, 170)
+            textSize = 19f
+        }
+        canvas.drawText("1:24", barLeft, timeY, timePaint)
+        timePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText("-2:48", barRight, timeY, timePaint)
+
+        // Tombol kontrol media
+        val ctrlY = timeY + (if (isStory) 58f else 48f)
+        val cx = cardRect.centerX()
+        val playCircle = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val playIcon = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = if (isStory) 30f else 26f
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val circleRadius = if (isStory) 28f else 24f
+        canvas.drawCircle(cx, ctrlY - 8f, circleRadius, playCircle)
+        canvas.drawText("▶", cx + 2f, ctrlY + 2f, playIcon)
+
+        val secPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = if (isStory) 34f else 28f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("⏮", cx - (if (isStory) 110f else 90f), ctrlY + 2f, secPaint)
+        canvas.drawText("⏭", cx + (if (isStory) 110f else 90f), ctrlY + 2f, secPaint)
+
+        val smallCtrlPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(170, 255, 255, 255)
+            textSize = 24f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("⇄", cx - (if (isStory) 220f else 180f), ctrlY, smallCtrlPaint)
+        canvas.drawText("🔁", cx + (if (isStory) 220f else 180f), ctrlY, smallCtrlPaint)
+
+        // 4. Tombol pintasan senter & kamera di bagian bawah layar kunci
+        if (options.format != PosterFormat.SQUARE) {
+            val btnY = if (isStory) 1805f else 1265f
+            val btnRadius = if (isStory) 32f else 28f
+            val flashX = cardRect.left + 24f
+            val flashBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(160, 44, 44, 52) }
+            canvas.drawCircle(flashX, btnY, btnRadius, flashBg)
+
+            val iconPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                textSize = if (isStory) 24f else 20f
+                textAlign = Paint.Align.CENTER
+            }
+            canvas.drawText("🔦", flashX, btnY + (if (isStory) 8f else 7f), iconPaint)
+
+            val camX = cardRect.right - 24f
+            canvas.drawCircle(camX, btnY, btnRadius, flashBg)
+            canvas.drawText("📷", camX, btnY + (if (isStory) 8f else 7f), iconPaint)
+        }
+
+        // Garis home indicator iOS di paling bawah
+        val pillY = height - (if (isStory) 28f else 20f)
+        val pillW = if (isStory) 190f else 150f
+        val pillH = 6f
+        val homePill = RectF((width - pillW) / 2f, pillY, (width + pillW) / 2f, pillY + pillH)
+        canvas.drawRoundRect(homePill, 3f, 3f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(210, 255, 255, 255) })
     }
 
     private fun drawTextBlock(canvas: Canvas, value: String, left: Float, top: Float, width: Int, paint: TextPaint, maxLines: Int) {

@@ -1,5 +1,7 @@
 -- Listen Together rooms. Apply in the Supabase SQL Editor after social.sql.
 -- Rooms are scoped to anonymous authenticated users and are never exposed by REST tables.
+create schema if not exists social_private;
+
 create table if not exists social_private.listen_rooms (
   room_code text primary key check (room_code ~ '^[A-F0-9]{6}$'),
   host_id uuid not null references auth.users(id) on delete cascade,
