@@ -101,6 +101,7 @@ fun SettingsScreen(
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
 ) {
+    val context = LocalContext.current
     val bassOn by effects.bassOn.collectAsState()
     val bassStrength by effects.bassStrength.collectAsState()
     val virtOn by effects.virtOn.collectAsState()
@@ -537,7 +538,6 @@ fun SettingsScreen(
         }
 
         // ── Integrasi Layanan ──
-        val context = LocalContext.current
         var showYtLogin by remember { mutableStateOf(false) }
         var showSpotifyLogin by remember { mutableStateOf(false) }
         val ytState by YouTubeSession.state.collectAsState()
@@ -662,7 +662,6 @@ fun SettingsScreen(
                 var ota by remember { mutableStateOf<com.serenade.app.data.OtaChecker.Status>(com.serenade.app.data.OtaChecker.Status.UpToDate) }
                 var checking by remember { mutableStateOf(false) }
                 var checked by remember { mutableStateOf(false) }
-                val context = LocalContext.current
                 val scope = rememberCoroutineScope()
                 Row(
                     modifier = Modifier

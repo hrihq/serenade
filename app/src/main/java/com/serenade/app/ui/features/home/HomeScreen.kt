@@ -393,7 +393,7 @@ private fun StackedCardDeck(
                     .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                     .pointerInput(topIndex, songs.size) {
                         detectHorizontalDragGestures(
-                            onDrag = { change, dragAmount ->
+                            onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
                                 dragOffsetX += dragAmount
                             },
