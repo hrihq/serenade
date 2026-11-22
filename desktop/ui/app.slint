@@ -10,40 +10,13 @@ export struct SongData {
 component NavItem inherits Rectangle {
     in property <string> label;
     in property <bool> active;
+    in property <string> icon-text;
     callback clicked();
 
-    height: 42px;
+    height: 44px;
     border-radius: 12px;
-    background: active ? #2A2438 : (touch.has-hover ? #1B1824 : transparent);
+    background: active ? #251D33 : (touch.has-hover ? #191624 : transparent);
     animate background { duration: 150ms; }
-
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-    }
-
-    HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        alignment: start;
-        Text {
-            text: root.label;
-            font-size: 14px;
-            font-weight: root.active ? 700 : 500;
-            color: root.active ? #FFFFFF : (touch.has-hover ? #E0E0E8 : #9A9AA6);
-            vertical-alignment: center;
-        }
-    }
-}
-
-component SongRow inherits Rectangle {
-    in property <SongData> song;
-    in property <bool> is-current;
-    callback clicked();
-
-    height: 56px;
-    border-radius: 14px;
-    background: is-current ? #261E34 : (touch.has-hover ? #1A1724 : transparent);
-    animate background { duration: 120ms; }
 
     touch := TouchArea {
         clicked => { root.clicked(); }
@@ -52,49 +25,118 @@ component SongRow inherits Rectangle {
     HorizontalLayout {
         padding-left: 14px;
         padding-right: 14px;
-        spacing: 14px;
-        alignment: center;
+        spacing: 12px;
+        alignment: start;
 
-        // Artwork placeholder
+        // Active indicator line
+        if active : Rectangle {
+            width: 3px;
+            height: 18px;
+            border-radius: 1.5px;
+            background: #A870FF;
+            vertical-stretch: 0;
+        }
+
+        Text {
+            text: root.icon-text;
+            font-size: 14px;
+            color: root.active ? #C8A5FF : (touch.has-hover ? #D0CCE0 : #7B768E);
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.label;
+            font-size: 14px;
+            font-weight: root.active ? 700 : 500;
+            color: root.active ? #FFFFFF : (touch.has-hover ? #E4E3EC : #8E8A9E);
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+    }
+}
+
+component SongRow inherits Rectangle {
+    in property <SongData> song;
+    in property <int> index;
+    in property <bool> is-current;
+    callback clicked();
+
+    height: 60px;
+    border-radius: 12px;
+    background: is-current ? #241A35 : (touch.has-hover ? #1A1626 : transparent);
+    border-width: is-current ? 1px : 0px;
+    border-color: #553388;
+    animate background { duration: 120ms; }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 20px;
+        spacing: 16px;
+
+        // Index / Track Number
         Rectangle {
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            background: #2D253A;
+            width: 24px;
             Text {
-                text: "♪";
-                font-size: 16px;
-                color: #B388FF;
+                text: root.is-current ? "▶" : "\{root.index + 1}";
+                font-size: 12px;
+                font-weight: 600;
+                color: root.is-current ? #C299FF : #686378;
                 horizontal-alignment: center;
                 vertical-alignment: center;
             }
         }
 
+        // Artwork Thumbnail
+        Rectangle {
+            width: 42px;
+            height: 42px;
+            border-radius: 8px;
+            background: root.is-current ? #362252 : #221D30;
+
+            Text {
+                text: "♫";
+                font-size: 16px;
+                color: root.is-current ? #D5B8FF : #8A849C;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Title and Artist column (stretches to fill width)
         VerticalLayout {
-            alignment: center;
-            spacing: 2px;
             horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
 
             Text {
                 text: root.song.title;
                 font-size: 14px;
                 font-weight: 600;
-                color: root.is-current ? #D1B3FF : #F2F2F7;
+                color: root.is-current ? #D7B8FF : #FFFFFF;
                 overflow: elide;
             }
             Text {
                 text: root.song.artist;
                 font-size: 12px;
-                color: #8E8E9E;
+                color: #8C879B;
                 overflow: elide;
             }
         }
 
-        Text {
-            text: root.song.duration;
-            font-size: 12px;
-            color: #7A7A8E;
-            vertical-alignment: center;
+        // Duration column
+        Rectangle {
+            width: 60px;
+            Text {
+                text: root.song.duration;
+                font-size: 13px;
+                color: #7A748A;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+            }
         }
     }
 }
@@ -102,25 +144,21 @@ component SongRow inherits Rectangle {
 export component MainWindow inherits Window {
     title: "Serenade Desktop";
     min-width: 960px;
-    min-height: 620px;
-    preferred-width: 1120px;
-    preferred-height: 720px;
-    background: #0E0D14;
+    min-height: 640px;
+    preferred-width: 1140px;
+    preferred-height: 740px;
+    background: #0D0B13;
 
     in-out property <int> active-tab: 0;
     in-out property <string> search-query: "";
     in-out property <bool> is-playing: false;
-    in-out property <string> current-title: "Serenade siap memutar musik";
-    in-out property <string> current-artist: "Cari lagu untuk memulai";
+    in-out property <string> current-title: "Serenade Siap Memutar";
+    in-out property <string> current-artist: "Cari atau pilih lagu di bawah";
     in-out property <float> progress: 0.0;
     in-out property <string> time-text: "0:00 / 0:00";
-    in-out property <[SongData]> search-results: [
-        { id: "1", title: "Cincin", artist: "Hindia", duration: "4:38" },
-        { id: "2", title: "Evaluasi", artist: "Hindia", duration: "3:55" },
-        { id: "3", title: "Secukupnya", artist: "Hindia", duration: "3:24" },
-        { id: "4", title: "Rumah Ke Rumah", artist: "Hindia", duration: "4:12" },
-    ];
+    in-out property <[SongData]> search-results: [];
     in-out property <string> current-id: "";
+    in-out property <string> status-text: "";
 
     callback play-toggle();
     callback next-song();
@@ -133,48 +171,79 @@ export component MainWindow inherits Window {
         padding: 0;
         spacing: 0;
 
-        // Body area
+        // Top App Area (Sidebar + Main View)
         HorizontalLayout {
             horizontal-stretch: 1;
             vertical-stretch: 1;
 
             // Sidebar
             Rectangle {
-                width: 220px;
-                background: #13111A;
+                width: 230px;
+                background: #110F18;
 
                 VerticalLayout {
                     padding: 20px;
                     spacing: 8px;
 
-                    // Brand title
+                    // Brand Header
                     HorizontalLayout {
-                        spacing: 8px;
-                        padding-bottom: 16px;
-                        Text {
-                            text: "Serenade";
-                            font-size: 20px;
-                            font-weight: 800;
-                            color: #FFFFFF;
+                        spacing: 10px;
+                        padding-bottom: 20px;
+                        alignment: start;
+
+                        Rectangle {
+                            width: 34px;
+                            height: 34px;
+                            border-radius: 10px;
+                            background: #6830C8;
+
+                            Text {
+                                text: "♫";
+                                font-size: 16px;
+                                color: #FFFFFF;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 1px;
+                            Text {
+                                text: "Serenade";
+                                font-size: 17px;
+                                font-weight: 800;
+                                color: #FFFFFF;
+                            }
+                            Text {
+                                text: "Music Client";
+                                font-size: 11px;
+                                font-weight: 500;
+                                color: #847F96;
+                            }
                         }
                     }
 
                     NavItem {
+                        icon-text: "⌂";
                         label: "Beranda";
                         active: root.active-tab == 0;
                         clicked => { root.active-tab = 0; }
                     }
                     NavItem {
+                        icon-text: "⌕";
                         label: "Pencarian";
                         active: root.active-tab == 1;
                         clicked => { root.active-tab = 1; }
                     }
                     NavItem {
+                        icon-text: "♡";
                         label: "Koleksi Favorit";
                         active: root.active-tab == 2;
                         clicked => { root.active-tab = 2; }
                     }
                     NavItem {
+                        icon-text: "⚙";
                         label: "Pengaturan";
                         active: root.active-tab == 3;
                         clicked => { root.active-tab = 3; }
@@ -187,61 +256,125 @@ export component MainWindow inherits Window {
             // Divider vertical
             Rectangle {
                 width: 1px;
-                background: #211D2D;
+                background: #1C1926;
             }
 
-            // Main View Area
+            // Main Content Body
             VerticalLayout {
-                padding: 24px;
-                spacing: 16px;
+                padding-left: 28px;
+                padding-right: 28px;
+                padding-top: 24px;
+                padding-bottom: 16px;
+                spacing: 18px;
                 horizontal-stretch: 1;
 
-                // Search Bar Top
+                // Search Bar Box
                 Rectangle {
                     height: 48px;
-                    background: #181522;
+                    background: #161320;
                     border-radius: 14px;
                     border-width: 1px;
-                    border-color: #272236;
+                    border-color: #272237;
 
                     HorizontalLayout {
                         padding-left: 16px;
                         padding-right: 16px;
-                        spacing: 10px;
-                        alignment: center;
+                        spacing: 12px;
 
+                        // Search icon text
                         Text {
                             text: "🔍";
                             font-size: 14px;
+                            color: #79738B;
                             vertical-alignment: center;
                         }
 
-                        input := TextInput {
+                        // Input field
+                        search-input := TextInput {
                             text: root.search-query;
                             font-size: 14px;
                             color: #FFFFFF;
                             vertical-alignment: center;
+                            horizontal-stretch: 1;
                             accepted => {
                                 root.search-query = self.text;
                                 root.search-submit(self.text);
                             }
                         }
+
+                        if search-input.text == "" : Text {
+                            text: "Cari lagu atau artis di YouTube Music... (tekan Enter)";
+                            font-size: 13px;
+                            color: #555064;
+                            vertical-alignment: center;
+                        }
                     }
                 }
 
-                // Section header
-                Text {
-                    text: root.active-tab == 1 ? "Hasil Pencarian" : "Rekomendasi Hari Ini";
-                    font-size: 18px;
-                    font-weight: 700;
-                    color: #FFFFFF;
+                // Section Title Row
+                HorizontalLayout {
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: root.active-tab == 1 ? "Hasil Pencarian" : "Rekomendasi YouTube Music";
+                            font-size: 20px;
+                            font-weight: 700;
+                            color: #FFFFFF;
+                        }
+                        Text {
+                            text: root.status-text != "" ? root.status-text : "Klik pada lagu untuk memutar langsung";
+                            font-size: 12px;
+                            color: #7E7890;
+                        }
+                    }
                 }
 
-                // Song list
+                // Table Column Labels
+                Rectangle {
+                    height: 28px;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 20px;
+                        spacing: 16px;
+
+                        Text {
+                            width: 24px;
+                            text: "#";
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: #635E72;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            width: 42px;
+                            text: "";
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: "JUDUL & ARTIS";
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: #635E72;
+                        }
+                        Text {
+                            width: 60px;
+                            text: "DURASI";
+                            font-size: 11px;
+                            font-weight: 700;
+                            color: #635E72;
+                            horizontal-alignment: right;
+                        }
+                    }
+                }
+
+                // Song List View
                 ListView {
                     vertical-stretch: 1;
                     for song[i] in root.search-results: SongRow {
                         song: song;
+                        index: i;
                         is-current: song.id == root.current-id;
                         clicked => {
                             root.current-id = song.id;
@@ -254,38 +387,40 @@ export component MainWindow inherits Window {
             }
         }
 
-        // Divider horizontal
+        // Horizontal Divider
         Rectangle {
             height: 1px;
-            background: #241F32;
+            background: #1D1A29;
         }
 
         // Bottom Player Bar
         Rectangle {
-            height: 84px;
-            background: #14111D;
+            height: 88px;
+            background: #12101A;
 
             HorizontalLayout {
-                padding-left: 20px;
-                padding-right: 20px;
-                spacing: 20px;
-                alignment: center;
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 24px;
 
-                // Currently playing song info
+                // Left: Playing Song Info
                 HorizontalLayout {
-                    width: 260px;
-                    spacing: 12px;
-                    alignment: center;
+                    width: 280px;
+                    spacing: 14px;
+                    alignment: start;
 
                     Rectangle {
-                        width: 46px;
-                        height: 46px;
-                        border-radius: 12px;
-                        background: #2E2342;
+                        width: 52px;
+                        height: 52px;
+                        border-radius: 10px;
+                        background: #251B38;
+                        border-width: 1px;
+                        border-color: #382B50;
+
                         Text {
-                            text: "♪";
-                            font-size: 18px;
-                            color: #C099FF;
+                            text: "♫";
+                            font-size: 20px;
+                            color: #B88AFF;
                             horizontal-alignment: center;
                             vertical-alignment: center;
                         }
@@ -293,7 +428,9 @@ export component MainWindow inherits Window {
 
                     VerticalLayout {
                         alignment: center;
-                        spacing: 2px;
+                        spacing: 3px;
+                        horizontal-stretch: 1;
+
                         Text {
                             text: root.current-title;
                             font-size: 14px;
@@ -304,47 +441,47 @@ export component MainWindow inherits Window {
                         Text {
                             text: root.current-artist;
                             font-size: 12px;
-                            color: #928EA0;
+                            color: #8D879E;
                             overflow: elide;
                         }
                     }
                 }
 
-                // Center playback controls & timeline
+                // Center: Playback Controls & Timeline
                 VerticalLayout {
                     horizontal-stretch: 1;
                     alignment: center;
-                    spacing: 4px;
+                    spacing: 8px;
 
-                    // Buttons
+                    // Buttons Row
                     HorizontalLayout {
-                        spacing: 18px;
+                        spacing: 20px;
                         alignment: center;
 
-                        // Prev
+                        // Previous Track Button
                         Rectangle {
-                            width: 32px;
-                            height: 32px;
-                            border-radius: 16px;
-                            background: prev-touch.has-hover ? #292438 : transparent;
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: prev-touch.has-hover ? #251E33 : transparent;
                             prev-touch := TouchArea {
                                 clicked => { root.prev-song(); }
                             }
                             Text {
                                 text: "⏮";
-                                font-size: 13px;
-                                color: #D0CCE0;
+                                font-size: 16px;
+                                color: #CBC7DB;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
 
-                        // Play/Pause circular button
+                        // Play/Pause Main Button
                         Rectangle {
-                            width: 38px;
-                            height: 38px;
-                            border-radius: 19px;
-                            background: play-touch.has-hover ? #B88BFF : #A870FF;
+                            width: 44px;
+                            height: 44px;
+                            border-radius: 22px;
+                            background: play-touch.has-hover ? #B88BFF : #9E68FF;
                             animate background { duration: 120ms; }
                             play-touch := TouchArea {
                                 clicked => {
@@ -354,56 +491,58 @@ export component MainWindow inherits Window {
                             }
                             Text {
                                 text: root.is-playing ? "⏸" : "▶";
-                                font-size: 14px;
+                                font-size: 16px;
                                 color: #FFFFFF;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
 
-                        // Next
+                        // Next Track Button
                         Rectangle {
-                            width: 32px;
-                            height: 32px;
-                            border-radius: 16px;
-                            background: next-touch.has-hover ? #292438 : transparent;
+                            width: 36px;
+                            height: 36px;
+                            border-radius: 18px;
+                            background: next-touch.has-hover ? #251E33 : transparent;
                             next-touch := TouchArea {
                                 clicked => { root.next-song(); }
                             }
                             Text {
                                 text: "⏭";
-                                font-size: 13px;
-                                color: #D0CCE0;
+                                font-size: 16px;
+                                color: #CBC7DB;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                             }
                         }
                     }
 
-                    // Timeline row
+                    // Timeline & Status
                     HorizontalLayout {
-                        spacing: 10px;
+                        spacing: 12px;
                         alignment: center;
 
                         Text {
                             text: root.time-text;
-                            font-size: 11px;
-                            color: #7E7A8E;
+                            font-size: 12px;
+                            font-weight: 500;
+                            color: #878198;
                             vertical-alignment: center;
                         }
                     }
                 }
 
-                // Right volume
+                // Right: Volume & Placeholder
                 HorizontalLayout {
                     width: 140px;
                     spacing: 8px;
-                    alignment: center;
+                    alignment: end;
 
                     Text {
                         text: "🔊";
-                        font-size: 13px;
-                        color: #928EA0;
+                        font-size: 14px;
+                        color: #8C869C;
+                        vertical-alignment: center;
                     }
                 }
             }

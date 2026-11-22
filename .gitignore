@@ -24,3 +24,5 @@ web.html
 # Rust desktop build
 target/
 desktop/target/
+desktop/cache/
+desktop/bin/

@@ -25,9 +25,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let tube = Arc::clone(&tube_clone);
 
         tokio::spawn(async move {
-            println!("Pencarian YouTube Music: {}", q);
+            let _ = slint::invoke_from_event_loop({
+                let ui = ui_handle.clone();
+                let q_str = q.clone();
+                move || {
+                    if let Some(ui) = ui.upgrade() {
+                        ui.set_status_text(format!("Mencari \"{}\"...", q_str).into());
+                    }
+                }
+            });
+
             match tube.search(&q).await {
                 Ok(results) => {
+                    let count = results.len();
                     let song_models: Vec<SongData> = results
                         .into_iter()
                         .map(|s| SongData {
@@ -42,11 +52,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         if let Some(ui) = ui_handle.upgrade() {
                             let model = Rc::new(VecModel::from(song_models));
                             ui.set_search_results(ModelRc::from(model));
+                            ui.set_status_text(format!("Ditemukan {} lagu", count).into());
                         }
                     });
                 }
                 Err(err) => {
                     eprintln!("Error pencarian: {}", err);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(ui) = ui_handle.upgrade() {
+                            ui.set_status_text("Pencarian gagal, periksa koneksi internet".into());
+                        }
+                    });
                 }
             }
         });
@@ -65,34 +81,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             let results = ui.get_search_results();
             if let Some(song) = results.row_data(idx as usize) {
                 let video_id = song.id.to_string();
-                let title = song.title.clone();
-                let artist = song.artist.clone();
-
+                let duration_str = song.duration.to_string();
                 ui.set_current_id(song.id);
-                ui.set_current_title(title);
-                ui.set_current_artist(artist);
+                ui.set_current_title(song.title);
+                ui.set_current_artist(song.artist);
                 ui.set_is_playing(true);
-                ui.set_time_text("Memuat stream…".into());
+                ui.set_time_text("Memuat audio...".into());
 
                 tokio::spawn(async move {
                     println!("Memutar video: {}", video_id);
-                    match tube.resolve_stream_url(&video_id).await {
-                        Ok(url) => {
-                            if let Err(e) = audio.play_url(&url).await {
-                                eprintln!("Gagal memutar audio: {}", e);
-                            } else {
-                                let _ = slint::invoke_from_event_loop(move || {
-                                    if let Some(ui) = ui_handle.upgrade() {
-                                        ui.set_time_text("Memutar".into());
-                                    }
-                                });
-                            }
+                    match audio.play_song(&video_id).await {
+                        Ok(()) => {
+                            let _ = slint::invoke_from_event_loop(move || {
+                                if let Some(ui) = ui_handle.upgrade() {
+                                    ui.set_time_text(format!("Memutar • {}", duration_str).into());
+                                    ui.set_is_playing(true);
+                                }
+                            });
                         }
                         Err(e) => {
-                            eprintln!("Gagal resolusi stream: {}", e);
+                            eprintln!("Gagal memutar lagu: {}", e);
                             let _ = slint::invoke_from_event_loop(move || {
                                 if let Some(ui) = ui_handle.upgrade() {
                                     ui.set_time_text("Gagal memuat".into());
+                                    ui.set_is_playing(false);
                                 }
                             });
                         }
@@ -104,19 +116,86 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Toggle play handler
     let audio_clone = Arc::clone(&audio);
+    let window_weak = main_window.as_weak();
     main_window.on_play_toggle(move || {
         let playing = audio_clone.toggle_play();
-        println!("Toggle play: {}", playing);
+        if let Some(ui) = window_weak.upgrade() {
+            ui.set_is_playing(playing);
+        }
     });
 
-    // Next / Prev handler placeholders
+    // Next song handler
+    let window_weak = main_window.as_weak();
     main_window.on_next_song(move || {
-        println!("Next song");
+        if let Some(ui) = window_weak.upgrade() {
+            let results = ui.get_search_results();
+            let current_id = ui.get_current_id();
+            let total = results.row_count();
+            if total > 0 {
+                let mut current_idx = 0;
+                for i in 0..total {
+                    if let Some(s) = results.row_data(i) {
+                        if s.id == current_id {
+                            current_idx = i;
+                            break;
+                        }
+                    }
+                }
+                let next_idx = (current_idx + 1) % total;
+                ui.invoke_play_song(next_idx as i32);
+            }
+        }
     });
 
+    // Prev song handler
+    let window_weak = main_window.as_weak();
     main_window.on_prev_song(move || {
-        println!("Prev song");
+        if let Some(ui) = window_weak.upgrade() {
+            let results = ui.get_search_results();
+            let current_id = ui.get_current_id();
+            let total = results.row_count();
+            if total > 0 {
+                let mut current_idx = 0;
+                for i in 0..total {
+                    if let Some(s) = results.row_data(i) {
+                        if s.id == current_id {
+                            current_idx = i;
+                            break;
+                        }
+                    }
+                }
+                let prev_idx = if current_idx == 0 { total - 1 } else { current_idx - 1 };
+                ui.invoke_play_song(prev_idx as i32);
+            }
+        }
     });
+
+    // Initial load: Fetch real popular songs on startup
+    {
+        let ui_handle = main_window.as_weak();
+        let tube = Arc::clone(&tube);
+        tokio::spawn(async move {
+            if let Ok(results) = tube.search("Hindia").await {
+                let song_models: Vec<SongData> = results
+                    .into_iter()
+                    .map(|s| SongData {
+                        id: s.id.into(),
+                        title: s.title.into(),
+                        artist: s.artist.into(),
+                        duration: s.duration.into(),
+                    })
+                    .collect();
+
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = ui_handle.upgrade() {
+                        let model = Rc::new(VecModel::from(song_models));
+                        ui.set_search_results(ModelRc::from(model));
+                        ui.set_status_text("Memuat rekomendasi Hindia".into());
+                    }
+                });
+            }
+        });
+    }
 
     main_window.run()?;
     Ok(())

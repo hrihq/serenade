@@ -1,11 +1,12 @@
 use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
-use std::io::Cursor;
+use std::fs::File;
+use std::io::BufReader;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub struct AudioPlayer {
     _device_sink: MixerDeviceSink,
     player: Arc<Mutex<Player>>,
-    http: reqwest::Client,
 }
 
 impl AudioPlayer {
@@ -15,24 +16,81 @@ impl AudioPlayer {
         Ok(Self {
             _device_sink: device_sink,
             player: Arc::new(Mutex::new(player)),
-            http: reqwest::Client::new(),
         })
     }
 
-    /// Download stream bytes and play immediately
-    pub async fn play_url(&self, url: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let resp = self.http.get(url).send().await?;
-        let bytes = resp.bytes().await?;
-        let cursor = Cursor::new(bytes);
+    /// Play local audio file (m4a / mp3 / wav / flac)
+    pub fn play_file<P: AsRef<Path>>(&self, path: P) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let file = File::open(path)?;
+        let reader = BufReader::new(file);
+        let decoder = Decoder::new(reader)?;
 
-        let decoder = Decoder::new(cursor)?;
-        
         let player = self.player.lock().unwrap();
         player.clear();
         player.append(decoder);
         player.play();
 
         Ok(())
+    }
+
+    /// Ensure song is cached via yt-dlp and play immediately
+    pub async fn play_song(&self, video_id: &str) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let current_exe = std::env::current_exe().unwrap_or_default();
+        let current_dir = current_exe.parent().unwrap_or(Path::new(""));
+
+        let candidate_cache_dirs = vec![
+            PathBuf::from("desktop/cache"),
+            PathBuf::from("cache"),
+            current_dir.join("cache"),
+        ];
+
+        let mut cache_dir = candidate_cache_dirs[0].clone();
+        for d in candidate_cache_dirs {
+            if d.exists() || std::fs::create_dir_all(&d).is_ok() {
+                cache_dir = d;
+                break;
+            }
+        }
+
+        let target_file = cache_dir.join(format!("{}.m4a", video_id));
+
+        // If not already in cache, download via yt-dlp
+        if !target_file.exists() || std::fs::metadata(&target_file)?.len() == 0 {
+            let candidate_paths = vec![
+                PathBuf::from("desktop/bin/yt-dlp.exe"),
+                PathBuf::from("bin/yt-dlp.exe"),
+                PathBuf::from("yt-dlp.exe"),
+                current_dir.join("yt-dlp.exe"),
+                current_dir.join("bin/yt-dlp.exe"),
+                PathBuf::from(r"C:\Users\heri\serenade\desktop\bin\yt-dlp.exe"),
+            ];
+
+            let mut ytdlp = None;
+            for p in candidate_paths {
+                if p.exists() {
+                    ytdlp = Some(p);
+                    break;
+                }
+            }
+
+            let cmd_bin = ytdlp.unwrap_or_else(|| PathBuf::from("yt-dlp"));
+
+            let status = tokio::process::Command::new(&cmd_bin)
+                .args([
+                    "-f", "ba[ext=m4a]/ba",
+                    "--no-warnings",
+                    "-o", target_file.to_str().unwrap(),
+                    &format!("https://www.youtube.com/watch?v={}", video_id),
+                ])
+                .status()
+                .await?;
+
+            if !status.success() {
+                return Err(format!("yt-dlp download failed with status {:?}", status).into());
+            }
+        }
+
+        self.play_file(&target_file)
     }
 
     pub fn toggle_play(&self) -> bool {

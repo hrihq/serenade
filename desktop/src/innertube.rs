@@ -107,68 +107,66 @@ impl InnerTubeClient {
         })
     }
 
-    /// Resolve stream audio URL using IOS client (no cipher / n-sig required)
+    /// Resolve stream audio URL using yt-dlp binary (fast, rock solid, native AAC/m4a)
     pub async fn resolve_stream_url(&self, video_id: &str) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-        let url = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false";
-        let body = serde_json::json!({
-            "context": {
-                "client": {
-                    "clientName": "IOS",
-                    "clientVersion": "19.29.1",
-                    "deviceModel": "iPhone16,2",
-                    "hl": "en",
-                    "gl": "US"
-                }
-            },
-            "videoId": video_id
-        });
+        let current_exe = std::env::current_exe().unwrap_or_default();
+        let current_dir = current_exe.parent().unwrap_or(std::path::Path::new(""));
 
-        let resp = self.client.post(url)
-            .header("Content-Type", "application/json")
-            .header("User-Agent", "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X; en_US)")
-            .header("X-YouTube-Client-Name", "5")
-            .header("X-YouTube-Client-Version", "19.29.1")
-            .json(&body)
-            .send()
+        // Search candidate paths for yt-dlp
+        let candidate_paths = vec![
+            std::path::PathBuf::from("desktop/bin/yt-dlp.exe"),
+            std::path::PathBuf::from("bin/yt-dlp.exe"),
+            std::path::PathBuf::from("yt-dlp.exe"),
+            current_dir.join("yt-dlp.exe"),
+            current_dir.join("bin/yt-dlp.exe"),
+            std::path::PathBuf::from(r"C:\Users\heri\serenade\desktop\bin\yt-dlp.exe"),
+        ];
+
+        let mut bin_path = None;
+        for p in candidate_paths {
+            if p.exists() {
+                bin_path = Some(p);
+                break;
+            }
+        }
+
+        let cmd_target = bin_path.unwrap_or_else(|| std::path::PathBuf::from("yt-dlp"));
+
+        let output = tokio::process::Command::new(&cmd_target)
+            .args(["-g", "-f", "ba[ext=m4a]/ba", "--no-warnings", &format!("https://www.youtube.com/watch?v={}", video_id)])
+            .output()
             .await?;
 
-        let json: serde_json::Value = resp.json().await?;
-
-        // 1. Look in adaptiveFormats for audio stream
-        if let Some(formats) = json.pointer("/streamingData/adaptiveFormats").and_then(|f| f.as_array()) {
-            for f in formats {
-                let mime = f.get("mimeType").and_then(|m| m.as_str()).unwrap_or("");
-                if mime.starts_with("audio/") {
-                    if let Some(stream_url) = f.get("url").and_then(|u| u.as_str()) {
-                        return Ok(stream_url.to_string());
-                    }
+        if output.status.success() {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            for line in stdout.lines() {
+                let trimmed = line.trim();
+                if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+                    return Ok(trimmed.to_string());
                 }
             }
         }
 
-        // 2. Fallback to standard formats
-        if let Some(formats) = json.pointer("/streamingData/formats").and_then(|f| f.as_array()) {
-            for f in formats {
-                if let Some(stream_url) = f.get("url").and_then(|u| u.as_str()) {
-                    return Ok(stream_url.to_string());
-                }
-            }
-        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        Err(format!("Gagal ekstrak URL stream: {}", stderr).into())
+    }
+}
 
-        // 3. Fallback to public Invidious / Piped audio proxy
-        let piped_url = format!("https://pipedapi.kavin.rocks/streams/{}", video_id);
-        if let Ok(piped_resp) = self.client.get(&piped_url).send().await {
-            if let Ok(piped_json) = piped_resp.json::<serde_json::Value>().await {
-                if let Some(audio_streams) = piped_json.get("audioStreams").and_then(|a| a.as_array()) {
-                    if let Some(first) = audio_streams.first() {
-                        if let Some(u) = first.get("url").and_then(|u| u.as_str()) {
-                            return Ok(u.to_string());
-                        }
-                    }
-                }
-            }
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-        Err(format!("Tidak dapat menemukan URL stream untuk videoId: {}", video_id).into())
+    #[tokio::test]
+    async fn test_ytdlp_resolver() {
+        let client = InnerTubeClient::new();
+        let video_id = "RtK4E61x3Fs"; // Hindia - Cincin
+        let res = client.resolve_stream_url(video_id).await;
+        match res {
+            Ok(url) => {
+                println!("RESOLVED DIRECT STREAM URL: {}", &url[..80]);
+                assert!(url.starts_with("https://"));
+            }
+            Err(e) => panic!("Resolution failed: {}", e),
+        }
     }
 }
