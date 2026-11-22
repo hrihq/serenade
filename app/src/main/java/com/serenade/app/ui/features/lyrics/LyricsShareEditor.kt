@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -106,6 +108,8 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
     }
     val ready = rendered?.takeIf { it.first == options && !rendering }?.second
     val ratio = if (format == LyricsShareFormat.STORY) 9f / 16f else 1f
+    val previewHeight = if (format == LyricsShareFormat.STORY) 270.dp else 210.dp
+    val previewWidth = if (format == LyricsShareFormat.STORY) 152.dp else 210.dp
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -123,10 +127,10 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(previewHeight), contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.widthIn(max = 270.dp).fillMaxWidth().aspectRatio(ratio)
-                            .clip(RoundedCornerShape(18.dp)).background(colors.surfaceContainerHigh),
+                        Modifier.widthIn(max = previewWidth).fillMaxHeight().aspectRatio(ratio)
+                            .clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainerHigh),
                         contentAlignment = Alignment.Center,
                     ) {
                         ready?.let { Image(it.asImageBitmap(), "Pratinjau lirik", Modifier.fillMaxSize()) }
@@ -137,13 +141,21 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
                 when {
                     shareLines.isEmpty() -> Text("Lirik lagu ini belum tersedia untuk dibagikan.", color = colors.onSurfaceVariantSummary)
                     else -> {
-                        Text(
-                            if (choosingEnd) "Pilih baris akhir · awal di baris ${rangeStart + 1}"
-                            else "Pilih baris awal, lalu pilih baris akhir",
-                            fontWeight = FontWeight.SemiBold, color = colors.onSurface,
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                if (choosingEnd) "Pilih baris akhir" else "Pilih rentang lirik",
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.onSurface,
+                            )
+                            Text(
+                                if (choosingEnd) "Awal dipilih · baris ${rangeStart + 1}"
+                                else "Pilih baris awal, lalu baris akhir",
+                                fontSize = 12.sp,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                        }
                         Column(
-                            Modifier.fillMaxWidth().heightIn(max = 230.dp).clip(RoundedCornerShape(18.dp))
+                            Modifier.fillMaxWidth().heightIn(max = 170.dp).clip(RoundedCornerShape(18.dp))
                                 .background(colors.surfaceContainer).verticalScroll(rememberScrollState()).padding(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
@@ -171,9 +183,9 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
                                 )
                             }
                         }
-                        Text("Font", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                        Text("Gaya huruf", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                         OptionChips(LyricsShareFont.entries, font, LyricsShareFont::label, !sharing) { font = it }
-                        Text("Format", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
+                        Text("Ukuran kartu", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                         OptionChips(LyricsShareFormat.entries, format, LyricsShareFormat::label, !sharing) { format = it }
                         Text("Latar", fontWeight = FontWeight.SemiBold, color = colors.onSurface)
                         OptionChips(LyricsShareBackground.entries, background, LyricsShareBackground::label, !sharing) { background = it }

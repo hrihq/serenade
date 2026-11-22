@@ -106,25 +106,25 @@ object LyricsShareImage {
             }
         }
 
-        val margin = 76f
-        val top = if (story) 250f else 120f
-        val bottom = if (story) height - 260f else height - 180f
+        val margin = if (story) 72f else 64f
+        val top = if (story) 200f else 80f
+        val bottom = if (story) height - 200f else height - 80f
         val card = RectF(margin, top, width - margin, bottom)
-        val cardRadius = if (options.background == LyricsShareBackground.LIQUID_MIUIX) 64f else 42f
+        val cardRadius = 52f
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = when (options.background) {
                 LyricsShareBackground.SOLID -> Color.WHITE
                 LyricsShareBackground.GLASS -> ColorUtils.setAlphaComponent(Color.WHITE, 42)
                 LyricsShareBackground.LIQUID_MIUIX -> ColorUtils.setAlphaComponent(Color.WHITE, 54)
-                LyricsShareBackground.GRADIENT -> ColorUtils.setAlphaComponent(Color.WHITE, 35)
+                LyricsShareBackground.GRADIENT -> ColorUtils.setAlphaComponent(Color.WHITE, 36)
             }
-            setShadowLayer(30f, 0f, 16f, ColorUtils.setAlphaComponent(Color.BLACK, 42))
+            setShadowLayer(32f, 0f, 16f, ColorUtils.setAlphaComponent(Color.BLACK, if (dark) 55 else 22))
         }
         canvas.drawRoundRect(card, cardRadius, cardRadius, cardPaint)
         if (options.background == LyricsShareBackground.LIQUID_MIUIX || options.background == LyricsShareBackground.GLASS) {
             val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(card.left, card.top, card.right, card.top + card.height() * 0.42f,
-                    ColorUtils.setAlphaComponent(Color.WHITE, if (options.background == LyricsShareBackground.LIQUID_MIUIX) 82 else 50),
+                shader = LinearGradient(card.left, card.top, card.right, card.top + card.height() * 0.35f,
+                    ColorUtils.setAlphaComponent(Color.WHITE, if (options.background == LyricsShareBackground.LIQUID_MIUIX) 78 else 48),
                     Color.TRANSPARENT, Shader.TileMode.CLAMP)
             }
             canvas.save()
@@ -134,54 +134,82 @@ object LyricsShareImage {
         }
 
         val family = options.font.family?.let { Typeface.create(it, Typeface.NORMAL) } ?: Typeface.DEFAULT
-        val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = muted
-            textSize = if (story) 28f else 22f
-            typeface = Typeface.create(family, Typeface.BOLD)
-        }
-        canvas.drawText("LYRIC MOMENT", margin + 38f, if (story) 164f else 74f, labelPaint)
+        val innerPad = 60f
+        val contentWidth = (card.width() - innerPad * 2f).toInt()
+        val textLeft = card.left + innerPad
 
-        val selectedText = lines.joinToString("\n").ifBlank { "Pilih lirik untuk dibagikan" }
-        val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = ink
-            textSize = if (story) 58f else 44f
-            typeface = family
-            textAlign = Paint.Align.CENTER
-        }
-        val maxLines = if (story) 15 else 8
-        val layout = StaticLayout.Builder.obtain(selectedText, 0, selectedText.length, lyricPaint, (card.width() - 112f).toInt())
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .setIncludePad(false)
-            .setLineSpacing(if (story) 16f else 12f, 1.0f)
-            .setMaxLines(maxLines)
-            .setEllipsize(TextUtils.TruncateAt.END)
-            .build()
-        val lyricTop = card.centerY() - layout.height / 2f
-        canvas.save()
-        canvas.translate(card.left + 56f, lyricTop)
-        layout.draw(canvas)
-        canvas.restore()
-
+        // ── Header di dalam kartu: Judul lagu & Artis ──
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = ink
-            textSize = if (story) 32f else 26f
+            textSize = if (story) 40f else 32f
             typeface = Typeface.create(family, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
         }
         val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = muted
-            textSize = if (story) 26f else 21f
+            textSize = if (story) 28f else 22f
             typeface = family
+            textAlign = Paint.Align.LEFT
         }
-        val footerY = height - if (story) 150f else 108f
-        canvas.drawText(ellipsize(title, titlePaint, width - margin * 2), margin, footerY, titlePaint)
-        canvas.drawText(ellipsize(artist, artistPaint, width - margin * 2), margin, footerY + if (story) 44f else 34f, artistPaint)
+        val headerY = card.top + (if (story) 84f else 68f)
+        canvas.drawText(ellipsize(title, titlePaint, contentWidth.toFloat()), textLeft, headerY, titlePaint)
+        canvas.drawText(ellipsize(artist, artistPaint, contentWidth.toFloat()), textLeft, headerY + (if (story) 44f else 36f), artistPaint)
+
+        val dividerY = headerY + (if (story) 72f else 58f)
+        val divPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = if (dark) ColorUtils.setAlphaComponent(Color.WHITE, 26) else ColorUtils.setAlphaComponent(Color.BLACK, 20)
+            strokeWidth = 2f
+        }
+        canvas.drawLine(textLeft, dividerY, card.right - innerPad, dividerY, divPaint)
+
+        // ── Footer di dalam kartu: watermark branding ──
+        val footerY = card.bottom - (if (story) 48f else 38f)
         val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = muted
-            textSize = if (story) 23f else 19f
+            textSize = if (story) 24f else 19f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             textAlign = Paint.Align.RIGHT
         }
-        canvas.drawText("SERENADE", width - margin, height - 48f, brandPaint)
+        canvas.drawText("♫ Serenade", card.right - innerPad, footerY, brandPaint)
+
+        // ── Body lirik di dalam kartu: Rata kiri, ukuran proporsional, di tengah kartu ──
+        val selectedText = lines.joinToString("\n").ifBlank { "Pilih lirik untuk dibagikan" }
+        val count = lines.size.coerceAtLeast(1)
+        val lyricSize = when {
+            count <= 3 -> if (story) 56f else 44f
+            count <= 6 -> if (story) 48f else 38f
+            count <= 10 -> if (story) 42f else 33f
+            else -> if (story) 36f else 28f
+        }
+        val maxLines = if (story) 16 else 9
+
+        val lyricPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = ink
+            textSize = lyricSize
+            typeface = Typeface.create(family, Typeface.BOLD)
+            textAlign = Paint.Align.LEFT
+        }
+        val layout = StaticLayout.Builder.obtain(selectedText, 0, selectedText.length, lyricPaint, contentWidth)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setIncludePad(false)
+            .setLineSpacing(if (story) 18f else 12f, 1.05f)
+            .setMaxLines(maxLines)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
+
+        val availableTop = dividerY + (if (story) 36f else 26f)
+        val availableBottom = footerY - (if (story) 44f else 32f)
+        val availableHeight = availableBottom - availableTop
+        val lyricTop = if (layout.height < availableHeight) {
+            availableTop + (availableHeight - layout.height) / 2f
+        } else {
+            availableTop
+        }
+
+        canvas.save()
+        canvas.translate(textLeft, lyricTop)
+        layout.draw(canvas)
+        canvas.restore()
         bitmap
     }
 

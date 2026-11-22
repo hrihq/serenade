@@ -66,7 +66,7 @@ begin
   insert into social_private.listen_room_members(room_code, owner, name)
     values(room.room_code, auth.uid(), trim(username))
     on conflict(room_code, owner) do update set name = excluded.name, last_seen = now();
-  update social_private.listen_rooms set expires_at = now() + interval '4 hours' where room_code = room.room_code;
+  update social_private.listen_rooms lr set expires_at = now() + interval '4 hours' where lr.room_code = room.room_code;
   return jsonb_build_object('room_code', room.room_code, 'host_id', room.host_id);
 end $$;
 

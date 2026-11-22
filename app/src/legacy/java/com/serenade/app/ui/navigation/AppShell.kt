@@ -240,8 +240,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val navScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (consumed.y < -2f) navCollapsed = true
-                else if (consumed.y > 2f) navCollapsed = false
+                if (consumed.y < -12f) navCollapsed = true
+                else if (consumed.y > 12f) navCollapsed = false
                 return Offset.Zero
             }
         }
@@ -530,7 +530,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     .clip(RoundedCornerShape(50))
                                     .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
                             )
-                            Crossfade(targetState = navCollapsed, label = "compactLegacyNav") { compact ->
+                            Crossfade(
+                                targetState = navCollapsed,
+                                modifier = Modifier.fillMaxSize(),
+                                label = "compactLegacyNav",
+                            ) { compact ->
                                 if (compact) {
                                     val item = listOf(
                                         Icons.Rounded.Home to Tab.HOME.title,
@@ -555,7 +559,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                             tab = it
                                             navCollapsed = false
                                         },
-                                        modifier = Modifier.matchParentSize(),
+                                        modifier = Modifier.fillMaxSize(),
                                         onBarPressedChange = { barPressed = it },
                                     )
                                 }
@@ -963,7 +967,12 @@ private fun LegacyNavBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(icon, contentDescription = title, tint = tint, modifier = Modifier.size(21.dp))
+                    Icon(
+                        icon,
+                        contentDescription = title,
+                        tint = tint,
+                        modifier = Modifier.size(21.dp),
+                    )
                     AnimatedVisibility(visible = selected) {
                         Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = primary)
                     }

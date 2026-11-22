@@ -178,9 +178,10 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                 val item = membersJson.getJSONObject(index)
                 ListenTogetherMember(item.optString("id"), item.optString("name"), item.optBoolean("host"))
             }
+            val isHostUser = hostId.isNotBlank() && hostId == accessUserId()
             togetherMutable.value = current.copy(
                 hostId = hostId,
-                isHost = hostId.isNotBlank() && hostId == accessUserId(),
+                isHost = isHostUser,
                 trackId = result.optString("track_id"),
                 trackTitle = result.optString("track_title"),
                 trackArtist = result.optString("track_artist"),
@@ -192,6 +193,24 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                 busy = false,
                 error = null,
             )
+            if (!isHostUser) {
+                val tid = result.optString("track_id")
+                val ttitle = result.optString("track_title")
+                val tartist = result.optString("track_artist")
+                val rPlaying = result.optBoolean("playing")
+                val rPos = result.optLong("position_ms").coerceAtLeast(0)
+                if (tid.isNotBlank()) {
+                    if (engine.currentSong?.videoId != tid) {
+                        engine.playSong(Song(tid, ttitle, tartist))
+                    }
+                    if (engine.isPlaying.value != rPlaying) {
+                        engine.setPlaying(rPlaying)
+                    }
+                    if (kotlin.math.abs(engine.positionMs.value - rPos) > 3000) {
+                        engine.seekTo(rPos)
+                    }
+                }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -341,6 +360,8 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                 serverMessage == "LISTEN_ROOM_NOT_FOUND" -> "Room code tidak ditemukan atau sudah kedaluwarsa."
                 serverMessage == "LISTEN_ROOM_NOT_MEMBER" -> "Akun ini bukan peserta room tersebut."
                 serverMessage == "LISTEN_ROOM_NOT_HOST" -> "Hanya host yang dapat mengirim status pemutaran."
+                serverMessage.contains("ambiguous", ignoreCase = true) ->
+                    "Fungsi room di server ambigu. Jalankan backend/migrations/003_listen_together.sql terbaru."
                 status == 404 && path.contains("/rpc/listen_room_") ->
                     "Fitur Listen Together belum aktif di server. Jalankan backend/migrations/003_listen_together.sql."
                 status == 404 && path.contains("/rpc/social_find_profiles") ->

@@ -120,7 +120,7 @@ fun ListenTogetherScreen(
                 )
                 OutlinedTextField(
                     value = roomCode,
-                    onValueChange = { roomCode = it.filter { char -> char.isLetterOrDigit() }.uppercase().take(8); localError = null },
+                    onValueChange = { roomCode = it.filter { char -> char.isLetterOrDigit() }.uppercase().take(6); localError = null },
                     label = { Text("Room code") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -140,6 +140,9 @@ fun ListenTogetherScreen(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !state.busy && username.trim().length in 2..32 && roomCode.trim().length == 6,
                 ) { Text("Gabung ruang") }
+                (localError ?: state.error)?.let {
+                    Text(it, color = colors.error, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                }
                 if (!store.configured) Text("Layanan ruang belum dikonfigurasi di build ini.", color = colors.onSurfaceVariantSummary)
             } else {
                 Card(

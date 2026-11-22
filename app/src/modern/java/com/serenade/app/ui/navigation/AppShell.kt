@@ -239,8 +239,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val navScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (consumed.y < -2f) navCollapsed = true
-                else if (consumed.y > 2f) navCollapsed = false
+                if (consumed.y < -12f) navCollapsed = true
+                else if (consumed.y > 12f) navCollapsed = false
                 return Offset.Zero
             }
         }
@@ -542,7 +542,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     .matchParentSize()
                                     .glassNavBar(backdrop = backdrop, shape = RoundedCornerShape(50)),
                             )
-                            Crossfade(targetState = navCollapsed, label = "compactGlassNav") { compact ->
+                            Crossfade(
+                                targetState = navCollapsed,
+                                modifier = Modifier.fillMaxSize(),
+                                label = "compactGlassNav",
+                            ) { compact ->
                                 if (compact) {
                                     val item = listOf(
                                         Icons.Rounded.Home to Tab.HOME.title,
@@ -567,7 +571,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                             tab = it
                                             navCollapsed = false
                                         },
-                                        modifier = Modifier.matchParentSize(),
+                                        modifier = Modifier.fillMaxSize(),
                                         backdrop = backdrop,
                                         contentHeight = BarHeight,
                                         onBarPressedChange = { barPressed = it },

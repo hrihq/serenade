@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Kode 1.24 kini versionCode 31; perubahan navbar, Listen Together, menu, berbagi lirik, dan perbaikan stream Android 11 sudah dikodekan, menunggu validasi GitHub Actions. Migration 002 dan migration baru 003 belum diterapkan di server. Belum diuji di HP atau dirilis lewat OTA. Lihat catatan paling akhir.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal; gunakan GitHub Actions. Equalizer tetap DIHAPUS. Kode 1.24 kini versionCode 32; perbaikan navbar dan berbagi lirik menunggu validasi GitHub Actions. Migration 002 dan migration baru 003 belum diterapkan di server. Belum diuji di HP atau dirilis lewat OTA. Lihat catatan paling akhir.
 Terakhir diperbarui: 2026-11-21 (waktu Los Angeles). Lihat investigasi playback dan status GitHub Actions di akhir file; bagian versi awal merupakan riwayat.
 
 ## Identitas
@@ -9,7 +9,7 @@ Terakhir diperbarui: 2026-11-21 (waktu Los Angeles). Lihat investigasi playback 
 - App: **Serenade** — music player Android, streaming katalog YouTube Music.
 - Package: `com.serenade.app` · Repo: `hrihq/serenade` (GitHub, private).
 - Lokal: `C:\Users\heri\serenade` · APK hasil: `C:\Users\heri\serenade\apk\`.
-- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 31**, belum dibangun; lihat catatan terakhir.
+- Rilis aktif: **1.23** (versionCode 27), equalizer dihapus; CI sukses dan pengguna mengonfirmasi "oke bisa". Kode kini **1.24 / versionCode 32**, belum dibangun; lihat catatan terakhir.
 - **DUA APK TERPISAH (jangan digabung — permintaan user):**
   - `modern` — Android 13+ (minSdk 33), liquid glass penuh (backdrop).
   - `legacy` — Android 10–12 (minSdk 29), UI solid tanpa kaca.
@@ -461,6 +461,21 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - VersionCode dinaikkan menjadi **31** (versionName tetap 1.24). GitHub Actions **44892100932 SUKSES** untuk commit aplikasi `c5e18fe2f87461675b5003007ab8db194260a503`: debug modern, release modern R8, release legacy R8, dan kedua upload artifact lolos (durasi 12m14s). Run: https://github.com/hrihq/serenade/actions/runs/44892100932. Perbaikan compile setelah run 44891476998 gagal ada di commit `c5e18fe`.
 - APK diunduh dari run ID eksplisit 44892100932 ke `release-v1.24-ci44892100932/`: modern **9.649.927 byte**, SHA-256 `A6BB12361492E5CC9D636060D01EE5951348A87FEFCA717F743ADC57BCD32F98`; legacy **9.818.867 byte**, SHA-256 `4DC016D6E7D9E438F5638969A9C1D2925117D9B0FC836004ACBAB6BC7909F4DB`. Tidak ada build/test lokal dan belum diuji di perangkat.
 - Sebelum Listen Together berfungsi pada server, terapkan `backend/migrations/003_listen_together.sql` setelah migration komunitas 001/002. Migration 002 juga masih belum diterapkan. Belum ada uji perangkat atau rilis/OTA.
+
+## 2026-11-21 — Perbaikan Listen Together, navbar hilang, dan lirik share
+
+- **Fix Listen Together**:
+  - Migration `backend/migrations/003_listen_together.sql` baris 69: ambigu `room_code` di `listen_room_join` diperbaiki dengan kualifikasi `lr.room_code = room.room_code`.
+  - `SocialStore.kt`: auto-sinkronisasi status playback lagu & posisi ke PlaybackEngine peserta saat bergabung, deteksi error ambigu secara eksplisit.
+  - `ListenTogetherScreen.kt`: pembatasan 6 karakter room code dan pesan error tampil jelas di bawah tombol aksi.
+- **Fix icon navbar hilang**:
+  - `AppShell.kt` (modern & legacy): `Crossfade` diberi `Modifier.fillMaxSize()`, dan `GlassNavBarContent`/`LegacyNavBar` memakai `Modifier.fillMaxSize()` menggantikan `matchParentSize()` yang runtuh ke ukuran nol di dalam `Crossfade`.
+  - Sensitivitas scroll disesuaikan ke ambang 12f agar tidak mudah terpicu saat sentuhan halus.
+- **Fix bentuk kartu share lirik**:
+  - `LyricsShareImage.kt`: Seluruh konten (judul lagu, artis, pemisah halus, teks lirik, watermark "♫ Serenade") berada di DALAM kartu rounded tunggal yang proporsional.
+  - Lirik rata kiri (`Layout.Alignment.ALIGN_NORMAL`) dengan `textAlign = LEFT` dan penskalaan ukuran dinamis berdasarkan jumlah baris (bebas dari pemotongan teks / double-centering).
+  - `LyricsShareEditor.kt`: Dialog pratinjau diperkecil ke 270 dp (Story) / 210 dp (Kotak) dan tinggi pemilih lirik dibatasi 170 dp sehingga seluruh opsi font, format, dan latar terlihat tanpa terdorong ke luar layar.
+- VersionCode dinaikkan ke **32** (versionName tetap 1.24). `git diff --check` lolos. Tidak ada build atau test lokal; siap dibangun via GitHub Actions.
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 
