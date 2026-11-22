@@ -521,15 +521,23 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **Validasi CI**:
   - GitHub Actions **45000419867 SUKSES** untuk commit `557af46`: build modern APK (R8), legacy APK (R8), dan upload kedua artifact berhasil.
 
-## 2026-11-22 — Serenade Desktop Client (Pure Rust Windows)
+## 2026-11-22 — v1.27 (versionCode 35): Rilis Publik & Hybrid Desktop Client
 
-- **Arsitektur Native Windows**:
-  - Folder `desktop/` disiapkan sebagai aplikasi desktop murni menggunakan Rust 2024 tanpa webview (Tauri/Electron dihindari).
-  - UI menggunakan **Slint 1.19** (`ui/app.slint`): sidebar menu, pencarian langsung dengan input keyboard, daftar kartu lagu, player bar bawah dengan kontrol play/pause/prev/next, dan status buffer.
-  - Audio Engine menggunakan **rodio 0.23** melalui WASAPI native Windows (`DeviceSinkBuilder::open_default_sink()`) memutar stream audio langsung ke perangkat suara sistem.
-  - Client YouTube Music InnerTube (`desktop/src/innertube.rs`) menggunakan `reqwest` & `serde_json` untuk pencarian endpoint `WEB_REMIX` dan resolusi stream audio endpoint `IOS` tanpa cipher/n-sig.
-  - Runtime multi-thread async ditenagai **tokio**.
-  - Kompilasi `cargo build` di host Windows berhasil menghasilkan executable `target/debug/desktop.exe`.
+- **Rilis Mobile v1.27**:
+  - Publikasi GitHub Release `v1.27` ke repository `hrihq/serenade-site`: `serenade-modern.apk` (Android 13+) dan `serenade-legacy.apk` (Android 10–12).
+  - Update konten situs `serenade-site/index.html` mencakup kartu fitur v1.27 (Dynamic Island capsule, expanding pill, dock bar anti-kliping), unduhan, dan panduan OTA.
+- **Serenade Desktop Client (Pure Rust Windows - Hybrid)**:
+  - **Arsitektur Native Windows**: Folder `desktop/` murni Rust 2024 tanpa webview (Slint UI, Rodio WASAPI, Tokio, Reqwest, Serde).
+  - **Hybrid Playback**:
+    - **Streaming YouTube Music**: In-memory streaming (RAM cursor tanpa unduhan disk) via `yt-dlp` pipe ke Rodio.
+    - **Pemindai Musik Lokal PC (`scanner.rs`)**: Pemindaian otomatis file audio lokal di folder Music, Downloads/Audio, Downloads (`.mp3`, `.flac`, `.wav`, `.m4a`, `.aac`, `.ogg`) dengan deduplikasi path.
+    - **Pemutaran File Lokal**: Langsung dibaca dan didecode oleh Rodio tanpa latensi (0ms offline).
+  - **Redesign UI Slint (`app.slint`)**:
+    - Desain elegan Serenade dark violet (`#09080F`, `#26193C`, `#9D62FF`) dengan ikon asli Serenade (`serenade_icon.png`).
+    - Tab sidebar: Beranda (Streaming), Pencarian (YouTube Music), Musik Lokal (PC).
+    - Kolom lagu full-width dengan tag status pembeda `PC LOKAL` vs `STREAM`, info durasi/ukuran file.
+    - Tombol "Pindai Ulang" di tab Musik Lokal untuk me-refresh berkas musik komputer secara instan.
+    - Kontrol player responsif dengan status playback real-time (Offline vs Streaming).
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 
