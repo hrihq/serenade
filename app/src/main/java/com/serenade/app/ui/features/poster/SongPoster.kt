@@ -525,7 +525,7 @@ object SongPoster {
         canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBg)
 
         val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
+            this.style = Paint.Style.STROKE
             strokeWidth = 1.5f
             color = Color.argb(60, 255, 255, 255)
         }
@@ -538,7 +538,7 @@ object SongPoster {
         style.cover(canvas, artwork, thumbRect, 22f)
 
         val thumbBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
+            this.style = Paint.Style.STROKE
             strokeWidth = 1f
             color = Color.argb(50, 255, 255, 255)
         }
