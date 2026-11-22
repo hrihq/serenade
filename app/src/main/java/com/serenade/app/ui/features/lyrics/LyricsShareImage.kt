@@ -42,7 +42,7 @@ enum class LyricsShareFont(val label: String, val family: String?) {
 }
 
 enum class LyricsShareBackground(val label: String) {
-    GLASS("Glass"), SOLID("Solid"), LIQUID_MIUIX("Liquid Glass Miuix"), GRADIENT("Gradient"),
+    GLASS("Glass"), SOLID("Solid"), LIQUID_MIUIX("Liquid Glass Miuix"), GRADIENT("Gradient"), AURALIS_BLUR("Auralis Frost"),
 }
 
 data class LyricsShareOptions(
@@ -128,6 +128,36 @@ object LyricsShareImage {
                 canvas.drawCircle(width * 0.88f, height * 0.10f, width * 0.42f, paint)
                 canvas.drawCircle(width * 0.04f, height * 0.88f, width * 0.38f, paint)
             }
+            LyricsShareBackground.AURALIS_BLUR -> {
+                val frostBg = artwork?.let { com.serenade.app.ui.components.StackBlur.prepareFrostBackground(it, 180, 1.3f, 16) }
+                if (frostBg != null) {
+                    val scale = maxOf(width.toFloat() / frostBg.width, height.toFloat() / frostBg.height)
+                    val matrix = Matrix().apply {
+                        setScale(scale, scale)
+                        postTranslate((width - frostBg.width * scale) / 2f, (height - frostBg.height * scale) / 2f)
+                    }
+                    val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                        shader = BitmapShader(frostBg, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
+                    }
+                    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
+                    frostBg.recycle()
+                } else {
+                    paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
+                        Color.rgb(44, 30, 48), Color.rgb(18, 14, 24), Shader.TileMode.CLAMP)
+                    canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+                    paint.shader = null
+                }
+                val frostScrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(0f, 0f, 0f, height.toFloat(),
+                        intArrayOf(Color.argb(85, 0, 0, 0), Color.argb(110, 0, 0, 0), Color.argb(150, 0, 0, 0)),
+                        floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+                }
+                canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), frostScrim)
+                val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = ColorUtils.setAlphaComponent(accentColor, 35)
+                }
+                canvas.drawCircle(width * 0.82f, height * 0.14f, width * 0.42f, glowPaint)
+            }
         }
 
         val margin = if (story) 68f else 54f
@@ -141,10 +171,19 @@ object LyricsShareImage {
                 LyricsShareBackground.GLASS -> ColorUtils.setAlphaComponent(Color.WHITE, 44)
                 LyricsShareBackground.LIQUID_MIUIX -> ColorUtils.setAlphaComponent(Color.WHITE, 56)
                 LyricsShareBackground.GRADIENT -> ColorUtils.setAlphaComponent(Color.WHITE, 38)
+                LyricsShareBackground.AURALIS_BLUR -> ColorUtils.setAlphaComponent(Color.rgb(16, 14, 20), 160)
             }
             setShadowLayer(30f, 0f, 14f, ColorUtils.setAlphaComponent(Color.BLACK, if (dark) 52 else 20))
         }
         canvas.drawRoundRect(card, cardRadius, cardRadius, cardPaint)
+        if (options.background == LyricsShareBackground.AURALIS_BLUR) {
+            val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.style = Paint.Style.STROKE
+                this.strokeWidth = 2f
+                this.color = Color.argb(46, 255, 255, 255)
+            }
+            canvas.drawRoundRect(card, cardRadius, cardRadius, cardBorder)
+        }
         if (options.background == LyricsShareBackground.LIQUID_MIUIX || options.background == LyricsShareBackground.GLASS) {
             val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 shader = LinearGradient(card.left, card.top, card.right, card.top + card.height() * 0.35f,
@@ -246,6 +285,9 @@ object LyricsShareImage {
             this.color = ink
             typeface = Typeface.create(family, Typeface.BOLD)
             textAlign = Paint.Align.LEFT
+            if (options.background == LyricsShareBackground.AURALIS_BLUR) {
+                setShadowLayer(5f, 0f, 2f, Color.argb(80, 0, 0, 0))
+            }
         }
 
         var currentSize = initialSize

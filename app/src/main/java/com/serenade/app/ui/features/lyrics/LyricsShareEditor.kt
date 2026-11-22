@@ -198,13 +198,38 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
                 OutlinedButton(
                     modifier = Modifier.weight(1f),
                     enabled = ready != null && !sharing,
+                    shape = RoundedCornerShape(20.dp),
                     onClick = {
                         val bitmap = ready ?: return@OutlinedButton
                         sharing = true
                         scope.launch {
                             try {
+                                com.serenade.app.ui.features.poster.SongPoster.save(
+                                    context,
+                                    bitmap,
+                                    com.serenade.app.ui.features.poster.ExportFormat.PNG
+                                )
+                                message = "Kartu lirik disimpan di Galeri / Pictures / Serenade."
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (_: Exception) {
+                                message = "Gagal menyimpan lirik. Coba lagi."
+                            } finally {
+                                sharing = false
+                            }
+                        }
+                    },
+                ) { Text("Simpan") }
+                Button(
+                    modifier = Modifier.weight(1f),
+                    enabled = ready != null && !sharing,
+                    shape = RoundedCornerShape(20.dp),
+                    onClick = {
+                        val bitmap = ready ?: return@Button
+                        sharing = true
+                        scope.launch {
+                            try {
                                 LyricsShareImage.share(context, bitmap, song.title, song.artist)
-                                onDismiss()
                             } catch (error: CancellationException) {
                                 throw error
                             } catch (_: Exception) {
@@ -215,7 +240,6 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
                         }
                     },
                 ) { Text(if (sharing) "Memproses…" else "Bagikan") }
-                Button(modifier = Modifier.weight(1f), enabled = !sharing, onClick = onDismiss) { Text("Selesai") }
             }
         }
     }

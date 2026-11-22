@@ -43,6 +43,7 @@ enum class PosterDesign(val label: String) {
     VINYL("Vinyl Disc"),
     EDITORIAL("Editorial"),
     DEPTH("Depth Lockscreen"),
+    AURALIS_FROST("Auralis Frost"),
 }
 
 enum class PosterFormat(val label: String, val width: Int, val height: Int, val ratio: Float) {
@@ -92,6 +93,8 @@ object SongPoster {
 
         if (options.design == PosterDesign.DEPTH) {
             renderDepthLockscreen(canvas, song, artwork, customBitmap, options, width, height, accentColor, style)
+        } else if (options.design == PosterDesign.AURALIS_FROST) {
+            renderAuralisFrost(canvas, song, effectiveArtwork, options, width, height, accentColor, style)
         } else {
             val bgStart = when (options.design) {
                 PosterDesign.AESTHETIC -> Color.rgb(247, 244, 239)
@@ -122,7 +125,7 @@ object SongPoster {
             }
         }
 
-        if (options.design != PosterDesign.DEPTH) {
+        if (options.design != PosterDesign.DEPTH && options.design != PosterDesign.AURALIS_FROST) {
             // ── 2. Watermark Branding Kapsul Serenade ──
             val pillWidth = 224f
             val pillHeight = 52f
@@ -381,6 +384,176 @@ object SongPoster {
 
         if (options.message.isNotBlank()) {
             drawTextBlock(canvas, options.message.trim(), 90f, bounds.bottom + 184f, (width - 180f).toInt(), style.text(26f, ink), 2)
+        }
+    }
+
+    private fun renderAuralisFrost(
+        canvas: Canvas,
+        song: Song,
+        artwork: Bitmap?,
+        options: PosterOptions,
+        width: Float,
+        height: Float,
+        accentColor: Int,
+        style: ShareCardStyle,
+    ) {
+        val frostBg = artwork?.let { com.serenade.app.ui.components.StackBlur.prepareFrostBackground(it, 200, 1.3f, 16) }
+        if (frostBg != null) {
+            val scale = maxOf(width / frostBg.width, height / frostBg.height)
+            val matrix = Matrix().apply {
+                setScale(scale, scale)
+                postTranslate((width - frostBg.width * scale) / 2f, (height - frostBg.height * scale) / 2f)
+            }
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                shader = BitmapShader(frostBg, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
+            }
+            canvas.drawRect(0f, 0f, width, height, bgPaint)
+            frostBg.recycle()
+        } else {
+            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = LinearGradient(0f, 0f, width, height, Color.rgb(32, 24, 38), Color.rgb(18, 14, 24), Shader.TileMode.CLAMP)
+            }
+            canvas.drawRect(0f, 0f, width, height, bgPaint)
+        }
+
+        val scrim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, height,
+                intArrayOf(Color.argb(85, 0, 0, 0), Color.argb(105, 0, 0, 0), Color.argb(150, 0, 0, 0)),
+                floatArrayOf(0f, 0.5f, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width, height, scrim)
+
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.setAlphaComponent(accentColor, 40)
+        }
+        canvas.drawCircle(width * 0.85f, height * 0.12f, width * 0.44f, glowPaint)
+
+        val padH = when (options.format) {
+            PosterFormat.SQUARE -> 54f
+            PosterFormat.PORTRAIT -> 64f
+            PosterFormat.STORY -> 72f
+        }
+        val padV = when (options.format) {
+            PosterFormat.SQUARE -> 54f
+            PosterFormat.PORTRAIT -> 72f
+            PosterFormat.STORY -> 96f
+        }
+        val cardRect = RectF(padH, padV, width - padH, height - padV)
+        val cardRadius = 36f
+
+        val cardBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(140, 20, 18, 26)
+            setShadowLayer(28f, 0f, 12f, Color.argb(80, 0, 0, 0))
+        }
+        canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBg)
+
+        val cardBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = Paint.Style.STROKE
+            this.strokeWidth = 2f
+            this.color = Color.argb(55, 255, 255, 255)
+        }
+        canvas.drawRoundRect(cardRect, cardRadius, cardRadius, cardBorder)
+
+        val brandY = cardRect.top + 48f
+        val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 22f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            textAlign = Paint.Align.RIGHT
+            letterSpacing = 0.12f
+        }
+        canvas.drawText("♫ SERENADE", cardRect.right - 36f, brandY, brandPaint)
+
+        val artPad = 36f
+        val artTop = brandY + 36f
+        val innerWidth = cardRect.width() - artPad * 2f
+        val artSize = when (options.format) {
+            PosterFormat.SQUARE -> 440f
+            PosterFormat.PORTRAIT -> 620f
+            PosterFormat.STORY -> innerWidth
+        }
+        val artRect = RectF(cardRect.left + artPad, artTop, cardRect.left + artPad + innerWidth, artTop + artSize)
+        style.cover(canvas, artwork, artRect, 26f)
+
+        val artBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.style = Paint.Style.STROKE
+            this.strokeWidth = 1.5f
+            this.color = Color.argb(50, 255, 255, 255)
+        }
+        canvas.drawRoundRect(artRect, 26f, 26f, artBorder)
+
+        val textTop = artRect.bottom + 42f
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = if (options.format == PosterFormat.SQUARE) 34f else 42f
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setShadowLayer(6f, 0f, 2f, Color.argb(90, 0, 0, 0))
+        }
+        val artistPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(205, 195, 215)
+            textSize = if (options.format == PosterFormat.SQUARE) 22f else 26f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        }
+        val textWidth = innerWidth - 50f
+        canvas.drawText(TextUtils.ellipsize(song.title, titlePaint, textWidth, TextUtils.TruncateAt.END).toString(), cardRect.left + artPad, textTop, titlePaint)
+        canvas.drawText(TextUtils.ellipsize(song.artist, artistPaint, textWidth, TextUtils.TruncateAt.END).toString(), cardRect.left + artPad, textTop + 42f, artistPaint)
+
+        val seekY = textTop + 92f
+        val barTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(55, 255, 255, 255)
+            strokeWidth = 5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val barPlayed = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.blendARGB(accentColor, Color.WHITE, 0.45f)
+            strokeWidth = 5f
+            strokeCap = Paint.Cap.ROUND
+        }
+        val progress = innerWidth * 0.42f
+        canvas.drawLine(cardRect.left + artPad, seekY, cardRect.right - artPad, seekY, barTrack)
+        canvas.drawLine(cardRect.left + artPad, seekY, cardRect.left + artPad + progress, seekY, barPlayed)
+        canvas.drawCircle(cardRect.left + artPad + progress, seekY, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+
+        val timeY = seekY + 28f
+        val timePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(180, 170, 190)
+            textSize = 20f
+        }
+        canvas.drawText("1:08", cardRect.left + artPad, timeY, timePaint)
+        val rem = if (song.durationSec > 68) {
+            val r = song.durationSec - 68
+            "-${r / 60}:${(r % 60).toString().padStart(2, '0')}"
+        } else "-2:30"
+        timePaint.textAlign = Paint.Align.RIGHT
+        canvas.drawText(rem, cardRect.right - artPad, timeY, timePaint)
+
+        val ctrlY = timeY + (if (options.format == PosterFormat.SQUARE) 56f else 74f)
+        val cx = cardRect.centerX()
+        val playPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = if (options.format == PosterFormat.SQUARE) 38f else 46f
+            textAlign = Paint.Align.CENTER
+        }
+        val secPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(205, 195, 215)
+            textSize = if (options.format == PosterFormat.SQUARE) 28f else 34f
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("▶", cx, ctrlY + 2f, playPaint)
+        canvas.drawText("⏮", cx - (if (options.format == PosterFormat.SQUARE) 120f else 160f), ctrlY, secPaint)
+        canvas.drawText("⏭", cx + (if (options.format == PosterFormat.SQUARE) 120f else 160f), ctrlY, secPaint)
+
+        if (options.message.isNotBlank() && options.format != PosterFormat.SQUARE) {
+            val msgTop = ctrlY + 52f
+            val msgPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(220, 215, 230)
+                textSize = 22f
+                typeface = Typeface.create("sans-serif-italic", Typeface.NORMAL)
+            }
+            drawTextBlock(canvas, "“${options.message.trim()}”", cardRect.left + artPad, msgTop, innerWidth.toInt(), msgPaint, 2)
         }
     }
 
