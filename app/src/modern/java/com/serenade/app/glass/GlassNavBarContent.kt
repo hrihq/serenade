@@ -117,13 +117,11 @@ private val SliderRefractionHeight = 12.dp
 private val SliderRefractionAmount = 16.dp
 
 /**
- * 按下时滑块**每条边**向外探出底栏的距离。
- *
- * 静止时滑块本来就比底栏内缩了 [SliderInset]（5dp），所以要探出 4dp，
- * 每条边就得外扩 5 + 4 = 9dp（36px）—— 由布局期同步改位移与尺寸实现，
- * 这样上下左右与斜向的探出量**完全相等**。
+ * 按下时滑块向外扩张的量（px）。
+ * 静止时滑块内缩 [SliderInset]（5dp）。按下时向外扩 2.5dp，
+ * 剩余 2.5dp 边距依然完整留在底栏内，既有流体膨胀感，又绝不溢出或被裁切。
  */
-private val SliderPressedOverhang = 4.dp
+private val SliderPressedGrowth = 2.5.dp
 
 /**
  * 拖动 / 飞行中的最大横向拉伸比例：0.22 = 最宽时比静止宽 22%。
@@ -280,10 +278,9 @@ fun GlassNavBarContent(
         animationSpec = LiquidMotion.press(),
         label = "navSliderPressProgress",
     )
-    // 按下时每条边向外扩的量（px）：静止时本来就内缩了 SliderInset，
-    // 要真正探出底栏 SliderPressedOverhang，就得外扩 内缩 + 突出。
+    // 按下时滑块向外膨胀的量：内缩从 SliderInset(5dp) 变为 2.5dp，始终留在栏内
     val pressOutsetPx =
-        (insetPx + with(density) { SliderPressedOverhang.toPx() }) * pressProgress
+        with(density) { SliderPressedGrowth.toPx() } * pressProgress
 
     // 果冻物理：**每帧手动积分一条二阶弹簧**，位置 = 积分结果。
     //

@@ -161,7 +161,7 @@ private sealed interface Overlay {
 private val BarMargin = 16.dp
 private val BarHeight = 64.dp
 private val MiniHeight = 64.dp
-private val BarPressedScale = 1.04f
+private val BarPressedScale = 1.0f
 
 /**
  * Struktur mengikuti liquid-miuix: layer pengambilan (backdrop) berisi latar +
@@ -298,7 +298,11 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
         animationSpec = tween(340, easing = FastOutSlowInEasing),
         label = "navWidth",
     )
-    val navHeight = if (navCollapsed) 58.dp else BarHeight
+    val navHeight by animateDpAsState(
+        targetValue = if (navCollapsed) 58.dp else BarHeight,
+        animationSpec = tween(340, easing = FastOutSlowInEasing),
+        label = "navHeight",
+    )
 
     BackHandler(enabled = overlay == null && tab != Tab.HOME.ordinal) { tab = Tab.HOME.ordinal }
     BackHandler(enabled = overlay != null) { overlay = null }
@@ -566,7 +570,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                 .fillMaxWidth(navWidthFraction)
                                 .align(Alignment.CenterHorizontally)
                                 .height(navHeight)
-                                .animateContentSize(tween(300, easing = FastOutSlowInEasing))
                                 .graphicsLayer {
                                     scaleX = barScale
                                     scaleY = barScale
