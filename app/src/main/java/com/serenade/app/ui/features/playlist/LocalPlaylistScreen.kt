@@ -1,5 +1,6 @@
 package com.serenade.app.ui.features.playlist
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,12 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.LocalPlaylist
 import com.serenade.app.data.OfflineStore
+import com.serenade.app.data.PlaylistShare
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.SongRow
@@ -74,6 +78,7 @@ fun LocalPlaylistScreen(
     onDelete: () -> Unit,
     onSetCover: () -> Unit,
 ) {
+    val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
     var showDownloadPicker by remember { mutableStateOf(false) }
     val saved by offline.saved.collectAsState()
@@ -81,6 +86,17 @@ fun LocalPlaylistScreen(
     val lastError by offline.lastError.collectAsState()
     val savedCount = playlist.songs.count { it.videoId in saved.keys }
     val allSaved = playlist.songs.isNotEmpty() && savedCount == playlist.songs.size
+
+    val onSharePlaylist = {
+        val shareUrl = PlaylistShare.encode(playlist)
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            putExtra(Intent.EXTRA_SUBJECT, "Playlist Serenade: ${playlist.name}")
+            putExtra(Intent.EXTRA_TEXT, "Dengarkan playlist \"${playlist.name}\" (${playlist.songs.size} lagu) di Serenade:\n$shareUrl")
+            type = "text/plain"
+        }
+        val chooser = Intent.createChooser(sendIntent, "Bagikan Playlist")
+        context.startActivity(chooser)
+    }
 
     Column(
         Modifier
@@ -108,6 +124,13 @@ fun LocalPlaylistScreen(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            IconButton(onClick = onSharePlaylist) {
+                Icon(
+                    Icons.Rounded.Share,
+                    contentDescription = "Bagikan link playlist",
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
             Box {
                 IconButton(onClick = { menuOpen = true }) {
                     Icon(
@@ -122,6 +145,13 @@ fun LocalPlaylistScreen(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = MiuixTheme.colorScheme.surfaceContainer,
                 ) {
+                    DropdownMenuItem(
+                        text = { Text("Bagikan link playlist", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.Share, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
+                        },
+                        onClick = { menuOpen = false; onSharePlaylist() },
+                    )
                     DropdownMenuItem(
                         text = { Text("Ganti foto sampul", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
                         leadingIcon = {

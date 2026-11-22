@@ -549,12 +549,13 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **Transisi Tab Slide Terarah Standar**: Pergantian tab navigasi di `modern` dan `legacy` AppShell diubah dari bounce elastis menjadi slide terarah murni (`FastOutSlowInEasing`) yang stabil dan presisi.
 - **Efek Motion Blur pada Navbar & Dynamic Island**: Navbar saat menyusut/mengembang dan Dynamic Island saat bergerak/masuk/digeser kini menerapkan efek motion blur dinamis (`Modifier.blur`).
 - **Optimalisasi CI Build**: Matikan `checkReleaseBuilds` dan bypass `lintVital` pada task release Gradle via `build.gradle.kts` dan `-x lint` di workflow untuk mengeliminasi freeze/hang 25+ menit pada tahap desugaring legacy di GitHub Actions runner.
-- **Refinement UI & Fix Kotak Gradasi**:
-  - Hapus total `StackedCardDeck` dari Beranda (`HomeScreen.kt`).
-  - Perbaiki artefak kotak gradasi: hapus `Modifier.blur` (motion blur) pada navbar dan Dynamic Island, pasang `clip(shape)` pada `liquidGlass` agar tint/grain tidak meluber keluar kapsul, pasang `clip(RoundedCornerShape(50))` pada dock navbar.
-  - Perbaiki progress bar mini player yang mepet: `MiniHeight` dinaikkan ke 68dp, artwork 42dp, progress bar ramping 2.5dp dengan jarak lega (7.5dp di atas, 6dp di bawah).
-  - Naikkan posisi Dynamic Island ke atas (`padding(top = 8.dp)`) menyatu dengan lubang kamera/status bar, dan hilangkan alokasi coroutine berulang saat drag gesture agar mulus tanpa jank.
-- **Validasi CI**: GitHub Actions **45014816269 SUKSES** untuk commit `6723413`: debug modern, release modern (R8), release legacy (R8), dan upload kedua artifact berhasil. APK tersimpan di `apk/v1.28/` (`app-modern-release.apk` 9.794.528 byte, `app-legacy-release.apk` 9.963.228 byte).
+- **Refinement v1.28 & Fitur Sosial Baru**:
+  - Hapus total Dynamic Island (dalam aplikasi & system overlay luar aplikasi): hapus `DynamicIslandOverlayService`, `DynamicIslandPlayer`, `DynamicIslandPreview`, serta izin `SYSTEM_ALERT_WINDOW`.
+  - Fitur Share Link Playlist: serialisasi playlist (`PlaylistShare`) berbasis GZIP + Base64 URL-safe (`https://serenade.app/playlist?d=...` / `serenade://playlist`). Terintegrasi dengan deep link `MainActivity` dan `PlaylistImport` untuk impor 1-tap instan tanpa scraping.
+  - Fitur Invite Teman Listen Together & Notifikasi: dialog ajak teman di dalam room, backend RPC `listen_room_invite` & `listen_room_check_invites`, serta notifikasi sistem `SocialNotifier.notifyInviteTogether` dengan deep link `serenade://together?room=...` untuk langsung bergabung.
+  - Kembalikan Mini Player ke Tinggi Semula & Bentuk Dinamis: `MiniHeight` dikembalikan ke 64dp, artwork 40dp (corner 12dp), progress bar ramping 2dp dengan padding horizontal 22dp dan bottom 4dp, berhias border gradasi halus `Brush.horizontalGradient` pada kapsul `RoundedCornerShape(50)`.
+  - Halaman Awal Install Dinamis: `OnboardingScreen` diperbarui dengan visualizer audio mikro beranimasi live, ring ripple gelombang berdenyut berulang, kartu fitur interaktif, dan CTA "Mulai Mendengarkan".
+- **Validasi CI Sebelumnya**: GitHub Actions **45017958024 SUKSES** untuk commit `81a0966`.
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 

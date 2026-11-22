@@ -109,6 +109,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.serenade.app.data.SocialStore
 import com.serenade.app.playback.PlaybackEngine
@@ -135,6 +137,7 @@ fun ListenTogetherScreen(
     onSettings: () -> Unit,
 ) {
     val state by store.togetherState.collectAsState()
+    val socialState by store.state.collectAsState()
     val isPlaying by engine.isPlaying.collectAsState()
     val colors = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -142,6 +145,7 @@ fun ListenTogetherScreen(
     var username by rememberSaveable { mutableStateOf(state.username.ifBlank { store.state.value.name }) }
     var roomCode by rememberSaveable { mutableStateOf(state.roomCode) }
     var localError by remember { mutableStateOf<String?>(null) }
+    var showInviteDialog by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onClose)
 
@@ -408,15 +412,7 @@ fun ListenTogetherScreen(
                                 Text("Salin Kode")
                             }
                             Button(
-                                onClick = {
-                                    val send = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "Dengarkan lagu bareng aku di Serenade! Masukkan kode ruang: ${state.roomCode}")
-                                    }
-                                    context.startActivity(Intent.createChooser(send, "Undang ke Ruang").apply {
-                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    })
-                                },
+                                onClick = { showInviteDialog = true },
                                 modifier = Modifier.weight(1f).height(46.dp),
                                 shape = RoundedCornerShape(16.dp),
                             ) {
@@ -495,6 +491,29 @@ fun ListenTogetherScreen(
                 Text(it, color = colors.error, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.height(10.dp))
+        }
+
+        if (showInviteDialog && state.roomCode.isNotBlank()) {
+            InviteFriendsDialog(
+                roomCode = state.roomCode,
+                friends = socialState.friends,
+                onDismiss = { showInviteDialog = false },
+                onInviteFriend = { friend ->
+                    scope.launch {
+                        val ok = store.inviteFriendToRoom(state.roomCode, friend.id)
+                        Toast.makeText(context, if (ok) "Ajakan terkirim ke ${friend.name}!" else "Gagal mengirim ajakan", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onShareLink = {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "Dengarkan lagu bareng aku di Serenade! Gabung room: https://serenade.app/together?room=${state.roomCode}")
+                    }
+                    context.startActivity(Intent.createChooser(send, "Undang ke Ruang").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    })
+                },
+            )
         }
     }
 }
@@ -810,5 +829,113 @@ internal fun LivePill(text: String, color: Color) {
         )
         Spacer(Modifier.width(5.dp))
         Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+    }
+}
+
+@Composable
+private fun InviteFriendsDialog(
+    roomCode: String,
+    friends: List<com.serenade.app.data.SocialPerson>,
+    onDismiss: () -> Unit,
+    onInviteFriend: (com.serenade.app.data.SocialPerson) -> Unit,
+    onShareLink: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp)),
+                colors = CardDefaults.cardColors(containerColor = colors.surfaceContainer),
+                shape = RoundedCornerShape(28.dp),
+            ) {
+                Column(
+                    modifier = Modifier.padding(22.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column {
+                            Text("Ajak Teman", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = colors.onSurface)
+                            Text("Dengarkan lagu bersama di room $roomCode", fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
+                        }
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.Rounded.Close, null, tint = colors.onSurface)
+                        }
+                    }
+
+                    if (friends.isNotEmpty()) {
+                        Text(
+                            "Teman Terhubung (${friends.size})",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.primary,
+                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            friends.take(6).forEach { friend ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(colors.surfaceContainerHigh)
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Box(
+                                        Modifier.size(34.dp).clip(CircleShape).background(colors.primary.copy(alpha = 0.2f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text(
+                                            friend.name.take(1).uppercase(),
+                                            color = colors.primary,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                        )
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(friend.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1)
+                                        Text(friend.song?.title ?: "Sedang offline", fontSize = 11.5.sp, color = colors.onSurfaceVariantSummary, maxLines = 1)
+                                    }
+                                    Button(
+                                        onClick = { onInviteFriend(friend) },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                        shape = RoundedCornerShape(12.dp),
+                                    ) {
+                                        Text("Ajak", fontSize = 12.5.sp)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            "Belum ada teman yang saling mengikuti di Serenade.\nKamu bisa membagikan link room ke WhatsApp atau Telegram:",
+                            fontSize = 12.5.sp,
+                            lineHeight = 18.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+
+                    Button(
+                        onClick = onShareLink,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(16.dp),
+                    ) {
+                        Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Bagikan Link Room", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
     }
 }

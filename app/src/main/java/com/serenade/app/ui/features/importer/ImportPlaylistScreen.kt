@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val SOURCES = listOf(
+    "serenade" to "Serenade",
     "spotify" to "Spotify",
     "ytm" to "YT Music",
     "apple" to "Apple Music",
@@ -61,7 +62,7 @@ private val SOURCES = listOf(
 )
 
 /**
- * Impor playlist: tempel link (Spotify / YT Music / Apple Music) atau
+ * Impor playlist: tempel link (Serenade / Spotify / YT Music / Apple Music) atau
  * daftar lagu teks → dicocokkan ke katalog YouTube Music → jadi
  * playlist lokal. Playlist sumber harus publik.
  */

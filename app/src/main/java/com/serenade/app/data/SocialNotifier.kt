@@ -50,4 +50,50 @@ object SocialNotifier {
             nm.notify(notifId, n)
         }
     }
+
+    private const val CHANNEL_INVITE = "social_invites"
+    private const val BASE_INVITE_ID = 5900
+
+    fun notifyInviteTogether(context: Context, hostName: String, roomCode: String) {
+        val nm = context.getSystemService(NotificationManager::class.java) ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && nm.getNotificationChannel(CHANNEL_INVITE) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_INVITE, "Undangan Listen Together", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Pemberitahuan saat diajak mendengarkan musik bersama teman"
+                },
+            )
+        }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+
+        val openIntent = Intent(context, com.serenade.app.MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            data = android.net.Uri.parse("https://serenade.app/together?room=$roomCode")
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val open = PendingIntent.getActivity(
+            context,
+            21,
+            openIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        val host = hostName.trim().ifBlank { "Teman Anda" }
+        val n = Notification.Builder(context, CHANNEL_INVITE)
+            .setSmallIcon(com.serenade.app.R.drawable.ic_launcher_monochrome)
+            .setContentTitle("Ajakan Listen Together")
+            .setContentText("$host mengajak kamu mendengarkan lagu bersama di room $roomCode!")
+            .setStyle(Notification.BigTextStyle().bigText("$host mengajak kamu mendengarkan lagu bersama di room $roomCode! Ketuk untuk langsung bergabung."))
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .build()
+
+        runCatching {
+            val notifId = BASE_INVITE_ID + (roomCode.hashCode() and 0x7FFF)
+            nm.notify(notifId, n)
+        }
+    }
 }

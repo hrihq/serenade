@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.SpotifySession
 import com.serenade.app.data.YouTubeSession
-import com.serenade.app.ui.components.DynamicIslandOverlayService
 import com.serenade.app.ui.components.SpotifyLoginDialog
 import com.serenade.app.ui.components.YouTubeLoginDialog
 import androidx.compose.ui.window.Dialog
@@ -108,9 +107,6 @@ fun SettingsScreen(
     val virtStrength by effects.virtStrength.collectAsState()
     val autoplay by effects.autoplayRadio.collectAsState()
     val smooth by effects.smoothTransition.collectAsState()
-    val nextTrackPreview by effects.nextTrackPreview.collectAsState()
-    val dynamicIslandPlayer by effects.dynamicIslandPlayer.collectAsState()
-    val systemIslandOverlay by effects.systemIslandOverlay.collectAsState()
     val autoCache by offline.autoCache.collectAsState()
     val autoMax by offline.maxAuto.collectAsState()
     val saved by offline.saved.collectAsState()
@@ -389,42 +385,6 @@ fun SettingsScreen(
                     smooth,
                     effects::setSmoothTransition,
                 )
-                Spacer(Modifier.height(14.dp))
-                SwitchRow(
-                    "Notifikasi lagu berikutnya",
-                    "Tampilkan dynamic island di atas saat lagu hampir selesai",
-                    nextTrackPreview,
-                    effects::setNextTrackPreview,
-                )
-                Spacer(Modifier.height(14.dp))
-                SwitchRow(
-                    "Dynamic Island Player",
-                    "Kapsul pemutar melayang Miuix liquid glass di dalam aplikasi",
-                    dynamicIslandPlayer,
-                    effects::setDynamicIslandPlayer,
-                )
-                Spacer(Modifier.height(14.dp))
-                SwitchRow(
-                    "Dynamic Island di Luar Aplikasi",
-                    "Kapsul pemutar melayang di atas aplikasi lain (memerlukan izin tampilan)",
-                    systemIslandOverlay,
-                ) { enable ->
-                    if (enable) {
-                        if (!android.provider.Settings.canDrawOverlays(context)) {
-                            val intent = Intent(
-                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                Uri.parse("package:${context.packageName}")
-                            )
-                            context.startActivity(intent)
-                        } else {
-                            effects.setSystemIslandOverlay(true)
-                            DynamicIslandOverlayService.start(context)
-                        }
-                    } else {
-                        effects.setSystemIslandOverlay(false)
-                        DynamicIslandOverlayService.stop(context)
-                    }
-                }
             }
         }
 

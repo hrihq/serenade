@@ -105,8 +105,6 @@ import com.serenade.app.data.Song
 import com.serenade.app.ui.VmFactory
 import com.serenade.app.ui.components.AnimatedBackdrop
 import com.serenade.app.ui.components.Artwork
-import com.serenade.app.ui.components.DynamicIslandContent
-import com.serenade.app.ui.components.DynamicIslandPlayer
 import com.serenade.app.ui.components.AppHeader
 import com.serenade.app.ui.components.PlayPauseIcon
 import com.serenade.app.ui.features.history.HistoryScreen
@@ -161,7 +159,7 @@ private sealed interface Overlay {
 
 private val BarMargin = 16.dp
 private val BarHeight = 64.dp
-private val MiniHeight = 68.dp
+private val MiniHeight = 64.dp
 private val BarPressedScale = 1.0f
 
 /**
@@ -197,21 +195,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val listenMonths by library.listenMonths.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
-
-    val nextTrackPreview by app.effects.nextTrackPreview.collectAsState()
-    val dynamicIslandEnabled by app.effects.dynamicIslandPlayer.collectAsState()
-    val nextSong = remember(queue, queueIndex, shuffle, repeat) { engine.peekNextSong() }
-    val remainingMs = durationMs - positionMs
-    val showNextTrackIsland = isPlaying && nextTrackPreview && nextSong != null && durationMs > 18_000L && remainingMs in 1_000L..15_000L && overlay !is Overlay.Player
-
-    var dismissedNextSongId by remember { mutableStateOf<String?>(null) }
-    var dismissedPlayerSongId by remember { mutableStateOf<String?>(null) }
-    val currentSongId = currentSong?.videoId
-    LaunchedEffect(currentSongId) {
-        dismissedNextSongId = null
-    }
-    val isIslandActive = showNextTrackIsland && (nextSong?.videoId != dismissedNextSongId)
-    val isFloatingPlayerIsland = dynamicIslandEnabled && currentSong != null && overlay !is Overlay.Player && !isIslandActive && (currentSong.videoId != dismissedPlayerSongId)
 
     val isPlayerOpen = overlay is Overlay.Player
     val playerPillCorner by animateDpAsState(
@@ -367,22 +350,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             Scaffold(
                 containerColor = Color.Transparent,
                 topBar = {
-                    val headerOffset by animateDpAsState(
-                        targetValue = if (isIslandActive) (-80).dp else 0.dp,
-                        animationSpec = spring(dampingRatio = 0.78f, stiffness = 260f),
-                        label = "headerOffset",
-                    )
-                    val headerAlpha by animateFloatAsState(
-                        targetValue = if (isIslandActive) 0f else 1f,
-                        animationSpec = tween(200),
-                        label = "headerAlpha",
-                    )
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .offset(y = headerOffset)
-                            .alpha(headerAlpha),
-                    ) {
+                    Box(Modifier.fillMaxWidth()) {
                         AnimatedContent(
                             targetState = miniVisible && navCollapsed,
                             transitionSpec = {
@@ -1008,76 +976,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
             )
         }
 
-        // ── Dynamic Island Player: Kapsul pemutar melayang expandable ──
-        AnimatedVisibility(
-            visible = isFloatingPlayerIsland,
-            enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
-                scaleIn(spring(0.72f, 280f), initialScale = 0.80f) +
-                fadeIn(spring(stiffness = 300f)),
-            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 300f)) { -it * 2 } +
-                scaleOut(tween(180), targetScale = 0.80f) +
-                fadeOut(tween(180)),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .zIndex(14f),
-        ) {
-            if (currentSong != null) {
-                DynamicIslandPlayer(
-                    song = currentSong,
-                    isPlaying = isPlaying,
-                    positionMs = positionMs,
-                    durationMs = durationMs,
-                    onTogglePlay = { engine.togglePlay() },
-                    onNext = { engine.next() },
-                    onPrev = { engine.previous() },
-                    onSeek = { engine.seekTo(it) },
-                    onOpenFullPlayer = { overlay = Overlay.Player },
-                    onDismiss = { dismissedPlayerSongId = currentSong.videoId },
-                )
-            }
-        }
-
-        // ── Dynamic Island: Notifikasi preview lagu berikutnya ──
-        AnimatedVisibility(
-            visible = isIslandActive,
-            enter = slideInVertically(spring(dampingRatio = 0.72f, stiffness = 280f)) { -it * 2 } +
-                scaleIn(spring(0.72f, 280f), initialScale = 0.80f) +
-                fadeIn(spring(stiffness = 300f)),
-            exit = slideOutVertically(spring(dampingRatio = 0.82f, stiffness = 300f)) { -it * 2 } +
-                scaleOut(tween(180), targetScale = 0.80f) +
-                fadeOut(tween(180)),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 8.dp)
-                .zIndex(15f),
-        ) {
-            if (nextSong != null) {
-                Box(
-                    modifier = Modifier
-                        .widthIn(max = 380.dp)
-                        .fillMaxWidth(0.92f)
-                        .shadow(
-                            elevation = 18.dp,
-                            shape = RoundedCornerShape(50),
-                            ambientColor = Color.Black.copy(alpha = 0.75f),
-                            spotColor = Color.Black.copy(alpha = 0.75f),
-                        )
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF141419).copy(alpha = 0.94f))
-                        .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(50)),
-                ) {
-                    DynamicIslandContent(
-                        song = nextSong,
-                        secondsLeft = (remainingMs / 1000).toInt().coerceAtLeast(1),
-                        onClick = { overlay = Overlay.Player },
-                        onSkip = { engine.next() },
-                        onDismiss = { dismissedNextSongId = nextSong.videoId },
-                    )
-                }
-            }
-        }
-
         // ── Popup pembaruan / changelog (animasi, sekali per versi) ──
         com.serenade.app.ui.features.update.UpdatePopup()
 
@@ -1157,6 +1055,7 @@ private fun LegacyMiniPlayer(
             .fillMaxWidth()
             .height(MiniHeight)
             .clip(RoundedCornerShape(50))
+            .border(1.dp, Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.06f))), RoundedCornerShape(50))
             .clickable(onClick = onClick),
     ) {
         Box(
@@ -1166,11 +1065,11 @@ private fun LegacyMiniPlayer(
                 .background(MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.97f)),
         )
         Row(
-            modifier = Modifier.matchParentSize().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+            modifier = Modifier.matchParentSize().padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Artwork(song.thumbnail, 42.dp, corner = 13.dp)
+            Artwork(song.thumbnail, 40.dp, corner = 12.dp)
             Crossfade(
                 targetState = song.videoId,
                 modifier = Modifier.weight(1f),
@@ -1214,18 +1113,18 @@ private fun LegacyMiniPlayer(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 20.dp, end = 20.dp, bottom = 6.dp)
+                .padding(start = 22.dp, end = 22.dp, bottom = 4.dp)
                 .fillMaxWidth()
-                .height(2.5.dp)
+                .height(2.dp)
                 .clip(RoundedCornerShape(50))
-                .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.2f)),
+                .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.18f)),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(frac.coerceIn(0f, 1f))
                     .fillMaxHeight()
                     .clip(RoundedCornerShape(50))
-                    .background(MiuixTheme.colorScheme.primary),
+                    .background(Brush.horizontalGradient(listOf(MiuixTheme.colorScheme.primary, MiuixTheme.colorScheme.primary.copy(alpha = 0.85f)))),
             )
         }
     }

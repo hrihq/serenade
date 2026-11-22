@@ -201,6 +201,13 @@ class LibraryStore(context: Context) {
         return id
     }
 
+    fun importSharedPlaylist(name: String, songs: List<Song>): String {
+        val id = java.util.UUID.randomUUID().toString()
+        _playlists.value = _playlists.value + LocalPlaylist(id, name.trim().ifBlank { "Playlist Bersama" }, songs)
+        persist()
+        return id
+    }
+
     fun renamePlaylist(id: String, name: String) {
         _playlists.value = _playlists.value.map {
             if (it.id == id) it.copy(name = name.trim().ifBlank { it.name }) else it

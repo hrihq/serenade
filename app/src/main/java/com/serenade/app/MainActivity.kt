@@ -1,7 +1,9 @@
 package com.serenade.app
 
+import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,28 +18,50 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.serenade.app.ui.components.DynamicIslandOverlayService
+import com.serenade.app.data.PlaylistShare
+import kotlinx.coroutines.launch
 import com.serenade.app.ui.features.onboarding.OnboardingScreen
 import com.serenade.app.ui.navigation.AppShell
 import com.serenade.app.ui.theme.LiquidTheme
 import com.serenade.app.ui.theme.ThemeState
 
 class MainActivity : ComponentActivity() {
-    override fun onStart() {
-        super.onStart()
-        DynamicIslandOverlayService.stop(this)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
     }
 
-    override fun onStop() {
-        super.onStop()
+    private fun handleIntent(intent: Intent?) {
+        val uri = intent?.data ?: return
         val app = application as? SerenadeApp ?: return
-        if (app.effects.systemIslandOverlay.value && app.engine.isPlaying.value) {
-            DynamicIslandOverlayService.start(this)
+        val uriStr = uri.toString()
+        val decoded = PlaylistShare.decode(uriStr)
+        if (decoded != null) {
+            val (name, songs) = decoded
+            app.library.importSharedPlaylist(name, songs)
+            Toast.makeText(this, "Playlist \"$name\" (${songs.size} lagu) berhasil diimpor!", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (uriStr.contains("/together") || uri.host == "together") {
+            val room = uri.getQueryParameter("room") ?: uri.lastPathSegment
+            if (!room.isNullOrBlank()) {
+                val cleanRoom = room.trim().uppercase()
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                    val user = app.social.togetherState.value.username.ifBlank { app.social.state.value.name }.ifBlank { "Tamu" }
+                    val ok = app.social.joinListenTogetherRoom(user, cleanRoom)
+                    if (ok) {
+                        Toast.makeText(this@MainActivity, "Bergabung ke ruang $cleanRoom", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleIntent(intent)
 
         val app = application as SerenadeApp
         val prefs = getSharedPreferences("serenade_settings", MODE_PRIVATE)
@@ -56,8 +80,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
 
-            // Onboarding lama tidak lagi menahan pengguna; app langsung siap dipakai.
-            var onboarded by rememberSaveable { mutableStateOf(true) }
+            var onboarded by rememberSaveable { mutableStateOf(prefs.getBoolean("onboarded", false)) }
 
             LiquidTheme(
                 accentColor = themeState.accent,

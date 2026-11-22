@@ -30,6 +30,14 @@ object PlaylistImport {
     ): ImportResult {
         require(input.isNotBlank()) { "Tempel link playlist atau daftar lagu dulu." }
 
+        // Cek link playlist Serenade langsung
+        val serenadeDecoded = PlaylistShare.decode(input)
+        if (serenadeDecoded != null) {
+            val (name, songs) = serenadeDecoded
+            onProgress(songs.size, songs.size)
+            return ImportResult(name, songs, songs.size)
+        }
+
         val detected = when {
             input.contains("spotify.com", true) || input.contains("spotify.link", true) || input.contains("spotify.app.link", true) -> "spotify"
             input.contains("music.youtube.com", true) || input.contains("youtube.com/playlist", true) -> "ytm"

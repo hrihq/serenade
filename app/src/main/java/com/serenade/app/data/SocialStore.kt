@@ -165,6 +165,14 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
         togetherMutable.value = ListenTogetherState(username = current.username)
     }
 
+    suspend fun inviteFriendToRoom(roomCode: String, friendCode: String): Boolean = withContext(Dispatchers.IO) {
+        if (!configured || roomCode.isBlank() || friendCode.isBlank()) return@withContext false
+        runCatching {
+            rpc("listen_room_invite", JSONObject().put("room_code", roomCode.trim().uppercase()).put("friend_code", friendCode.trim()))
+            true
+        }.getOrDefault(false)
+    }
+
     suspend fun syncListenTogether(song: Song?, positionMs: Long, playing: Boolean) = lock.withLock {
         val current = togetherMutable.value
         if (!configured || current.roomCode.isBlank()) return@withLock
@@ -350,6 +358,17 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                         friends = people(feed.optJSONArray("friends") ?: JSONArray()),
                         leaders = people(feed.optJSONArray("leaders") ?: JSONArray()),
                     )
+                }
+            }
+            val invites = runCatching { rpc("listen_room_check_invites", JSONObject()) as? JSONArray }.getOrNull()
+            if (invites != null) {
+                for (i in 0 until invites.length()) {
+                    val inv = invites.getJSONObject(i)
+                    val roomCode = inv.optString("room_code")
+                    val fromName = inv.optString("from_name")
+                    if (roomCode.isNotBlank() && roomCode != togetherMutable.value.roomCode) {
+                        SocialNotifier.notifyInviteTogether(context, fromName, roomCode)
+                    }
                 }
             }
         } catch (e: CancellationException) { throw e
