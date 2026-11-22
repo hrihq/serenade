@@ -1000,7 +1000,7 @@ private fun LiquidMiniPlayer(
         Box(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 24.dp, bottom = 6.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = 6.dp)
                 .fillMaxWidth()
                 .height(3.5.dp)
                 .clip(RoundedCornerShape(50))
