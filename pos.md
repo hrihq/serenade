@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.28 / versionCode 36** (CI run 45010799174 SUKSES). OAuth YouTube Music & Spotify, Dynamic Island expandable player, redesign Home folders & stacked cards, streak flame di Stats, NetEase FLAC di Search, Miuix liquid glass widget, custom color palette picker, dan directional slide+bounce tab transitions diimplementasikan. Desktop on hold.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.28 / versionCode 36** (CI run 45014816269 SUKSES). System overlay Dynamic Island di luar app (`SYSTEM_ALERT_WINDOW`), login YouTube Music & Spotify via WebView cookie (`SAPISID`, `sp_dc`), kartu tumpuk swipeable + dynamic expand di Home, FlowRow palet warna + animasi tema, transisi tab directional slide non-bounce, dan motion blur di navbar/island diimplementasikan. Desktop on hold.
 Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 
 ## Identitas
@@ -549,6 +549,7 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **Transisi Tab Slide Terarah Standar**: Pergantian tab navigasi di `modern` dan `legacy` AppShell diubah dari bounce elastis menjadi slide terarah murni (`FastOutSlowInEasing`) yang stabil dan presisi.
 - **Efek Motion Blur pada Navbar & Dynamic Island**: Navbar saat menyusut/mengembang dan Dynamic Island saat bergerak/masuk/digeser kini menerapkan efek motion blur dinamis (`Modifier.blur`).
 - **Optimalisasi CI Build**: Matikan `checkReleaseBuilds` dan bypass `lintVital` pada task release Gradle via `build.gradle.kts` dan `-x lint` di workflow untuk mengeliminasi freeze/hang 25+ menit pada tahap desugaring legacy di GitHub Actions runner.
+- **Validasi CI**: GitHub Actions **45014816269 SUKSES** untuk commit `6723413`: debug modern, release modern (R8), release legacy (R8), dan upload kedua artifact berhasil. APK tersimpan di `apk/v1.28/` (`app-modern-release.apk` 9.794.528 byte, `app-legacy-release.apk` 9.963.228 byte).
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 
