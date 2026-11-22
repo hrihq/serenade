@@ -73,25 +73,6 @@ fun ListenTogetherScreen(
     var localError by remember { mutableStateOf<String?>(null) }
 
     BackHandler(onBack = onClose)
-    LaunchedEffect(state.roomCode, state.trackId, state.updatedAtMs, state.playing, state.isHost) {
-        if (state.roomCode.isBlank() || state.isHost) return@LaunchedEffect
-        if (state.trackId.isBlank()) {
-            engine.setPlaying(false)
-            return@LaunchedEffect
-        }
-        val remoteSong = Song(state.trackId, state.trackTitle, state.trackArtist)
-        if (engine.currentSong?.videoId != remoteSong.videoId) {
-            engine.playSong(remoteSong)
-            for (attempt in 0 until 30) {
-                if (!engine.resolving.value) break
-                kotlinx.coroutines.delay(300)
-            }
-        }
-        val elapsed = if (state.playing) (SystemClock.elapsedRealtime() - state.receivedAtElapsedMs).coerceAtLeast(0) else 0
-        val target = (state.positionMs + elapsed).coerceAtLeast(0)
-        if (kotlin.math.abs(engine.positionMs.value - target) > 2400) engine.seekTo(target)
-        engine.setPlaying(state.playing)
-    }
 
     Column(Modifier.fillMaxSize().background(colors.background).safeDrawingPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

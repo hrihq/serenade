@@ -87,7 +87,7 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
     val end = rangeEnd.coerceIn(0, shareLines.lastIndex.coerceAtLeast(0))
     val selectedLines = if (shareLines.isEmpty()) emptyList() else shareLines.subList(minOf(start, end), maxOf(start, end) + 1)
     val options = LyricsShareOptions(format, font, background)
-    LaunchedEffect(selectedLines, options, song.title, song.artist, accent) {
+    LaunchedEffect(selectedLines, options, song, accent) {
         if (selectedLines.isEmpty()) {
             rendered = null
             return@LaunchedEffect
@@ -96,7 +96,7 @@ fun LyricsShareEditor(song: Song, lines: List<String>, accent: Int, onDismiss: (
         message = null
         try {
             delay(180)
-            val bitmap = LyricsShareImage.render(selectedLines, song.title, song.artist, accent, options)
+            val bitmap = LyricsShareImage.render(context, song, selectedLines, accent, options)
             rendered = options to bitmap
         } catch (error: CancellationException) {
             throw error

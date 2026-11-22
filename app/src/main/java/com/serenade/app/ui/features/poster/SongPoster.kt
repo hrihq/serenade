@@ -77,31 +77,31 @@ object SongPoster {
         val coverLeft = (1080f - coverSize) / 2f
         val coverTop = if (story) 230f else 110f
         val bounds = RectF(coverLeft, coverTop, coverLeft + coverSize, coverTop + coverSize)
-        paint.color = ColorUtils.setAlphaComponent(ink, if (dark) 35 else 18)
-        canvas.drawRoundRect(RectF(bounds.left - 14f, bounds.top + 14f, bounds.right + 14f, bounds.bottom + 28f), 28f, 28f, paint)
-        val artwork = style.artwork(context, song.thumbnail, 1080)
+        val radius = if (editorial) 4f else 32f
+
+        // Shadow kartu cover
+        paint.color = ColorUtils.setAlphaComponent(ink, if (dark) 42 else 22)
+        canvas.drawRoundRect(RectF(bounds.left - 10f, bounds.top + 12f, bounds.right + 10f, bounds.bottom + 26f), radius, radius, paint)
+
+        val thumbUrl = song.thumbnail.ifBlank {
+            if (song.videoId.isNotBlank() && !song.videoId.startsWith("ne:") && song.localUri.isBlank()) {
+                "https://i.ytimg.com/vi/${song.videoId}/hqdefault.jpg"
+            } else ""
+        }
+        val artwork = style.artwork(context, thumbUrl, 800)
         paint.shader = null
-        paint.color = if (dark) Color.rgb(57, 36, 62) else ColorUtils.blendARGB(start, end, 0.45f)
-        canvas.drawRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f, paint)
+        paint.color = if (dark) Color.rgb(45, 30, 52) else ColorUtils.blendARGB(start, end, 0.45f)
+        canvas.drawRoundRect(bounds, radius, radius, paint)
         if (artwork != null) {
-            val bleed = if (story) 80f else 62f
-            val blurMatrix = Matrix().apply {
-                setScale((bounds.width() + bleed * 2f) / artwork.width, (bounds.height() + bleed * 2f) / artwork.height)
-                postTranslate(bounds.left - bleed, bounds.top - bleed)
+            style.cover(canvas, artwork, bounds, radius)
+            val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.style = Paint.Style.STROKE
+                this.strokeWidth = 2f
+                this.color = ColorUtils.setAlphaComponent(if (dark) Color.WHITE else Color.BLACK, if (dark) 35 else 22)
             }
-            val blurPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                shader = BitmapShader(artwork, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(blurMatrix) }
-                alpha = if (dark) 110 else 76
-            }
-            canvas.save()
-            val clip = Path().apply { addRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f, Path.Direction.CW) }
-            canvas.clipPath(clip)
-            canvas.drawRoundRect(RectF(bounds.left - bleed, bounds.top - bleed, bounds.right + bleed, bounds.bottom + bleed), 32f, 32f, blurPaint)
-            canvas.restore()
-            style.cover(canvas, artwork, RectF(bounds.left + 58f, bounds.top + 58f, bounds.right - 58f, bounds.bottom - 58f), if (editorial) 1f else 18f)
-            paint.shader = null
-            paint.color = ColorUtils.setAlphaComponent(if (dark) Color.BLACK else ink, if (dark) 26 else 14)
-            canvas.drawRoundRect(bounds, if (editorial) 2f else 24f, if (editorial) 2f else 24f, paint)
+            canvas.drawRoundRect(bounds, radius, radius, borderPaint)
+        } else {
+            style.cover(canvas, null, bounds, radius)
         }
         val titlePaint = style.text(if (story) 72f else 55f, ink, bold = true)
         if (editorial) titlePaint.typeface = Typeface.create("serif", Typeface.BOLD)
@@ -173,7 +173,11 @@ object SongPoster {
                 clipData = ClipData.newRawUri("Poster lagu", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(send, "Bagikan poster"))
+            val chooser = Intent.createChooser(send, "Bagikan poster").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
         }
     }
 }

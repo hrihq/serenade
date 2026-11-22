@@ -477,6 +477,22 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   - `LyricsShareEditor.kt`: Dialog pratinjau diperkecil ke 270 dp (Story) / 210 dp (Kotak) dan tinggi pemilih lirik dibatasi 170 dp sehingga seluruh opsi font, format, dan latar terlihat tanpa terdorong ke luar layar.
 - VersionCode dinaikkan ke **32** (versionName tetap 1.24). `git diff --check` lolos. Tidak ada build atau test lokal; siap dibangun via GitHub Actions.
 
+## 2026-11-21 — v1.25 (versionCode 33): Notifikasi follower, kartu lirik Spotify-style, poster cover art, dan fix Listen Together
+
+- **Notifikasi Follower Baru**:
+  - Dibuat helper `SocialNotifier.kt` dengan notification channel `social_follows` ("Pengikut Baru") dan intent menuju MainActivity.
+  - Ditambahkan migrasi `backend/migrations/004_follower_notifications.sql` yang memperluas `social_feed` dengan array `followers`.
+  - Di `SocialStore.kt`, background heartbeat/sync otomatis membandingkan daftar pengikut dengan `known_followers` di SharedPreferences dan memunculkan notifikasi status bar jika ada akun baru yang mem-follow profil.
+- **Fix Share Lirik & Desain Spotify-Style**:
+  - Di `recap_file_paths.xml`, ditambahkan `<cache-path name="lyrics_share" path="lyrics-share/" />` dan `<cache-path name="cache" path="." />` untuk mengatasi crash `IllegalArgumentException` pada FileProvider saat klik tombol Bagikan.
+  - Desain kartu lirik di `LyricsShareImage.kt` diperbarui menyerupai kartu Spotify: album cover art di kiri atas, judul lagu bold & artis di samping kanan cover, lirik rata kiri besar dan jelas, serta watermark "♫ Serenade" di kiri bawah.
+- **Penyempurnaan Music Poster**:
+  - Di `SongPoster.kt`, ditambahkan fallback YouTube thumbnail jika `song.thumbnail` kosong, dan cover art memenuhi card dengan bayangan lembut serta border tanpa pemotongan bingkai ganda.
+- **Fix Sinkronisasi Listen Together**:
+  - Di `SocialStore.kt`, host identity tidak lagi hilang akibat decoding JWT unpadded base64; flag `NO_PADDING` ditambahkan dan status host dipertahankan.
+  - Sinkronisasi anggota room ditangani terpusat di `SocialStore` dengan kompensasi latensi jaringan dan pemeriksaan status resolving, mencegah bentrokan dengan `LaunchedEffect` di UI.
+- VersionCode dinaikkan ke **33**, versionName **1.25**.
+
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 
 - Untuk iterasi berikutnya, pertimbangkan fitur **Lanjutkan Mendengarkan**: tampilkan lagu terakhir dan posisi pemutaran agar pengguna bisa melanjutkan sesi sebelumnya.

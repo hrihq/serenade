@@ -43,7 +43,7 @@ data class SocialState(
 )
 
 /** Anonymous device account; no service-role credential is ever shipped in the APK. */
-class SocialStore(context: Context, private val engine: PlaybackEngine) {
+class SocialStore(private val context: Context, private val engine: PlaybackEngine) {
     private val prefs = context.getSharedPreferences("serenade_social", Context.MODE_PRIVATE)
     val configured = BuildConfig.SOCIAL_URL.startsWith("https://") && BuildConfig.SOCIAL_KEY.isNotBlank()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -178,7 +178,7 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                 val item = membersJson.getJSONObject(index)
                 ListenTogetherMember(item.optString("id"), item.optString("name"), item.optBoolean("host"))
             }
-            val isHostUser = hostId.isNotBlank() && hostId == accessUserId()
+            val isHostUser = current.isHost || (hostId.isNotBlank() && hostId == accessUserId())
             togetherMutable.value = current.copy(
                 hostId = hostId,
                 isHost = isHostUser,
@@ -200,15 +200,22 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
                 val rPlaying = result.optBoolean("playing")
                 val rPos = result.optLong("position_ms").coerceAtLeast(0)
                 if (tid.isNotBlank()) {
+                    val remoteSong = Song(tid, ttitle, tartist)
                     if (engine.currentSong?.videoId != tid) {
-                        engine.playSong(Song(tid, ttitle, tartist))
+                        engine.playSong(remoteSong)
                     }
-                    if (engine.isPlaying.value != rPlaying) {
-                        engine.setPlaying(rPlaying)
+                    if (!engine.resolving.value) {
+                        val elapsed = if (rPlaying) (SystemClock.elapsedRealtime() - togetherMutable.value.receivedAtElapsedMs).coerceAtLeast(0) else 0L
+                        val targetPos = rPos + elapsed
+                        if (kotlin.math.abs(engine.positionMs.value - targetPos) > 3000) {
+                            engine.seekTo(targetPos)
+                        }
+                        if (engine.isPlaying.value != rPlaying) {
+                            engine.setPlaying(rPlaying)
+                        }
                     }
-                    if (kotlin.math.abs(engine.positionMs.value - rPos) > 3000) {
-                        engine.seekTo(rPos)
-                    }
+                } else if (engine.isPlaying.value) {
+                    engine.setPlaying(false)
                 }
             }
         } catch (e: CancellationException) {
@@ -222,7 +229,8 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
         prefs.getString("user_id", "")?.takeIf(String::isNotBlank)?.let { return it }
         val payload = access.split('.').getOrNull(1) ?: return ""
         return runCatching {
-            JSONObject(String(Base64.decode(payload, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)).optString("sub")
+            val flags = Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+            JSONObject(String(Base64.decode(payload, flags), Charsets.UTF_8)).optString("sub")
         }.getOrDefault("")
     }
 
@@ -307,12 +315,43 @@ class SocialStore(context: Context, private val engine: PlaybackEngine) {
             elapsedListening = (elapsedListening - credited).coerceAtLeast(0)
             mutable.value = mutable.value.copy(code = result.getString("code"), error = null)
             publishedPlaying = engine.isPlaying.value
-            if (screenOpen) {
-                val feed = rpc("social_feed", JSONObject()) as JSONObject
-                mutable.value = mutable.value.copy(friends = people(feed.getJSONArray("friends")), leaders = people(feed.getJSONArray("leaders")))
+            val feed = runCatching { rpc("social_feed", JSONObject()) as? JSONObject }.getOrNull()
+            if (feed != null) {
+                checkFollowers(feed.optJSONArray("followers"))
+                if (screenOpen) {
+                    mutable.value = mutable.value.copy(
+                        friends = people(feed.optJSONArray("friends") ?: JSONArray()),
+                        leaders = people(feed.optJSONArray("leaders") ?: JSONArray()),
+                    )
+                }
             }
         } catch (e: CancellationException) { throw e
         } catch (e: Exception) { mutable.value = mutable.value.copy(error = e.message) }
+    }
+
+    private fun checkFollowers(followersArray: JSONArray?) {
+        if (followersArray == null) return
+        val currentCodes = mutableSetOf<String>()
+        val currentFollowers = mutableListOf<Pair<String, String>>()
+        for (i in 0 until followersArray.length()) {
+            val item = followersArray.optJSONObject(i) ?: continue
+            val code = item.optString("code")
+            val name = item.optString("name")
+            if (code.isNotBlank()) {
+                currentCodes.add(code)
+                currentFollowers.add(code to name)
+            }
+        }
+        val hasInitialized = prefs.contains("known_followers")
+        val knownCodes = prefs.getStringSet("known_followers", emptySet()).orEmpty()
+        if (hasInitialized) {
+            for ((code, name) in currentFollowers) {
+                if (code !in knownCodes) {
+                    SocialNotifier.notifyNewFollower(context, name)
+                }
+            }
+        }
+        prefs.edit().putStringSet("known_followers", currentCodes).apply()
     }
 
     private fun people(array: JSONArray): List<SocialPerson> = (0 until array.length()).map { i ->
