@@ -66,16 +66,7 @@ fun TrackNotificationCapsule(
     onSkip: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    background: @Composable () -> Unit = {
-        val colors = MiuixTheme.colorScheme
-        Box(
-            Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(50))
-                .background(colors.surfaceContainerHighest.copy(alpha = 0.94f))
-                .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(50)),
-        )
-    },
+    containerModifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -88,6 +79,11 @@ fun TrackNotificationCapsule(
     val waveA by infiniteTransition.animateFloat(0.35f, 1f, infiniteRepeatable(tween(400), RepeatMode.Reverse), label = "cA")
     val waveB by infiniteTransition.animateFloat(0.85f, 0.25f, infiniteRepeatable(tween(520), RepeatMode.Reverse), label = "cB")
 
+    val defaultBg = Modifier
+        .background(colors.surfaceContainerHighest.copy(alpha = 0.94f))
+        .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(50))
+    val effectiveBg = if (containerModifier != Modifier) containerModifier else defaultBg
+
     Box(
         modifier = modifier
             .widthIn(max = 380.dp)
@@ -95,6 +91,7 @@ fun TrackNotificationCapsule(
             .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
             .alpha((1f - (abs(dragX) / 260f) - (abs(dragY) / 100f)).coerceIn(0f, 1f))
             .clip(RoundedCornerShape(50))
+            .then(effectiveBg)
             .clickable(onClick = onClick)
             .pointerInput(song.videoId + isUpcoming) {
                 detectDragGestures(
@@ -158,7 +155,6 @@ fun TrackNotificationCapsule(
                 )
             },
     ) {
-        background()
         Row(
             modifier = Modifier
                 .fillMaxWidth()

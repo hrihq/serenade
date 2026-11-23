@@ -1046,29 +1046,23 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 .padding(top = 8.dp)
                 .zIndex(15f),
         ) {
-            val glassBg: @Composable () -> Unit = {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .clip(RoundedCornerShape(50))
-                        .liquidGlass(
-                            backdrop = backdrop,
-                            shape = RoundedCornerShape(50),
-                            refractionHeight = 14.dp,
-                            refractionAmount = 20.dp,
-                        )
-                        .border(
-                            1.dp,
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.28f),
-                                    Color.White.copy(alpha = 0.08f),
-                                ),
-                            ),
-                            RoundedCornerShape(50),
-                        ),
+            val glassModifier = Modifier
+                .liquidGlass(
+                    backdrop = backdrop,
+                    shape = RoundedCornerShape(50),
+                    refractionHeight = 14.dp,
+                    refractionAmount = 20.dp,
                 )
-            }
+                .border(
+                    1.dp,
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.28f),
+                            Color.White.copy(alpha = 0.08f),
+                        ),
+                    ),
+                    RoundedCornerShape(50),
+                )
             if (showUpcomingNotif && nextSong != null) {
                 TrackNotificationCapsule(
                     song = nextSong,
@@ -1077,7 +1071,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                     onClick = { overlay = Overlay.Player },
                     onSkip = { engine.next() },
                     onDismiss = { dismissedNextSongId = nextSong.videoId },
-                    background = glassBg,
+                    containerModifier = glassModifier,
                 )
             } else if (currentSong != null) {
                 TrackNotificationCapsule(
@@ -1088,7 +1082,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         dismissedChangeSongId = currentSong.videoId
                         showTrackChangeNotif = false
                     },
-                    background = glassBg,
+                    containerModifier = glassModifier,
                 )
             }
         }
