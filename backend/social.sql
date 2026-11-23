@@ -45,28 +45,63 @@ begin
     raise exception using message = 'SOCIAL_NAME_INVALID', errcode = 'P0001';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(auth.uid()::text, 0));
-  if not sharing and exists(select 1 from social_private.profiles where id=auth.uid() and name=trim(display_name)) then
+
+  if not sharing and exists(select 1 from social_private.profiles where id=auth.uid()) then
     update social_private.profiles set sharing=false, track_id='', track_title='', track_artist='', seen=null where id=auth.uid();
     return '{}'::jsonb;
   end if;
 
+  -- 1. Upsert profile for current user FIRST so foreign keys (listening_owner_fkey, follows) succeed
+  insert into social_private.profiles(id, name, sharing, seen)
+  values(auth.uid(), trim(display_name), sharing, now())
+  on conflict(id) do update set
+    name = excluded.name,
+    sharing = excluded.sharing,
+    seen = now();
+
+  -- 2. Locate any old orphaned profile holding this name
   select id into v_old_id from social_private.profiles
   where id <> auth.uid() and lower(trim(name)) = normalized;
 
-  if v_old_id is not null then
-    update social_private.listening set owner = auth.uid() where owner = v_old_id;
-    update social_private.follows set owner = auth.uid() where owner = v_old_id;
-    update social_private.follows set friend = auth.uid() where friend = v_old_id;
+  if v_old_id is null then
+    select owner into v_old_id from social_private.name_claims
+    where name_key = normalized and owner <> auth.uid();
+  end if;
+
+  -- 3. If an old account held this name, merge data safely to auth.uid()
+  if v_old_id is not null and v_old_id <> auth.uid() then
+    -- Merge listening history
+    insert into social_private.listening(owner, week, ms)
+    select auth.uid(), week, ms from social_private.listening where owner = v_old_id
+    on conflict (owner, week) do update set ms = social_private.listening.ms + excluded.ms;
+    delete from social_private.listening where owner = v_old_id;
+
+    -- Merge follows (following)
+    insert into social_private.follows(owner, friend)
+    select auth.uid(), friend from social_private.follows
+    where owner = v_old_id and friend <> auth.uid()
+    on conflict do nothing;
+    delete from social_private.follows where owner = v_old_id;
+
+    -- Merge follows (followers)
+    insert into social_private.follows(owner, friend)
+    select owner, auth.uid() from social_private.follows
+    where friend = v_old_id and owner <> auth.uid()
+    on conflict do nothing;
+    delete from social_private.follows where friend = v_old_id;
+
+    -- Delete old claims and profile
     delete from social_private.name_claims where owner = v_old_id;
     delete from social_private.profiles where id = v_old_id;
   end if;
 
-  insert into social_private.name_claims as claims(name_key, owner) values(normalized, auth.uid())
-    on conflict(name_key) do update set owner=excluded.owner;
-  insert into social_private.profiles(id,name,sharing) values(auth.uid(),trim(display_name),sharing)
-  on conflict(id) do update set name=excluded.name, sharing=excluded.sharing,
-    track_id='',track_title='',track_artist='',seen=null;
-  delete from social_private.name_claims where owner=auth.uid() and name_key<>normalized;
+  -- 4. Upsert claim for current user
+  insert into social_private.name_claims as claims(name_key, owner)
+  values(normalized, auth.uid())
+  on conflict(name_key) do update set owner = auth.uid();
+
+  delete from social_private.name_claims where owner = auth.uid() and name_key <> normalized;
+
   return '{}'::jsonb;
 end $$;
 

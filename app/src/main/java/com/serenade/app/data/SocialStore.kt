@@ -355,12 +355,10 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
             val feed = runCatching { rpc("social_feed", JSONObject()) as? JSONObject }.getOrNull()
             if (feed != null) {
                 checkFollowers(feed.optJSONArray("followers"))
-                if (screenOpen) {
-                    mutable.value = mutable.value.copy(
-                        friends = people(feed.optJSONArray("friends") ?: JSONArray()),
-                        leaders = people(feed.optJSONArray("leaders") ?: JSONArray()),
-                    )
-                }
+                mutable.value = mutable.value.copy(
+                    friends = people(feed.optJSONArray("friends") ?: JSONArray()),
+                    leaders = people(feed.optJSONArray("leaders") ?: JSONArray()),
+                )
             }
             val invites = runCatching { rpc("listen_room_check_invites", JSONObject()) as? JSONArray }.getOrNull()
             if (invites != null) {
@@ -442,7 +440,7 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
             request("/rest/v1/rpc/$name", body, access)
         } catch (e: Exception) {
             val msg = e.message.orEmpty()
-            if (msg.contains("401") || msg.contains("409")) {
+            if (msg.contains("401")) {
                 val newSession = authenticate(forceSignup = true)
                 access = newSession.getString("access_token")
                 expiresAt = System.currentTimeMillis() + newSession.getLong("expires_in") * 1000
@@ -495,7 +493,9 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                     "Pencarian nama belum aktif di server. Jalankan backend/migrations/001_social_find_profiles.sql di Supabase SQL Editor."
                 status == 404 -> "Endpoint layanan tidak ditemukan (HTTP 404). Periksa URL Supabase yang dipakai build aplikasi."
                 status == 401 -> "Sesi kedaluwarsa (HTTP 401). Memperbarui sesi…"
-                status == 409 -> "Benturan sesi (HTTP 409). Memperbarui sesi otomatis…"
+                status == 409 && serverMessage.contains("name_claims", ignoreCase = true) ->
+                    "Nama sudah digunakan. Silakan pilih nama lain."
+                status == 409 -> "Gagal memproses data server (HTTP 409). Pastikan migrasi SQL 007 telah diterapkan di Supabase."
                 status == 429 -> "Terlalu banyak permintaan. Coba lagi nanti."
                 else -> "Aktivitas belum tersinkron (HTTP $status). Periksa koneksi dan pengaturan layanan."
             })
