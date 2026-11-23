@@ -345,7 +345,9 @@ class SocialStore(private val context: Context, private val engine: PlaybackEngi
                     }
                 }
             }
-            if (result == null) throw IllegalStateException("Aktivitas belum tersinkron. Buka profil dan simpan ulang nama.")
+            if (result == null) {
+                result = rpc("social_heartbeat", payload) as JSONObject
+            }
             val finalResult = result!!
             elapsedListening = (elapsedListening - credited).coerceAtLeast(0)
             mutable.value = mutable.value.copy(code = finalResult.getString("code"), error = null)

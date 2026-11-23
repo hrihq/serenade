@@ -1,6 +1,5 @@
 package com.serenade.app.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -40,9 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,9 +53,9 @@ import kotlin.math.roundToInt
 
 /**
  * Kapsul notifikasi dinamis melayang di atas:
- * 1. Saat ganti lagu / lagu baru mulai diputar (NowPlaying)
- * 2. Saat lagu mendekati akhir untuk preview lagu berikutnya (Upcoming)
- * Mendukung swipe up atau swipe horizontal untuk dismiss interaktif.
+ * - Menggunakan liquid glass (Miuix refraction) di flavor modern, solid di legacy.
+ * - Tampil saat ganti lagu (NowPlaying) dan preview lagu berikutnya (Upcoming).
+ * - Swipe-to-dismiss interaktif (geser ke atas atau ke samping).
  */
 @Composable
 fun TrackNotificationCapsule(
@@ -70,6 +66,16 @@ fun TrackNotificationCapsule(
     onSkip: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    background: @Composable () -> Unit = {
+        val colors = MiuixTheme.colorScheme
+        Box(
+            Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(50))
+                .background(colors.surfaceContainerHighest.copy(alpha = 0.94f))
+                .border(1.dp, colors.onSurface.copy(alpha = 0.12f), RoundedCornerShape(50)),
+        )
+    },
 ) {
     val colors = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -88,19 +94,7 @@ fun TrackNotificationCapsule(
             .fillMaxWidth(0.92f)
             .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
             .alpha((1f - (abs(dragX) / 260f) - (abs(dragY) / 100f)).coerceIn(0f, 1f))
-            .shadow(
-                elevation = 16.dp,
-                shape = RoundedCornerShape(50),
-                ambientColor = Color.Black.copy(alpha = 0.70f),
-                spotColor = Color.Black.copy(alpha = 0.70f),
-            )
             .clip(RoundedCornerShape(50))
-            .background(Color(0xFF141419).copy(alpha = 0.94f))
-            .border(
-                1.dp,
-                Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.White.copy(alpha = 0.08f))),
-                RoundedCornerShape(50),
-            )
             .clickable(onClick = onClick)
             .pointerInput(song.videoId + isUpcoming) {
                 detectDragGestures(
@@ -164,14 +158,15 @@ fun TrackNotificationCapsule(
                 )
             },
     ) {
+        background()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(58.dp)
+                .height(56.dp)
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(url = song.thumbnail, size = 40.dp, corner = 12.dp)
+            Artwork(url = song.thumbnail, size = 38.dp, corner = 12.dp)
             Spacer(Modifier.width(10.dp))
             Column(
                 modifier = Modifier.weight(1f),
@@ -201,14 +196,14 @@ fun TrackNotificationCapsule(
                     text = song.title,
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
+                    color = colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = song.artist,
                     fontSize = 11.sp,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = colors.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -221,7 +216,7 @@ fun TrackNotificationCapsule(
                     Icon(
                         Icons.Rounded.SkipNext,
                         contentDescription = "Lewati sekarang",
-                        tint = Color.White,
+                        tint = colors.onSurface,
                         modifier = Modifier.size(22.dp),
                     )
                 }

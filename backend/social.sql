@@ -36,7 +36,9 @@ on conflict (name_key) do nothing;
 
 create or replace function public.social_profile(display_name text, sharing boolean)
 returns jsonb language plpgsql security definer set search_path = '' as $$
-declare normalized text := lower(trim(display_name)); claimed uuid;
+declare
+  normalized text := lower(trim(display_name));
+  v_old_id uuid;
 begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   if display_name is null or char_length(trim(display_name)) not between 2 and 32 then
@@ -47,15 +49,20 @@ begin
     update social_private.profiles set sharing=false, track_id='', track_title='', track_artist='', seen=null where id=auth.uid();
     return '{}'::jsonb;
   end if;
+
+  select id into v_old_id from social_private.profiles
+  where id <> auth.uid() and lower(trim(name)) = normalized;
+
+  if v_old_id is not null then
+    update social_private.listening set owner = auth.uid() where owner = v_old_id;
+    update social_private.follows set owner = auth.uid() where owner = v_old_id;
+    update social_private.follows set friend = auth.uid() where friend = v_old_id;
+    delete from social_private.name_claims where owner = v_old_id;
+    delete from social_private.profiles where id = v_old_id;
+  end if;
+
   insert into social_private.name_claims as claims(name_key, owner) values(normalized, auth.uid())
-    on conflict(name_key) do update set owner=excluded.owner where claims.owner=excluded.owner
-    returning owner into claimed;
-  if claimed is null then
-    raise exception using message = 'SOCIAL_NAME_TAKEN', errcode = 'P0001';
-  end if;
-  if exists(select 1 from social_private.profiles where id<>auth.uid() and lower(trim(name))=normalized) then
-    raise exception using message = 'SOCIAL_NAME_TAKEN', errcode = 'P0001';
-  end if;
+    on conflict(name_key) do update set owner=excluded.owner;
   insert into social_private.profiles(id,name,sharing) values(auth.uid(),trim(display_name),sharing)
   on conflict(id) do update set name=excluded.name, sharing=excluded.sharing,
     track_id='',track_title='',track_artist='',seen=null;
@@ -135,11 +142,13 @@ begin
     where f.owner=auth.uid() order by p.name limit 100
   ) t;
   select coalesce(jsonb_agg(row_to_json(t)),'[]'::jsonb) into leaders from (
-    select p.code,p.name,(sum(l.ms)::bigint/1000) as seconds from social_private.listening l
-    join social_private.profiles p on p.id=l.owner where p.sharing
-      and l.ms>0
-    group by p.id,p.code,p.name
-    order by sum(l.ms) desc,p.code limit 50
+    select p.code, p.name, coalesce((sum(l.ms)::bigint / 1000), 0) as seconds
+    from social_private.profiles p
+    left join social_private.listening l on p.id = l.owner
+    where p.sharing
+    group by p.id, p.code, p.name
+    order by coalesce(sum(l.ms), 0) desc, p.name
+    limit 500
   ) t;
   return jsonb_build_object('friends',friends,'leaders',leaders);
 end $$;

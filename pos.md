@@ -556,7 +556,10 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   - Fitur Invite Teman Listen Together & Fallback Handshake: dialog ajak teman di dalam room, backend RPC `listen_room_invite`, serta fallback instan share sheet per-teman jika backend RPC belum diaplikasikan di Supabase, ditambah deep link `serenade://together?room=...`.
   - Kembalikan Mini Player ke Tinggi Semula & Bentuk Dinamis: `MiniHeight` dikembalikan ke 64dp, artwork 40dp (corner 12dp), progress bar ramping 2dp dengan padding horizontal 22dp dan bottom 4dp, berhias border gradasi halus `Brush.horizontalGradient` pada kapsul `RoundedCornerShape(50)`.
   - Halaman Awal Install Dinamis: `OnboardingScreen` diperbarui dengan visualizer audio mikro beranimasi live, ring ripple gelombang berdenyut berulang, kartu fitur interaktif, dan CTA "Mulai Mendengarkan".
-- **Validasi CI Sebelumnya**: GitHub Actions **45025519786 SUKSES** untuk commit `b9027e4`.
+  - Notifikasi Kapsul Liquid Glass v1.27: `TrackNotificationCapsule` menerima slot latar custom; di flavor modern dipasangi `liquidGlass(backdrop, shape = RoundedCornerShape(50), refractionHeight = 14.dp, refractionAmount = 20.dp)` dengan border gradasi putih halus, sementara flavor legacy tetap memakai solid surface.
+  - Perbaikan Nama Tersinkron & Nama Terpakai: Migrasi `backend/migrations/007_fix_name_claims_and_all_leaders.sql` dan `backend/social.sql` memindahkan kepemilikan riwayat/relasi akun lama jika nama yang sama disimpan ulang (mencegah `SOCIAL_NAME_TAKEN` saat simpan ulang profil setelah re-auth/reinstall). Di `SocialStore.kt`, exception palsu dieliminasi.
+  - Tampilkan Seluruh Pengguna di Leaderboard: Query `social_feed()` menggunakan `LEFT JOIN` pada tabel listening sehingga semua pengguna berstatus sharing (termasuk yang 0 detik) muncul di leaderboard hingga 500 pengguna. Tombol "Lihat semua" di `SocialScreen.kt` menampilkan seluruh anggota tanpa limitasi 47.
+- **Validasi CI Sebelumnya**: GitHub Actions **45063221084 SUKSES** untuk commit `ca41ead`.
 
 ## Rekomendasi ide berikutnya (belum dikerjakan)
 

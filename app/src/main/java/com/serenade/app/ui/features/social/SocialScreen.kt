@@ -278,7 +278,7 @@ private fun Leaderboard(leaders: List<SocialPerson>) {
                     Text("Top pendengar", style = MaterialTheme.typography.titleLarge, color = MiuixTheme.colorScheme.onSurface)
                     Text("Total waktu mendengarkan · tanpa reset", fontSize = 12.sp, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
-                if (leaders.size > 10) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Ringkas" else "Lihat semua") }
+                if (leaders.size > 10) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "Ringkas" else "Lihat semua (${leaders.size})") }
             }
             if (leaders.isEmpty()) {
                 Text("Belum ada pendengar di ranking.", color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -307,7 +307,8 @@ private fun Leaderboard(leaders: List<SocialPerson>) {
                         }
                     }
                 }
-                leaders.drop(3).take(if (showAll) 47 else 7).forEachIndexed { offset, person ->
+                val remainingLeaders = leaders.drop(3).let { if (showAll) it else it.take(7) }
+                remainingLeaders.forEachIndexed { offset, person ->
                     val rank = offset + 4
                     val maxSeconds = leaders.first().seconds.coerceAtLeast(1)
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
