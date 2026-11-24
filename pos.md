@@ -571,7 +571,7 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
     9. **Mode Hemat Kuota (Data Saver)**: Memilih aliran audio bitrate hemat secara otomatis. Saklar toggle di Pengaturan.
     10. **Lompat Hening (Skip Silence)**: Memotong jeda kosong hening di awal dan akhir lagu menggunakan fitur native ExoPlayer `skipSilenceEnabled`. Saklar toggle di Pengaturan.
     11. **Salin Lirik Tekan Lama**: Tekan lama baris lirik apa saja (sinkron maupun teks biasa) untuk menyalin teks ke clipboard disertai haptic feedback.
-- **Validasi CI Sebelumnya**: GitHub Actions **45142539319 SUKSES** untuk commit `4d5a16f`.
+- **Validasi CI**: GitHub Actions **45494633629 SUKSES** untuk commit `22396fe` (APK modern & legacy siap).
 
 ## Status Rilis
-- Rilis OTA v1.28 untuk mobile menunggu verifikasi CI dan instruksi pengguna.
+- Rilis OTA v1.28 untuk mobile terverifikasi CI, menunggu instruksi rilis/unggah dari pengguna.
