@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
@@ -157,7 +158,7 @@ fun LocalPlaylistScreen(
                     DropdownMenuItem(
                         text = { Text(if (isPinned) "Lepas sematan dari Beranda" else "Sematkan ke Beranda", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
                         leadingIcon = {
-                            Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
+                            Icon(Icons.Rounded.Bookmark, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
                         },
                         onClick = { menuOpen = false; onTogglePin() },
                     )

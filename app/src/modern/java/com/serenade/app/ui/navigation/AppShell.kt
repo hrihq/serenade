@@ -210,7 +210,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
 
     androidx.compose.runtime.DisposableEffect(shakeToShuffle) {
         if (!shakeToShuffle) return@DisposableEffect onDispose {}
-        val sensorManager = context.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        val sensorManager = app.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager
         val sensor = sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
         var lastShakeTime = 0L
         val listener = object : android.hardware.SensorEventListener {

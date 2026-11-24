@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -784,7 +785,7 @@ fun PlayerScreen(
                                             Modifier
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(MiuixTheme.colorScheme.surfaceContainer)
-                                                .pressClickable { lyricOffsetMs -= 500L }
+                                                .pressClickable(onClick = { lyricOffsetMs -= 500L })
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             Text("-0.5s", fontSize = 11.sp, color = onSurface, fontWeight = FontWeight.Medium)
@@ -793,7 +794,7 @@ fun PlayerScreen(
                                             Modifier
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(if (lyricOffsetMs != 0L) primary.copy(alpha = 0.15f) else Color.Transparent)
-                                                .pressClickable { lyricOffsetMs = 0L }
+                                                .pressClickable(onClick = { lyricOffsetMs = 0L })
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             val offSec = lyricOffsetMs / 1000.0
@@ -804,7 +805,7 @@ fun PlayerScreen(
                                             Modifier
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(MiuixTheme.colorScheme.surfaceContainer)
-                                                .pressClickable { lyricOffsetMs += 500L }
+                                                .pressClickable(onClick = { lyricOffsetMs += 500L })
                                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             Text("+0.5s", fontSize = 11.sp, color = onSurface, fontWeight = FontWeight.Medium)

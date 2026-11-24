@@ -23,6 +23,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -411,7 +412,7 @@ class PlaybackEngine(
         }
         _sleepTimerSec.value = minutes * 60
         sleepTimerJob = scope.launch {
-            while (kotlinx.coroutines.isActive && (_sleepTimerSec.value ?: 0) > 0) {
+            while (isActive && (_sleepTimerSec.value ?: 0) > 0) {
                 delay(1000)
                 val left = (_sleepTimerSec.value ?: 0) - 1
                 _sleepTimerSec.value = left
@@ -419,7 +420,7 @@ class PlaybackEngine(
                     player.volume = (left / 15f).coerceIn(0f, 1f)
                 }
             }
-            if (kotlinx.coroutines.isActive) {
+            if (isActive) {
                 player.pause()
                 player.volume = 1f
                 _sleepTimerSec.value = null

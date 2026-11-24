@@ -519,7 +519,7 @@ private fun PinnedPlaylistsShelf(
     playlists: List<LocalPlaylist>,
     onOpen: (LocalPlaylist) -> Unit,
 ) {
-    Column(Modifier.animateItem().padding(bottom = 6.dp)) {
+    Column(Modifier.padding(bottom = 6.dp)) {
         SectionTitle("Playlist Tersemat")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
@@ -529,7 +529,7 @@ private fun PinnedPlaylistsShelf(
                 Column(
                     modifier = Modifier
                         .width(130.dp)
-                        .pressClickable { onOpen(pl) },
+                        .pressClickable(onClick = { onOpen(pl) }),
                 ) {
                     val cover = pl.coverPath.ifBlank { pl.songs.firstOrNull()?.thumbnail.orEmpty() }
                     Artwork(cover, 130.dp, corner = 18.dp, height = 130.dp)
