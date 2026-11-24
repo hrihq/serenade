@@ -46,11 +46,34 @@ class AudioEffects(context: Context) {
     private val _trackChangeNotification = MutableStateFlow(prefs.getBoolean("track_change_notification", true))
     val trackChangeNotification: StateFlow<Boolean> = _trackChangeNotification
 
+    /** Lewati hening / potong keheningan otomatis bawaan ExoPlayer. */
+    private val _skipSilence = MutableStateFlow(prefs.getBoolean("skip_silence", false))
+    val skipSilence: StateFlow<Boolean> = _skipSilence
+
+    /** Ketuk 2x cover art untuk seek -10s / +10s. */
+    private val _doubleTapSeek = MutableStateFlow(prefs.getBoolean("double_tap_seek", true))
+    val doubleTapSeek: StateFlow<Boolean> = _doubleTapSeek
+
+    /** Goyang HP untuk putar lagu acak. */
+    private val _shakeToShuffle = MutableStateFlow(prefs.getBoolean("shake_to_shuffle", false))
+    val shakeToShuffle: StateFlow<Boolean> = _shakeToShuffle
+
+    /** Mode hemat kuota (ambil bitrate hemat di jaringan seluler). */
+    private val _dataSaver = MutableStateFlow(prefs.getBoolean("data_saver", false))
+    val dataSaver: StateFlow<Boolean> = _dataSaver
+
+    /** Smart pre-cache: otomatis download 1 lagu berikutnya di antrean. */
+    private val _smartPreCache = MutableStateFlow(prefs.getBoolean("smart_pre_cache", true))
+    val smartPreCache: StateFlow<Boolean> = _smartPreCache
+
+    private var exoPlayerRef: ExoPlayer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
     private var boundSessionId = -1
 
     fun attach(player: ExoPlayer) {
+        exoPlayerRef = player
+        player.skipSilenceEnabled = _skipSilence.value
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 bind(audioSessionId)
@@ -144,6 +167,32 @@ class AudioEffects(context: Context) {
     fun setTrackChangeNotification(on: Boolean) {
         _trackChangeNotification.value = on
         prefs.edit().putBoolean("track_change_notification", on).apply()
+    }
+
+    fun setSkipSilence(on: Boolean) {
+        _skipSilence.value = on
+        prefs.edit().putBoolean("skip_silence", on).apply()
+        exoPlayerRef?.skipSilenceEnabled = on
+    }
+
+    fun setDoubleTapSeek(on: Boolean) {
+        _doubleTapSeek.value = on
+        prefs.edit().putBoolean("double_tap_seek", on).apply()
+    }
+
+    fun setShakeToShuffle(on: Boolean) {
+        _shakeToShuffle.value = on
+        prefs.edit().putBoolean("shake_to_shuffle", on).apply()
+    }
+
+    fun setDataSaver(on: Boolean) {
+        _dataSaver.value = on
+        prefs.edit().putBoolean("data_saver", on).apply()
+    }
+
+    fun setSmartPreCache(on: Boolean) {
+        _smartPreCache.value = on
+        prefs.edit().putBoolean("smart_pre_cache", on).apply()
     }
 
     private fun release() {

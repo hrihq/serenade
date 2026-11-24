@@ -23,6 +23,14 @@ class LibraryStore(context: Context) {
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
     val playlists: StateFlow<List<LocalPlaylist>> = _playlists
 
+    data class LastSession(val song: Song, val positionMs: Long)
+
+    private val _pinnedPlaylists = MutableStateFlow<Set<String>>(emptySet())
+    val pinnedPlaylists: StateFlow<Set<String>> = _pinnedPlaylists
+
+    private val _lastSession = MutableStateFlow<LastSession?>(null)
+    val lastSession: StateFlow<LastSession?> = _lastSession
+
     // Log pemutaran (timestamped) — untuk rekomendasi personal & recap.
     private val logFile = File(context.filesDir, "play_log.json")
     private val _events = MutableStateFlow<List<PlayEvent>>(emptyList())
@@ -61,6 +69,32 @@ class LibraryStore(context: Context) {
                         list.add(LocalPlaylist(id, p.optString("name"), p.optJSONArray("songs").toSongs(), p.optString("coverPath")))
                     }
                     _playlists.value = list
+                }
+                val pinnedArr = obj.optJSONArray("pinned")
+                if (pinnedArr != null) {
+                    val pSet = mutableSetOf<String>()
+                    for (i in 0 until pinnedArr.length()) {
+                        pinnedArr.optString(i).takeIf { it.isNotBlank() }?.let(pSet::add)
+                    }
+                    _pinnedPlaylists.value = pSet
+                }
+                val lastObj = obj.optJSONObject("last_session")
+                if (lastObj != null) {
+                    val songObj = lastObj.optJSONObject("song")
+                    if (songObj != null) {
+                        val s = Song(
+                            videoId = songObj.optString("videoId"),
+                            title = songObj.optString("title"),
+                            artist = songObj.optString("artist"),
+                            album = songObj.optString("album"),
+                            durationSec = songObj.optInt("durationSec"),
+                            thumbnail = songObj.optString("thumbnail"),
+                            localUri = songObj.optString("localUri"),
+                        )
+                        if (s.videoId.isNotBlank()) {
+                            _lastSession.value = LastSession(s, lastObj.optLong("positionMs", 0L))
+                        }
+                    }
                 }
             }
         }
@@ -245,6 +279,18 @@ class LibraryStore(context: Context) {
         persist()
     }
 
+    fun togglePinPlaylist(id: String) {
+        val s = _pinnedPlaylists.value.toMutableSet()
+        if (s.contains(id)) s.remove(id) else s.add(id)
+        _pinnedPlaylists.value = s
+        persist()
+    }
+
+    fun saveLastSession(song: Song, positionMs: Long) {
+        _lastSession.value = LastSession(song, positionMs)
+        persist()
+    }
+
     private fun persist() {
         runCatching {
             val searches = JSONArray()
@@ -259,11 +305,30 @@ class LibraryStore(context: Context) {
                         .put("coverPath", pl.coverPath),
                 )
             }
+            val pinnedJson = JSONArray()
+            _pinnedPlaylists.value.forEach { pinnedJson.put(it) }
+            val lastJson = _lastSession.value?.let { sess ->
+                JSONObject()
+                    .put("positionMs", sess.positionMs)
+                    .put(
+                        "song",
+                        JSONObject()
+                            .put("videoId", sess.song.videoId)
+                            .put("title", sess.song.title)
+                            .put("artist", sess.song.artist)
+                            .put("album", sess.song.album)
+                            .put("durationSec", sess.song.durationSec)
+                            .put("thumbnail", sess.song.thumbnail)
+                            .put("localUri", sess.song.localUri),
+                    )
+            }
             val obj = JSONObject()
                 .put("favorites", _favorites.value.toJson())
                 .put("history", _history.value.toJson())
                 .put("searches", searches)
                 .put("playlists", pls)
+                .put("pinned", pinnedJson)
+            if (lastJson != null) obj.put("last_session", lastJson)
             file.writeText(obj.toString())
         }
     }

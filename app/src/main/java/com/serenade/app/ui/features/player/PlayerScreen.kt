@@ -17,8 +17,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +47,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MusicNote
@@ -53,8 +59,11 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -66,6 +75,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -82,11 +92,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -132,14 +146,29 @@ fun PlayerScreen(
     onAddToPlaylist: () -> Unit = {},
     onShareSong: () -> Unit = {},
     onShareLyrics: (List<String>) -> Unit = {},
+    doubleTapSeekEnabled: Boolean = true,
+    sleepTimerSec: Int? = null,
+    onSetSleepTimer: (Int) -> Unit = {},
+    onSetSleepTimerEndOfTrack: () -> Unit = {},
 ) {
     val primary = MiuixTheme.colorScheme.primary
     val onSurface = MiuixTheme.colorScheme.onSurface
     val variant = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
     var showQueue by remember { mutableStateOf(false) }
+    var showSleepTimerMenu by remember { mutableStateOf(false) }
+    var lyricOffsetMs by remember(song.videoId) { mutableLongStateOf(0L) }
+    var seekRippleSide by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(seekRippleSide) {
+        if (seekRippleSide != null) {
+            delay(550)
+            seekRippleSide = null
+        }
+    }
 
     var nextTrigger by remember { mutableIntStateOf(0) }
     var prevTrigger by remember { mutableIntStateOf(0) }
@@ -198,8 +227,9 @@ fun PlayerScreen(
     }
 
     val syncedLines = lyrics?.synced.orEmpty()
-    val activeLyricIndex = remember(syncedLines, positionMs) {
-        syncedLines.indexOfLast { it.timeMs <= positionMs }.coerceAtLeast(0)
+    val effectiveLyricPos = (positionMs - lyricOffsetMs).coerceAtLeast(0L)
+    val activeLyricIndex = remember(syncedLines, effectiveLyricPos) {
+        syncedLines.indexOfLast { it.timeMs <= effectiveLyricPos }.coerceAtLeast(0)
     }
 
     // Auto-scroll lirik hanya jika user sedang melihat area lirik (sudah scroll ke bawah)
@@ -239,7 +269,20 @@ fun PlayerScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 6.dp),
+                    .padding(horizontal = 20.dp, vertical = 6.dp)
+                    .pointerInput(Unit) {
+                        var totalDrag = 0f
+                        detectVerticalDragGestures(
+                            onDragStart = { totalDrag = 0f },
+                            onVerticalDrag = { _, dragAmount ->
+                                totalDrag += dragAmount
+                                if (totalDrag > 60f) {
+                                    totalDrag = 0f
+                                    onClose()
+                                }
+                            },
+                        )
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconButton(onClick = onClose) {
@@ -327,6 +370,66 @@ fun PlayerScreen(
                     }
                 }
 
+                Box {
+                    IconButton(onClick = { showSleepTimerMenu = true }) {
+                        Icon(
+                            Icons.Rounded.Timer,
+                            contentDescription = "Timer Tidur",
+                            tint = if (sleepTimerSec != null) primary else onSurface,
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showSleepTimerMenu,
+                        onDismissRequest = { showSleepTimerMenu = false },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = MiuixTheme.colorScheme.surfaceContainer,
+                    ) {
+                        val timerStatus = when {
+                            sleepTimerSec == null -> "Timer Tidur: Nonaktif"
+                            sleepTimerSec == -1 -> "Timer: Berhenti di akhir lagu"
+                            else -> "Timer: ${sleepTimerSec / 60}m ${(sleepTimerSec % 60).toString().padStart(2, '0')}s tersisa"
+                        }
+                        DropdownMenuItem(
+                            text = { Text(timerStatus, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = primary) },
+                            onClick = {},
+                            enabled = false,
+                        )
+                        listOf(
+                            15 to "15 Menit",
+                            30 to "30 Menit",
+                            45 to "45 Menit",
+                            60 to "60 Menit",
+                        ).forEach { (m, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label, fontSize = 14.sp, color = onSurface) },
+                                onClick = {
+                                    showSleepTimerMenu = false
+                                    onSetSleepTimer(m)
+                                    Toast.makeText(context, "Timer tidur: $label", Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text("Di akhir lagu ini", fontSize = 14.sp, color = onSurface) },
+                            onClick = {
+                                showSleepTimerMenu = false
+                                onSetSleepTimerEndOfTrack()
+                                Toast.makeText(context, "Berhenti di akhir lagu ini", Toast.LENGTH_SHORT).show()
+                            },
+                        )
+                        if (sleepTimerSec != null) {
+                            DropdownMenuItem(
+                                text = { Text("Matikan timer", fontSize = 14.sp, color = MiuixTheme.colorScheme.error) },
+                                onClick = {
+                                    showSleepTimerMenu = false
+                                    onSetSleepTimer(0)
+                                    Toast.makeText(context, "Timer dimatikan", Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                        }
+                    }
+                }
+
                 IconButton(onClick = { showQueue = !showQueue }) {
                     Icon(
                         Icons.AutoMirrored.Rounded.QueueMusic,
@@ -397,6 +500,68 @@ fun PlayerScreen(
                                     if (resolving) {
                                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
                                             CircularProgressIndicator(color = Color.White)
+                                        }
+                                    }
+                                    if (doubleTapSeekEnabled) {
+                                        Row(Modifier.fillMaxSize()) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxHeight()
+                                                    .weight(1f)
+                                                    .pointerInput(Unit) {
+                                                        detectTapGestures(
+                                                            onDoubleTap = {
+                                                                onSeek((positionMs - 10_000L).coerceAtLeast(0L))
+                                                                seekRippleSide = -1
+                                                            },
+                                                        )
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (seekRippleSide == -1) {
+                                                    Box(
+                                                        Modifier
+                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .background(Color.Black.copy(alpha = 0.65f))
+                                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                            Icon(Icons.Rounded.FastRewind, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                                            Text("-10s", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Box(
+                                                Modifier
+                                                    .fillMaxHeight()
+                                                    .weight(1f)
+                                                    .pointerInput(Unit) {
+                                                        detectTapGestures(
+                                                            onDoubleTap = {
+                                                                onSeek((positionMs + 10_000L).coerceAtMost(durationMs))
+                                                                seekRippleSide = 1
+                                                            },
+                                                        )
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                if (seekRippleSide == 1) {
+                                                    Box(
+                                                        Modifier
+                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .background(Color.Black.copy(alpha = 0.65f))
+                                                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                            Text("+10s", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                                            Icon(Icons.Rounded.FastForward, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -601,12 +766,52 @@ fun PlayerScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(
-                                "Lirik Lagu",
-                                color = onSurface,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                            Column {
+                                Text(
+                                    "Lirik Lagu",
+                                    color = onSurface,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                if (syncedLines.isNotEmpty()) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    ) {
+                                        Text("Offset:", fontSize = 11.sp, color = variant)
+                                        Box(
+                                            Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(MiuixTheme.colorScheme.surfaceContainer)
+                                                .pressClickable { lyricOffsetMs -= 500L }
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Text("-0.5s", fontSize = 11.sp, color = onSurface, fontWeight = FontWeight.Medium)
+                                        }
+                                        Box(
+                                            Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (lyricOffsetMs != 0L) primary.copy(alpha = 0.15f) else Color.Transparent)
+                                                .pressClickable { lyricOffsetMs = 0L }
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            val offSec = lyricOffsetMs / 1000.0
+                                            val offText = if (lyricOffsetMs == 0L) "0s" else String.format(java.util.Locale.US, "%+.1fs", offSec)
+                                            Text(offText, fontSize = 11.sp, color = if (lyricOffsetMs != 0L) primary else variant, fontWeight = FontWeight.Bold)
+                                        }
+                                        Box(
+                                            Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(MiuixTheme.colorScheme.surfaceContainer)
+                                                .pressClickable { lyricOffsetMs += 500L }
+                                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            Text("+0.5s", fontSize = 11.sp, color = onSurface, fontWeight = FontWeight.Medium)
+                                        }
+                                    }
+                                }
+                            }
                             if (syncedLines.isNotEmpty()) {
                                 Button(
                                     onClick = { onShareLyrics(syncedLines.map { it.text }) },
@@ -663,6 +868,7 @@ fun PlayerScreen(
                                     label = "lineColor",
                                 )
 
+                                @OptIn(ExperimentalFoundationApi::class)
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -672,10 +878,17 @@ fun PlayerScreen(
                                             alpha = enter
                                             translationY = (1f - enter) * 20f
                                         }
-                                        .clickable {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onSeek(line.timeMs)
-                                        }
+                                        .combinedClickable(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onSeek((line.timeMs + lyricOffsetMs).coerceAtLeast(0L))
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                clipboardManager.setText(AnnotatedString(line.text))
+                                                Toast.makeText(context, "Lirik disalin: \"${line.text}\"", Toast.LENGTH_SHORT).show()
+                                            },
+                                        )
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -706,13 +919,23 @@ fun PlayerScreen(
                         }
                         lyrics?.plain?.isNotBlank() == true -> {
                             item(key = "lyrics_plain") {
+                                @OptIn(ExperimentalFoundationApi::class)
                                 Text(
                                     text = lyrics!!.plain,
                                     color = onSurface,
                                     fontSize = 15.sp,
                                     lineHeight = 26.sp,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 16.dp)
+                                        .combinedClickable(
+                                            onClick = {},
+                                            onLongClick = {
+                                                clipboardManager.setText(AnnotatedString(lyrics!!.plain))
+                                                Toast.makeText(context, "Lirik disalin", Toast.LENGTH_SHORT).show()
+                                            },
+                                        ),
                                 )
                             }
                         }

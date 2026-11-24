@@ -99,6 +99,7 @@ fun SettingsScreen(
     onClose: () -> Unit,
     onPickBackground: () -> Unit,
     onClearBackground: () -> Unit,
+    engine: com.serenade.app.playback.PlaybackEngine? = null,
 ) {
     val context = LocalContext.current
     val bassOn by effects.bassOn.collectAsState()
@@ -108,6 +109,13 @@ fun SettingsScreen(
     val autoplay by effects.autoplayRadio.collectAsState()
     val smooth by effects.smoothTransition.collectAsState()
     val trackNotif by effects.trackChangeNotification.collectAsState()
+    val skipSilence by effects.skipSilence.collectAsState()
+    val doubleTapSeek by effects.doubleTapSeek.collectAsState()
+    val shakeToShuffle by effects.shakeToShuffle.collectAsState()
+    val dataSaver by effects.dataSaver.collectAsState()
+    val smartPreCache by effects.smartPreCache.collectAsState()
+    val sleepTimerSec = engine?.sleepTimerSec?.collectAsState()?.value
+    var sleepTimerPicker by remember { mutableStateOf(false) }
     val autoCache by offline.autoCache.collectAsState()
     val autoMax by offline.maxAuto.collectAsState()
     val saved by offline.saved.collectAsState()
@@ -378,6 +386,54 @@ fun SettingsScreen(
         // ── Pemutaran ──
         SettingsSection(title = "Pemutaran", icon = { Icon(Icons.Rounded.Tune, null, tint = primary, modifier = Modifier.size(18.dp)) }) {
             Column(Modifier.padding(16.dp)) {
+                if (engine != null) {
+                    val timerLabel = when {
+                        sleepTimerSec == null -> "Mati"
+                        sleepTimerSec == -1 -> "Aktif (di akhir lagu)"
+                        else -> "Aktif (${sleepTimerSec / 60}:${(sleepTimerSec % 60).toString().padStart(2, '0')} tersisa)"
+                    }
+                    Text("Timer tidur (Sleep Timer)", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = onSurface)
+                    Spacer(Modifier.height(2.dp))
+                    Text("Status: $timerLabel", fontSize = 12.sp, color = if (sleepTimerSec != null) primary else variant)
+                    Spacer(Modifier.height(8.dp))
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        listOf(
+                            0 to "Mati",
+                            15 to "15m",
+                            30 to "30m",
+                            45 to "45m",
+                            60 to "60m",
+                            -1 to "Akhir lagu",
+                        ).forEach { (m, lbl) ->
+                            val active = (m == 0 && sleepTimerSec == null) ||
+                                (m == -1 && sleepTimerSec == -1) ||
+                                (m > 0 && sleepTimerSec != null && sleepTimerSec > 0 && ((sleepTimerSec + 59) / 60) == m)
+                            Box(
+                                Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (active) primary else MiuixTheme.colorScheme.surfaceContainer)
+                                    .pressClickable(onClick = {
+                                        if (m == -1) engine.setSleepTimerEndOfTrack()
+                                        else engine.setSleepTimer(m)
+                                    })
+                                    .padding(horizontal = 13.dp, vertical = 6.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    lbl,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) MiuixTheme.colorScheme.onPrimary else onSurface,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                }
                 SwitchRow("Radio otomatis", "Lanjut lagu serupa saat antrian habis", autoplay, effects::setAutoplayRadio)
                 Spacer(Modifier.height(14.dp))
                 SwitchRow(
@@ -392,6 +448,41 @@ fun SettingsScreen(
                     "Tampilkan kapsul dinamis melayang di atas saat lagu berganti atau menjelang selesai",
                     trackNotif,
                     effects::setTrackChangeNotification,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Lompat hening",
+                    "Lewati bagian hening di awal dan akhir lagu secara instan",
+                    skipSilence,
+                    effects::setSkipSilence,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Ketuk 2x untuk seek",
+                    "Ketuk sisi kiri cover untuk -10s, sisi kanan untuk +10s",
+                    doubleTapSeek,
+                    effects::setDoubleTapSeek,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Goyang untuk acak",
+                    "Goyang HP perlahan untuk memutar lagu acak berikutnya",
+                    shakeToShuffle,
+                    effects::setShakeToShuffle,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Hemat kuota data",
+                    "Pilih stream bitrate hemat saat memutar musik",
+                    dataSaver,
+                    effects::setDataSaver,
+                )
+                Spacer(Modifier.height(14.dp))
+                SwitchRow(
+                    "Smart pre-cache",
+                    "Otomatis unduh 1 track berikutnya di antrean agar bebas buffering",
+                    smartPreCache,
+                    effects::setSmartPreCache,
                 )
             }
         }

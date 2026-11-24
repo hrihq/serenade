@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +51,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.InnerTube
+import com.serenade.app.data.LibraryStore
+import com.serenade.app.data.LocalPlaylist
 import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
@@ -97,6 +100,10 @@ fun HomeScreen(
     bottomPadding: Dp,
     topPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
+    lastSession: LibraryStore.LastSession? = null,
+    pinnedPlaylists: List<LocalPlaylist> = emptyList(),
+    onResumeSession: () -> Unit = {},
+    onOpenLocalPlaylist: (LocalPlaylist) -> Unit = {},
 ) {
     var activeFolder by remember { mutableStateOf(HomeFolder.ALL) }
 
@@ -106,6 +113,20 @@ fun HomeScreen(
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 20.dp),
     ) {
         item(key = "greeting") { GreetingHeader() }
+        if (lastSession != null) {
+            item(key = "resume_session") {
+                Box(Modifier.animateItem()) {
+                    ResumeSessionCard(lastSession, onResumeSession)
+                }
+            }
+        }
+        if (pinnedPlaylists.isNotEmpty()) {
+            item(key = "pinned_playlists") {
+                Box(Modifier.animateItem()) {
+                    PinnedPlaylistsShelf(pinnedPlaylists, onOpenLocalPlaylist)
+                }
+            }
+        }
         item(key = "streak_rewards") { Box(Modifier.animateItem()) { ListeningStreakRewardsCard(events) } }
         item(key = "folder_tabs") {
             FolderCategoryTabs(active = activeFolder, onSelect = { activeFolder = it })
@@ -427,6 +448,106 @@ private fun HomeShimmer() {
                     ShimmerBox(Modifier.width(120.dp).height(12.dp), corner = 6.dp)
                     Spacer(Modifier.height(5.dp))
                     ShimmerBox(Modifier.width(80.dp).height(11.dp), corner = 6.dp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ResumeSessionCard(session: LibraryStore.LastSession, onResume: () -> Unit) {
+    val sec = (session.positionMs / 1000).toInt()
+    val timeStr = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MiuixTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
+            .pressClickable(onClick = onResume)
+            .padding(14.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Artwork(session.song.thumbnail, 48.dp, corner = 12.dp, height = 48.dp)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Lanjutkan Mendengarkan",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+                Text(
+                    text = session.song.title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${session.song.artist} • Posisi $timeStr",
+                    fontSize = 12.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.PlayArrow,
+                    contentDescription = "Lanjutkan",
+                    tint = MiuixTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinnedPlaylistsShelf(
+    playlists: List<LocalPlaylist>,
+    onOpen: (LocalPlaylist) -> Unit,
+) {
+    Column(Modifier.animateItem().padding(bottom = 6.dp)) {
+        SectionTitle("Playlist Tersemat")
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(playlists, key = { "pinned-${it.id}" }) { pl ->
+                Column(
+                    modifier = Modifier
+                        .width(130.dp)
+                        .pressClickable { onOpen(pl) },
+                ) {
+                    val cover = pl.coverPath.ifBlank { pl.songs.firstOrNull()?.thumbnail.orEmpty() }
+                    Artwork(cover, 130.dp, corner = 18.dp, height = 130.dp)
+                    Text(
+                        text = pl.name,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${pl.songs.size} lagu",
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                    )
                 }
             }
         }

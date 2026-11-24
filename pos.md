@@ -559,10 +559,19 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   - Notifikasi Kapsul Liquid Glass v1.27: `TrackNotificationCapsule` menerima slot latar custom; di flavor modern dipasangi `liquidGlass(backdrop, shape = RoundedCornerShape(50), refractionHeight = 14.dp, refractionAmount = 20.dp)` dengan border gradasi putih halus, sementara flavor legacy tetap memakai solid surface.
   - Perbaikan Nama Tersinkron & Nama Terpakai: Migrasi `backend/migrations/007_fix_name_claims_and_all_leaders.sql` dan `backend/social.sql` memindahkan kepemilikan riwayat/relasi akun lama jika nama yang sama disimpan ulang (mencegah `SOCIAL_NAME_TAKEN` saat simpan ulang profil setelah re-auth/reinstall). Di `SocialStore.kt`, exception palsu dieliminasi.
   - Tampilkan Seluruh Pengguna di Leaderboard: Query `social_feed()` menggunakan `LEFT JOIN` pada tabel listening sehingga semua pengguna berstatus sharing (termasuk yang 0 detik) muncul di leaderboard hingga 500 pengguna. Tombol "Lihat semua" di `SocialScreen.kt` menampilkan seluruh anggota tanpa limitasi 47.
-- **Validasi CI Sebelumnya**: GitHub Actions **45063221084 SUKSES** untuk commit `ca41ead`.
+  - **Fitur Baru v1.28 (10 Fitur Tambahan & Penyempurnaan Player/Playback)**:
+    1. **Sleep Timer (Pewaktu Tidur)**: Pilihan 15, 30, 45, 60 menit, atau "Di akhir lagu ini", dengan volume fade-out halus 15 detik sebelum musik dijeda otomatis. Tersedia di Pengaturan dan shortcut ikon Timer di player.
+    2. **Lanjutkan Mendengarkan (Resume Sesi)**: Posisi dan lagu terakhir tersimpan otomatis. Kartu interaktif 1-ketuk muncul di Beranda untuk melanjutkan pemutaran instan.
+    3. **Offset Sinkronisasi Lirik (±0.5s)**: Tombol kalibrasi `[-0.5s]` dan `[+0.5s]` serta indikator offset (klik untuk reset) di header lirik player.
+    4. **Smart Pre-cache Track Berikutnya**: Otomatis mengunduh lagu berikutnya di antrean antrian ke cache offline saat lagu berjalan, mencegah jeda buffering. Saklar di Pengaturan.
+    5. **Tutup Player dengan Swipe Down**: Gesture tarik ke bawah di bar atas player untuk meminimalkan player ke mini player.
+    6. **Sematkan Playlist di Beranda (Pin Playlist)**: Opsi sematkan di menu playlist lokal; playlist tersemat tampil di rak khusus Beranda untuk akses cepat.
+    7. **Double Tap to Seek (±10s)**: Ketuk 2x cover art sisi kiri untuk mundur 10s, sisi kanan maju 10s dengan animasi badge indikator. Saklar toggle di Pengaturan.
+    8. **Goyang HP untuk Acak (Shake to Shuffle)**: Sensor akselerometer bawaan (`SensorManager`), deteksi gerakan goyang untuk memutar lagu acak berikutnya. Saklar toggle di Pengaturan.
+    9. **Mode Hemat Kuota (Data Saver)**: Memilih aliran audio bitrate hemat secara otomatis. Saklar toggle di Pengaturan.
+    10. **Lompat Hening (Skip Silence)**: Memotong jeda kosong hening di awal dan akhir lagu menggunakan fitur native ExoPlayer `skipSilenceEnabled`. Saklar toggle di Pengaturan.
+    11. **Salin Lirik Tekan Lama**: Tekan lama baris lirik apa saja (sinkron maupun teks biasa) untuk menyalin teks ke clipboard disertai haptic feedback.
+- **Validasi CI Sebelumnya**: GitHub Actions **45142539319 SUKSES** untuk commit `4d5a16f`.
 
-## Rekomendasi ide berikutnya (belum dikerjakan)
-
-- Untuk iterasi berikutnya, pertimbangkan fitur **Lanjutkan Mendengarkan**: tampilkan lagu terakhir dan posisi pemutaran agar pengguna bisa melanjutkan sesi sebelumnya.
-- Ide lanjutan: **sleep timer** dengan fade-out bertahap.
-- Rilis OTA v1.27 untuk mobile dan packaging installer desktop (MSI/InnoSetup) menunggu instruksi rilis dari pengguna.
+## Status Rilis
+- Rilis OTA v1.28 untuk mobile menunggu verifikasi CI dan instruksi pengguna.

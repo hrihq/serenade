@@ -44,18 +44,19 @@ object StreamResolver {
         }
     }
 
-    suspend fun resolve(videoId: String): ResolvedStream {
-        cache.get(videoId)?.let {
+    suspend fun resolve(videoId: String, lowBitrate: Boolean = false): ResolvedStream {
+        val cacheKey = if (lowBitrate) "$videoId:low" else videoId
+        cache.get(cacheKey)?.let {
             if (System.currentTimeMillis() - it.at < CACHE_TTL_MS) return it.stream
         }
-        val mutex = synchronized(mapLock) { locks.getOrPut(videoId) { Mutex() } }
+        val mutex = synchronized(mapLock) { locks.getOrPut(cacheKey) { Mutex() } }
         return mutex.withLock {
-            cache.get(videoId)?.let {
+            cache.get(cacheKey)?.let {
                 if (System.currentTimeMillis() - it.at < CACHE_TTL_MS) return@withLock it.stream
             }
             val stream = withContext(Dispatchers.IO) {
                 try {
-                    extract(videoId)
+                    extract(videoId, lowBitrate)
                 } catch (error: LinkageError) {
                     // Missing Java/library APIs on older Android must surface as a
                     // playback error, including during prefetch and offline caching.
@@ -66,22 +67,27 @@ object StreamResolver {
                     )
                 }
             }
-            cache.put(videoId, Cached(stream, System.currentTimeMillis()))
+            cache.put(cacheKey, Cached(stream, System.currentTimeMillis()))
             stream
         }
     }
 
-    private fun extract(videoId: String): ResolvedStream {
+    private fun extract(videoId: String, lowBitrate: Boolean = false): ResolvedStream {
         val service = NewPipe.getService(ServiceList.YouTube.getServiceId())
         val extractor = service.getStreamExtractor("https://www.youtube.com/watch?v=$videoId")
         extractor.fetchPage()
         val audio: List<AudioStream> = extractor.audioStreams
-        val best = audio.maxByOrNull { it.averageBitrate }
-            ?: throw IllegalStateException("Tidak ada stream audio untuk $videoId")
+        val chosen = if (lowBitrate) {
+            audio.filter { it.averageBitrate in 48..110 }.minByOrNull { it.averageBitrate }
+                ?: audio.minByOrNull { it.averageBitrate }
+                ?: audio.firstOrNull()
+        } else {
+            audio.maxByOrNull { it.averageBitrate }
+        } ?: throw IllegalStateException("Tidak ada stream audio untuk $videoId")
         return ResolvedStream(
-            url = best.content,
-            mimeType = best.format?.mimeType ?: "audio/mp4",
-            bitrate = best.averageBitrate,
+            url = chosen.content,
+            mimeType = chosen.format?.mimeType ?: "audio/mp4",
+            bitrate = chosen.averageBitrate,
             durationSec = extractor.length.toInt(),
         )
     }

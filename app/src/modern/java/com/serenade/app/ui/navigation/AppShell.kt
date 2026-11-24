@@ -197,11 +197,38 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
     val history by library.history.collectAsState()
     val recentSearches by library.recentSearches.collectAsState()
     val playlists by library.playlists.collectAsState()
+    val pinnedPlaylists by library.pinnedPlaylists.collectAsState()
+    val lastSession by library.lastSession.collectAsState()
+    val shakeToShuffle by app.effects.shakeToShuffle.collectAsState()
+    val doubleTapSeek by app.effects.doubleTapSeek.collectAsState()
+    val sleepTimerSec by engine.sleepTimerSec.collectAsState()
     val events by library.events.collectAsState()
     val listenMs by library.listenMs.collectAsState()
     val listenMonths by library.listenMonths.collectAsState()
     val favIds = remember(favorites) { favorites.map { it.videoId }.toSet() }
     val currentSong: Song? = queue.getOrNull(queueIndex)
+
+    androidx.compose.runtime.DisposableEffect(shakeToShuffle) {
+        if (!shakeToShuffle) return@DisposableEffect onDispose {}
+        val sensorManager = context.getSystemService(android.content.Context.SENSOR_SERVICE) as? android.hardware.SensorManager
+        val sensor = sensorManager?.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER)
+        var lastShakeTime = 0L
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                val x = event.values[0]; val y = event.values[1]; val z = event.values[2]
+                val g = kotlin.math.sqrt((x * x + y * y + z * z).toDouble()) / android.hardware.SensorManager.GRAVITY_EARTH
+                val now = System.currentTimeMillis()
+                if (g > 2.6 && now - lastShakeTime > 1200) {
+                    lastShakeTime = now
+                    if (!shuffle) engine.toggleShuffle()
+                    engine.next()
+                }
+            }
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) {}
+        }
+        sensorManager?.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        onDispose { sensorManager?.unregisterListener(listener) }
+    }
 
     val trackNotifEnabled by app.effects.trackChangeNotification.collectAsState()
     val nextSong = remember(queue, queueIndex, shuffle, repeat) { engine.peekNextSong() }
@@ -509,6 +536,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         },
                                         bottomPadding = bottomPad,
                                         listState = homeListState,
+                                        lastSession = lastSession,
+                                        pinnedPlaylists = playlists.filter { it.id in pinnedPlaylists },
+                                        onResumeSession = engine::resumeLastSession,
+                                        onOpenLocalPlaylist = { overlay = Overlay.LocalPlaylist(it.id) },
                                     )
                                     Tab.SEARCH -> SearchScreen(
                                         state = search,
@@ -729,6 +760,10 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     if (bmp != null) com.serenade.app.ui.features.recap.RecapShareImage.share(context, bmp, null, "${song.title} — ${song.artist}")
                                 }
                             },
+                            doubleTapSeekEnabled = doubleTapSeek,
+                            sleepTimerSec = sleepTimerSec,
+                            onSetSleepTimer = engine::setSleepTimer,
+                            onSetSleepTimerEndOfTrack = engine::setSleepTimerEndOfTrack,
                         )
                     }
                 }
@@ -796,6 +831,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                         themeState = themeState,
                         effects = app.effects,
                         offline = app.offline,
+                        engine = app.engine,
                         onClose = { overlay = null },
                         onPickBackground = {
                             bgPicker.launch(
@@ -945,6 +981,8 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                 ),
                             )
                         },
+                        isPinned = pl.id in pinnedPlaylists,
+                        onTogglePin = { library.togglePinPlaylist(pl.id) },
                     )
                 }
             }

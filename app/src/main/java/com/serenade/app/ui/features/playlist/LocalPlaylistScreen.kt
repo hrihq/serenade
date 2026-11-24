@@ -77,6 +77,8 @@ fun LocalPlaylistScreen(
     onRename: () -> Unit,
     onDelete: () -> Unit,
     onSetCover: () -> Unit,
+    isPinned: Boolean = false,
+    onTogglePin: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var menuOpen by remember { mutableStateOf(false) }
@@ -151,6 +153,13 @@ fun LocalPlaylistScreen(
                             Icon(Icons.Rounded.Share, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
                         },
                         onClick = { menuOpen = false; onSharePlaylist() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(if (isPinned) "Lepas sematan dari Beranda" else "Sematkan ke Beranda", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },
+                        leadingIcon = {
+                            Icon(Icons.Rounded.PushPin, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary, modifier = Modifier.size(19.dp))
+                        },
+                        onClick = { menuOpen = false; onTogglePin() },
                     )
                     DropdownMenuItem(
                         text = { Text("Ganti foto sampul", fontSize = 14.sp, color = MiuixTheme.colorScheme.onSurface) },

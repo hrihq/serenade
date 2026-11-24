@@ -85,6 +85,12 @@ class PlaybackEngine(
     val currentSong: Song?
         get() = _queue.value.getOrNull(_index.value)
 
+    /** Timer tidur (hitung mundur detik tersisa; null = tidak aktif, -1 = akhir lagu). */
+    private val _sleepTimerSec = MutableStateFlow<Int?>(null)
+    val sleepTimerSec: StateFlow<Int?> = _sleepTimerSec
+    private var sleepTimerJob: Job? = null
+    private var sleepTimerEndOfTrack = false
+
     // Urutan pemutaran (indeks ke _queue); berubah saat shuffle.
     private var order: List<Int> = emptyList()
     private var orderPos: Int = 0
@@ -106,6 +112,8 @@ class PlaybackEngine(
         player.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _isPlaying.value = isPlaying
+                val s = currentSong
+                if (s != null) library.saveLastSession(s, player.currentPosition.coerceAtLeast(0))
             }
 
             override fun onPlaybackStateChanged(state: Int) {
@@ -156,6 +164,8 @@ class PlaybackEngine(
                 if (_isPlaying.value) {
                     library.addListenMs(dt.coerceAtMost(1500))
                     _positionMs.value = player.currentPosition.coerceAtLeast(0)
+                    val s = currentSong
+                    if (s != null && _positionMs.value > 1000) library.saveLastSession(s, _positionMs.value)
                     val d = player.duration
                     if (d > 0) _durationMs.value = d
                     // Peralihan halus: volume menurun di detik-detik terakhir lagu
@@ -303,7 +313,7 @@ class PlaybackEngine(
                 val stream = when {
                     local != null || deviceUri != null -> null
                     neId != null -> com.serenade.app.data.NetEase.resolve(neId)
-                    else -> StreamResolver.resolve(song.videoId)
+                    else -> StreamResolver.resolve(song.videoId, lowBitrate = effects.dataSaver.value)
                 }
                 consecutiveFailures = 0
                 val item = MediaItem.Builder()
@@ -380,11 +390,61 @@ class PlaybackEngine(
         if (offline.fileFor(song.videoId) != null || song.localUri.isNotBlank()) return
         scope.launch {
             runCatching {
-                if (song.videoId.startsWith("ne:")) {
+                if (effects.smartPreCache.value) {
+                    offline.autoCacheSong(song)
+                } else if (song.videoId.startsWith("ne:")) {
                     com.serenade.app.data.NetEase.resolve(song.videoId.removePrefix("ne:"))
                 } else {
-                    StreamResolver.resolve(song.videoId)
+                    StreamResolver.resolve(song.videoId, lowBitrate = effects.dataSaver.value)
                 }
+            }
+        }
+    }
+
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        sleepTimerEndOfTrack = false
+        if (minutes <= 0) {
+            _sleepTimerSec.value = null
+            player.volume = 1f
+            return
+        }
+        _sleepTimerSec.value = minutes * 60
+        sleepTimerJob = scope.launch {
+            while (kotlinx.coroutines.isActive && (_sleepTimerSec.value ?: 0) > 0) {
+                delay(1000)
+                val left = (_sleepTimerSec.value ?: 0) - 1
+                _sleepTimerSec.value = left
+                if (left in 1..15) {
+                    player.volume = (left / 15f).coerceIn(0f, 1f)
+                }
+            }
+            if (kotlinx.coroutines.isActive) {
+                player.pause()
+                player.volume = 1f
+                _sleepTimerSec.value = null
+            }
+        }
+    }
+
+    fun setSleepTimerEndOfTrack() {
+        sleepTimerJob?.cancel()
+        sleepTimerEndOfTrack = true
+        _sleepTimerSec.value = -1
+    }
+
+    fun resumeLastSession() {
+        val sess = library.lastSession.value ?: return
+        playSong(sess.song)
+        scope.launch {
+            var waited = 0
+            while (waited < 10_000 && player.playbackState != Player.STATE_READY) {
+                delay(100)
+                waited += 100
+                if (currentSong?.videoId != sess.song.videoId) return@launch
+            }
+            if (currentSong?.videoId == sess.song.videoId && sess.positionMs > 0) {
+                seekTo(sess.positionMs)
             }
         }
     }
@@ -450,6 +510,12 @@ class PlaybackEngine(
     }
 
     private fun handleEnded() {
+        if (sleepTimerEndOfTrack) {
+            sleepTimerEndOfTrack = false
+            _sleepTimerSec.value = null
+            player.pause()
+            return
+        }
         if (highlightMode) {
             // Recap/story: lagu habis = berhenti, jangan lanjut ke radio.
             stop()
