@@ -573,5 +573,11 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
     11. **Salin Lirik Tekan Lama**: Tekan lama baris lirik apa saja (sinkron maupun teks biasa) untuk menyalin teks ke clipboard disertai haptic feedback.
 - **Validasi CI**: GitHub Actions **45494633629 SUKSES** untuk commit `22396fe` (APK modern & legacy siap).
 
-## Status Rilis
-- Rilis OTA v1.28 untuk mobile terverifikasi CI, menunggu instruksi rilis/unggah dari pengguna.
+## v1.28 Resmi Dirilis (2026-11-24)
+
+- **Release Publik**: `v1.28`, status latest: https://github.com/hrihq/serenade-site/releases/tag/v1.28.
+- **Sumber APK**: Artifact GitHub Actions **45494633629** dari repo `hrihq/serenade`.
+  - `serenade-modern.apk` (Android 13+): 9.824.372 byte, SHA-256 `3989B251C5DCEBAD3B26E3B6BF30FC85928EB7FF6814809DEF61FEF2CD4B5008`.
+  - `serenade-legacy.apk` (Android 10–12): 9.994.008 byte, SHA-256 `FFAE2DA47E8724727874BB412F24ADF17CE22E22356808F60277713CA34F8EA8`.
+- **API OTA & Unduhan**: Endpoint `releases/latest/download/serenade-modern.apk` dan `serenade-legacy.apk` terverifikasi HTTP 200.
+- **Situs & GitHub Pages**: Repo `hrihq/serenade-site` diperbarui ke v1.28 (commit `e317b55`), Pages deploy `45497649667` SUKSES di https://hrihq.github.io/serenade-site/.
