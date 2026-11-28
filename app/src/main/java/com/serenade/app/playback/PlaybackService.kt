@@ -12,9 +12,11 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.media.session.MediaButtonReceiver
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -34,6 +36,7 @@ import com.serenade.app.SerenadeApp
  * begitu ada media item, judul/artis/artwork langsung tampil; saat idle tanpa
  * media, notifikasi dibersihkan dan service berhenti — tidak ada yang nyangkut.
  */
+@OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private lateinit var engine: PlaybackEngine
@@ -68,7 +71,32 @@ class PlaybackService : MediaSessionService() {
             this, 0, launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        session = MediaSession.Builder(this, engine.player)
+        // SystemUI (QS / lockscreen / media resumption) hanya menampilkan tombol
+        // prev/next bila player meng-advertise COMMAND_SEEK_TO_NEXT/PREVIOUS.
+        // ExoPlayer di sini selalu berisi SATU item (antrian dikelola sendiri oleh
+        // PlaybackEngine lewat setMediaItem), jadi COMMAND_SEEK_TO_NEXT absen →
+        // tombol "lanjut" hilang. Bungkus dengan ForwardingPlayer: advertise
+        // command-nya + routing langsung ke antrian engine.
+        val sessionPlayer = object : ForwardingPlayer(engine.player) {
+            private val seeks = intArrayOf(
+                Player.COMMAND_SEEK_TO_NEXT,
+                Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
+                Player.COMMAND_SEEK_TO_PREVIOUS,
+                Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
+            )
+
+            override fun isCommandAvailable(command: Int): Boolean =
+                command in seeks || super.isCommandAvailable(command)
+
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands().buildUpon().addAll(*seeks).build()
+
+            override fun seekToNext() { engine.next() }
+            override fun seekToNextMediaItem() { engine.next() }
+            override fun seekToPrevious() { engine.previous() }
+            override fun seekToPreviousMediaItem() { engine.previous() }
+        }
+        session = MediaSession.Builder(this, sessionPlayer)
             .setSessionActivity(pending)
             .setBitmapLoader(CoilBitmapLoader(this))
             .build()
