@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ikon asli dari pengguna: nada musik + gelombang di latar hitam,
-     memenuhi kanvas adaptive icon (launcher memotong sesuai bentuk HP). -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/serenade_icon"
-    android:gravity="fill" />
+<!-- Foreground adaptive icon. Launcher memotong lapisan adaptive icon ke area
+     tengah ~72dp dari 108dp (buang ~16.7% tiap sisi). Bitmap di-inset 16.7%
+     supaya tepi kotak hitam jatuh tepat di area yang terlihat, jadi skala
+     artwork sama persis dengan ikon non-adaptive (tidak ter-zoom). -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="16.7%">
+    <bitmap
+        android:src="@drawable/serenade_icon"
+        android:gravity="fill" />
+</inset>
