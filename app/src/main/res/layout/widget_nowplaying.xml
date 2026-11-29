@@ -22,7 +22,7 @@
             android:layout_width="120dp"
             android:layout_height="120dp"
             android:layout_gravity="center_vertical|start">
-            <View
+            <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:background="@drawable/widget_art_bg" />
@@ -107,7 +107,7 @@
                 android:text="0:00"
                 android:textColor="#9A9A9E"
                 android:textSize="11sp" />
-            <View
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="1dp"
                 android:layout_weight="1" />

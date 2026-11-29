@@ -19,7 +19,7 @@
         android:src="@drawable/serenade_icon"
         android:contentDescription="Serenade" />
 
-    <View
+    <FrameLayout
         android:layout_width="1dp"
         android:layout_height="22dp"
         android:layout_marginStart="10dp"
