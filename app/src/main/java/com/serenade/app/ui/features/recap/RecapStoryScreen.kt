@@ -82,10 +82,18 @@ private val StoryGray = Color(0xFF9A9A9E)
  * teks aksen jadi hitam-di-hitam. Terangkan aksen sampai ambang luminansi aman.
  */
 internal fun Color.brightOnDark(minLuminance: Float = 0.55f): Color {
-    val lum = luminance()
-    if (lum >= minLuminance || lum >= 0.999f) return this
-    val t = ((minLuminance - lum) / (1f - lum)).coerceIn(0f, 1f)
-    return Color(red + (1f - red) * t, green + (1f - green) * t, blue + (1f - blue) * t, alpha)
+    if (luminance() >= minLuminance) return this
+    var r = red
+    var g = green
+    var b = blue
+    var i = 0
+    while (i < 8 && Color(r, g, b, alpha).luminance() < minLuminance) {
+        r += (1f - r) * 0.28f
+        g += (1f - g) * 0.28f
+        b += (1f - b) * 0.28f
+        i++
+    }
+    return Color(r, g, b, alpha)
 }
 
 /** Warna teks/ikon di atas tombol aksen solid agar selalu kontras. */
