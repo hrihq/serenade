@@ -29,20 +29,27 @@ import com.serenade.app.data.Song
  */
 object WidgetUpdater {
 
+    // Flag per varian = view id mana yang benar-benar ada di layout. Wajib:
+    // RemoteViews melempar saat di-set ke id yang tidak ada (mis. w_cast di
+    // widget_small, w_art/w_prev di widget_compact) → "Problem loading widget".
     private data class Variant(
         val provider: Class<out AppWidgetProvider>,
         val layout: Int,
         val compact: Boolean,
         val hasProgress: Boolean,
         val hasFullControls: Boolean,
+        val hasArt: Boolean,
+        val hasEq: Boolean,
+        val hasCast: Boolean,
+        val hasPrev: Boolean,
     )
 
     private val variants = listOf(
-        Variant(SmallWidgetProvider::class.java, R.layout.widget_small, compact = false, hasProgress = false, hasFullControls = false),
-        Variant(MediumWidgetProvider::class.java, R.layout.widget_medium, compact = false, hasProgress = true, hasFullControls = true),
-        Variant(WideWidgetProvider::class.java, R.layout.widget_wide, compact = false, hasProgress = true, hasFullControls = true),
-        Variant(CompactWidgetProvider::class.java, R.layout.widget_compact, compact = true, hasProgress = false, hasFullControls = false),
-        Variant(NowPlayingWidgetProvider::class.java, R.layout.widget_nowplaying, compact = false, hasProgress = true, hasFullControls = false),
+        Variant(SmallWidgetProvider::class.java, R.layout.widget_small, compact = false, hasProgress = false, hasFullControls = false, hasArt = true, hasEq = true, hasCast = false, hasPrev = true),
+        Variant(MediumWidgetProvider::class.java, R.layout.widget_medium, compact = false, hasProgress = true, hasFullControls = true, hasArt = true, hasEq = true, hasCast = true, hasPrev = true),
+        Variant(WideWidgetProvider::class.java, R.layout.widget_wide, compact = false, hasProgress = true, hasFullControls = true, hasArt = true, hasEq = true, hasCast = true, hasPrev = true),
+        Variant(CompactWidgetProvider::class.java, R.layout.widget_compact, compact = true, hasProgress = false, hasFullControls = false, hasArt = false, hasEq = false, hasCast = false, hasPrev = false),
+        Variant(NowPlayingWidgetProvider::class.java, R.layout.widget_nowplaying, compact = false, hasProgress = true, hasFullControls = false, hasArt = true, hasEq = true, hasCast = true, hasPrev = true),
     )
 
     private var artKey: String? = null
@@ -128,15 +135,17 @@ object WidgetUpdater {
         if (song == null) {
             rv.setTextViewText(R.id.w_title, "Serenade")
             rv.setTextViewText(R.id.w_artist, "Belum ada yang diputar")
-            rv.setViewVisibility(R.id.w_art, View.GONE)
+            if (v.hasArt) rv.setViewVisibility(R.id.w_art, View.GONE)
         } else {
             rv.setTextViewText(R.id.w_title, song.title)
             rv.setTextViewText(R.id.w_artist, song.artist)
-            rv.setViewVisibility(R.id.w_art, View.VISIBLE)
-            if (artBitmap != null && artKey == song.thumbnail) {
-                rv.setImageViewBitmap(R.id.w_art, artBitmap)
-            } else {
-                rv.setImageViewResource(R.id.w_art, R.drawable.ic_notification)
+            if (v.hasArt) {
+                rv.setViewVisibility(R.id.w_art, View.VISIBLE)
+                if (artBitmap != null && artKey == song.thumbnail) {
+                    rv.setImageViewBitmap(R.id.w_art, artBitmap)
+                } else {
+                    rv.setImageViewResource(R.id.w_art, R.drawable.ic_notification)
+                }
             }
         }
 
@@ -149,7 +158,9 @@ object WidgetUpdater {
         }
 
         // Kontrol dasar (semua varian).
-        rv.setOnClickPendingIntent(R.id.w_prev, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_PREV, 11))
+        if (v.hasPrev) {
+            rv.setOnClickPendingIntent(R.id.w_prev, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_PREV, 11))
+        }
         rv.setOnClickPendingIntent(R.id.w_play, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_PLAY_PAUSE, 10))
         rv.setOnClickPendingIntent(R.id.w_next, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_NEXT, 12))
         if (v.compact) {
@@ -174,13 +185,13 @@ object WidgetUpdater {
             rv.setInt(R.id.w_shuffle, "setColorFilter", if (shuffle) accent else GRAY)
             rv.setImageViewResource(R.id.w_repeat, if (repeat == 2) R.drawable.ic_w_repeat_one else R.drawable.ic_w_repeat)
             rv.setInt(R.id.w_repeat, "setColorFilter", if (repeat > 0) accent else GRAY)
-        } else if (!v.compact) {
+        } else if (v.hasCast) {
             // small & nowplaying: cast saja bila ada di layout.
             rv.setOnClickPendingIntent(R.id.w_cast, WidgetActionReceiver.pendingIntent(context, WidgetActionReceiver.ACTION_OUTPUT, 15))
         }
 
         // Equalizer naik-turun: frame berganti tiap tick saat memutar.
-        if (!v.compact) {
+        if (v.hasEq) {
             val frame = if (playing) EQ_FRAMES[((System.currentTimeMillis() / 450) % 4).toInt()] else R.drawable.ic_w_eq_f1
             rv.setImageViewResource(R.id.w_eq, frame)
             rv.setInt(R.id.w_eq, "setColorFilter", if (playing) accent else GRAY)
@@ -191,7 +202,7 @@ object WidgetUpdater {
         val prevId = lastSongIds[v.provider]
         lastSongIds[v.provider] = songId
         val fade = if (songId != prevId && songId != null) 0.25f else 1f
-        rv.setFloat(R.id.w_art, "setAlpha", fade)
+        if (v.hasArt) rv.setFloat(R.id.w_art, "setAlpha", fade)
         rv.setFloat(R.id.w_title, "setAlpha", fade)
         rv.setFloat(R.id.w_artist, "setAlpha", fade)
 

@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -288,20 +289,21 @@ fun RecapScreen(
                         spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
                         label = "hero",
                     )
+                    val onPrimary = MiuixTheme.colorScheme.onPrimary
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (entered) 1f else 0f }
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(container)
-                            .padding(22.dp),
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(primary, primary.copy(alpha = 0.72f))))
+                            .padding(24.dp),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
-                                Modifier.size(40.dp).clip(CircleShape).background(primary.copy(alpha = 0.15f)),
+                                Modifier.size(42.dp).clip(CircleShape).background(onPrimary.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, null, tint = primary, modifier = Modifier.size(22.dp))
+                                Icon(Icons.Rounded.PlayArrow, null, tint = onPrimary, modifier = Modifier.size(24.dp))
                             }
                             Spacer(Modifier.width(12.dp))
                             Text(
@@ -311,17 +313,18 @@ fun RecapScreen(
                                     RecapPeriod.ALL -> "Sepanjang waktu"
                                 },
                                 fontSize = 13.sp,
-                                color = variant,
+                                fontWeight = FontWeight.SemiBold,
+                                color = onPrimary.copy(alpha = 0.9f),
                             )
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(16.dp))
                         Text(
                             "$plays",
-                            fontSize = 44.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = primary,
+                            fontSize = 56.sp,
+                            fontWeight = FontWeight.Black,
+                            color = onPrimary,
                         )
-                        Text("lagu diputar", fontSize = 14.sp, color = variant)
+                        Text("lagu diputar", fontSize = 14.sp, color = onPrimary.copy(alpha = 0.9f))
                     }
                 }
 

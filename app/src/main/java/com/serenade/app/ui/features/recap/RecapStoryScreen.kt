@@ -52,7 +52,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +76,20 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val SLIDE_MS = 5200
 private val StoryBg = Color(0xFF0B0B0F)
 private val StoryGray = Color(0xFF9A9A9E)
+
+/**
+ * Aksen dari tema bisa gelap (tema terang) sementara latar story selalu gelap →
+ * teks aksen jadi hitam-di-hitam. Terangkan aksen sampai ambang luminansi aman.
+ */
+internal fun Color.brightOnDark(minLuminance: Float = 0.55f): Color {
+    val lum = luminance()
+    if (lum >= minLuminance || lum >= 0.999f) return this
+    val t = ((minLuminance - lum) / (1f - lum)).coerceIn(0f, 1f)
+    return Color(red + (1f - red) * t, green + (1f - green) * t, blue + (1f - blue) * t, alpha)
+}
+
+/** Warna teks/ikon di atas tombol aksen solid agar selalu kontras. */
+private fun Color.onFill(): Color = if (luminance() > 0.6f) StoryBg else Color.White
 
 private sealed interface Slide {
     data object Intro : Slide
@@ -98,7 +114,7 @@ fun RecapStoryScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val accent = MiuixTheme.colorScheme.primary
+    val accent = MiuixTheme.colorScheme.primary.brightOnDark()
 
     val filtered = remember(events, period) { Stats.filter(events, period) }
     val plays = Stats.totalPlays(filtered)
@@ -259,16 +275,8 @@ fun RecapStoryScreen(
 
 @Composable
 private fun IntroSlide(plays: Int, period: RecapPeriod, accent: Color) {
-    // Teks muncul kata per kata; tahun/semua = "Serenade Wrapped".
-    val specs = if (period == RecapPeriod.MONTH) {
-        listOf(Triple("Recap", 58, Color.White), Triple("Bulan ini", 26, accent))
-    } else {
-        listOf(
-            Triple("Serenade", 38, StoryGray),
-            Triple("Wrapped", 76, Color.White),
-            Triple("${Stats.currentYear()}", 26, accent),
-        )
-    }
+    val big = if (period == RecapPeriod.MONTH) "Recap" else "Wrapped"
+    val sub = if (period == RecapPeriod.MONTH) "Bulan ini" else "${Stats.currentYear()}"
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(120); shown = true }
     val count = remember { Animatable(0f) }
@@ -281,31 +289,31 @@ private fun IntroSlide(plays: Int, period: RecapPeriod, accent: Color) {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        specs.forEachIndexed { i, (word, size, color) ->
-            val a by animateFloatAsState(
-                if (shown) 1f else 0f,
-                tween(550, delayMillis = i * 220),
-                label = "word$i",
-            )
-            Text(
-                word,
-                fontSize = size.sp,
-                fontWeight = if (size >= 58) FontWeight.Black else FontWeight.SemiBold,
-                color = color,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.graphicsLayer {
-                    alpha = a
-                    translationY = (1f - a) * 40f
-                },
-            )
-            Spacer(Modifier.height(6.dp))
+        val titleA by animateFloatAsState(if (shown) 1f else 0f, tween(620), label = "title")
+        Text(
+            big,
+            fontSize = 64.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+            style = TextStyle(brush = Brush.linearGradient(listOf(Color.White, accent))),
+            modifier = Modifier.graphicsLayer { alpha = titleA; translationY = (1f - titleA) * 36f },
+        )
+        val subA by animateFloatAsState(if (shown) 1f else 0f, tween(620, delayMillis = 180), label = "sub")
+        Box(
+            Modifier
+                .graphicsLayer { alpha = subA }
+                .clip(RoundedCornerShape(50))
+                .background(accent.copy(alpha = 0.18f))
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+        ) {
+            Text(sub, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = accent)
         }
         Spacer(Modifier.height(40.dp))
         Text(
             "${count.value.toInt()}",
-            fontSize = 84.sp,
+            fontSize = 96.sp,
             fontWeight = FontWeight.Black,
-            color = accent,
+            style = TextStyle(brush = Brush.linearGradient(listOf(accent, Color.White))),
         )
         Text("lagu diputar", fontSize = 18.sp, color = StoryGray)
     }
@@ -463,7 +471,12 @@ private fun OutroSlide(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Total", fontSize = 22.sp, color = StoryGray)
-            Text("$minutes", fontSize = 84.sp, fontWeight = FontWeight.Black, color = Color.White)
+            Text(
+                "$minutes",
+                fontSize = 84.sp,
+                fontWeight = FontWeight.Black,
+                style = TextStyle(brush = Brush.linearGradient(listOf(Color.White, accent))),
+            )
             Text("menit didengar • $artists artis", fontSize = 17.sp, color = StoryGray)
         }
         Spacer(Modifier.height(48.dp))
@@ -481,12 +494,12 @@ private fun OutroSlide(
                 contentAlignment = Alignment.Center,
             ) {
                 if (sharing) {
-                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    CircularProgressIndicator(color = accent.onFill(), modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Share, null, tint = Color.White, modifier = Modifier.size(19.dp))
+                        Icon(Icons.Rounded.Share, null, tint = accent.onFill(), modifier = Modifier.size(19.dp))
                         Spacer(Modifier.width(8.dp))
-                        Text("Bagikan gambar recap", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("Bagikan gambar recap", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = accent.onFill())
                     }
                 }
             }
