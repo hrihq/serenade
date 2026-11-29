@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.28 / versionCode 36** (CI run 45014816269 SUKSES). System overlay Dynamic Island di luar app (`SYSTEM_ALERT_WINDOW`), login YouTube Music & Spotify via WebView cookie (`SAPISID`, `sp_dc`), kartu tumpuk swipeable + dynamic expand di Home, FlowRow palet warna + animasi tema, transisi tab directional slide non-bounce, dan motion blur di navbar/island diimplementasikan. Desktop on hold.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.30 / versionCode 38** (lihat changelog paling akhir). System overlay Dynamic Island di luar app (`SYSTEM_ALERT_WINDOW`), login YouTube Music & Spotify via WebView cookie (`SAPISID`, `sp_dc`), kartu tumpuk swipeable + dynamic expand di Home, FlowRow palet warna + animasi tema, transisi tab directional slide non-bounce, dan motion blur di navbar/island diimplementasikan. Desktop on hold.
 Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 
 ## Identitas
@@ -581,3 +581,9 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
   - `serenade-legacy.apk` (Android 10–12): 9.994.008 byte, SHA-256 `FFAE2DA47E8724727874BB412F24ADF17CE22E22356808F60277713CA34F8EA8`.
 - **API OTA & Unduhan**: Endpoint `releases/latest/download/serenade-modern.apk` dan `serenade-legacy.apk` terverifikasi HTTP 200.
 - **Situs & GitHub Pages**: Repo `hrihq/serenade-site` diperbarui ke v1.28 (commit `e317b55`), Pages deploy `45497649667` SUKSES di https://hrihq.github.io/serenade-site/.
+
+## 2026-11-28 — v1.29 (versionCode 37) — belum dirilis
+
+- **Fix widget "Tidak dapat memuat widget" (root cause)**: semua layout widget memakai `<View>` (`android.view.View`) yang TIDAK ber-annotasi `@RemoteView` → host inflate gagal (`Class not allowed to be inflated android.view.View`) di SEMUA varian. Diganti `<FrameLayout>`. Turut: per-variant capability flags di `WidgetUpdater` (hasArt/hasEq/hasCast/hasPrev) agar `setViewId` tak menunjuk id yang tak ada di layout varian tertentu.
+- **Poles widget**: ikon app jadi **bulat** (`serenade_icon_round.png` + ring `widget_icon_ring.xml`), tombol putar berdenyut saat memutar (alpha sinus RemoteViews), tick widget dipercepat (450→300 ms saat playing). Notifikasi media: `setCategory(CATEGORY_TRANSPORT)` + `FOREGROUND_SERVICE_IMMEDIATE` + `setShowWhen(false)` untuk kompat OEM (vivo OriginOS / Samsung Now Bar).
+- **Dynamic Island iQOO/OriginOS**: bukan kapsul in-app, tapi media notification + MediaSession sistem. Di OriginOS aktifkan **设置 → 通知与状态栏 → 更多通知设置 → 显示原子随身听**. Selain itu wajib: izin notifikasi, autostart ON, dan battery "tanpa batas" (OriginOS agresif membunuh foreground service → MediaSession hilang → island tak muncul).

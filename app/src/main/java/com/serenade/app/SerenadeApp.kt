@@ -55,7 +55,7 @@ class SerenadeApp : Application() {
                 if (com.serenade.app.widget.WidgetUpdater.hasWidgets(this@SerenadeApp)) {
                     com.serenade.app.widget.WidgetUpdater.updateAll(this@SerenadeApp)
                 }
-                delay(if (engine.isPlaying.value) 450 else 5000)
+                delay(if (engine.isPlaying.value) 300 else 5000)
             }
         }
     }

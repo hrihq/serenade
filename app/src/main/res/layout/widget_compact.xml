@@ -14,9 +14,11 @@
 
     <ImageView
         android:id="@+id/w_brand_icon"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
-        android:src="@drawable/serenade_icon"
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:padding="1.5dp"
+        android:background="@drawable/widget_icon_ring"
+        android:src="@drawable/serenade_icon_round"
         android:contentDescription="Serenade" />
 
     <FrameLayout

@@ -132,6 +132,9 @@ class PlaybackService : MediaSessionService() {
             .setStyle(
                 MediaStyleNotificationHelper.MediaStyle(s).setShowActionsInCompactView(0, 1, 2),
             )
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setShowWhen(false)
             .setOngoing(player.playWhenReady)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

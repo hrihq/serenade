@@ -175,6 +175,11 @@ object WidgetUpdater {
             )
         }
 
+        // Denyut halus tombol putar saat memutar (RemoteViews tick-driven).
+        val tNow = System.currentTimeMillis()
+        val pulse = if (playing) 0.82f + 0.18f * (0.5f + 0.5f * kotlin.math.sin(tNow / 380.0).toFloat()) else 1f
+        rv.setFloat(R.id.w_play, "setAlpha", pulse)
+
         val accent = getAccentColor(context)
 
         // Kontrol lengkap (medium/wide): shuffle, repeat, cast.
