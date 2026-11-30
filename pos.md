@@ -582,7 +582,7 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **API OTA & Unduhan**: Endpoint `releases/latest/download/serenade-modern.apk` dan `serenade-legacy.apk` terverifikasi HTTP 200.
 - **Situs & GitHub Pages**: Repo `hrihq/serenade-site` diperbarui ke v1.28 (commit `e317b55`), Pages deploy `45497649667` SUKSES di https://hrihq.github.io/serenade-site/.
 
-## 2026-11-28 — v1.29 (versionCode 37) — belum dirilis
+## 2026-11-28 — v1.29 (versionCode 37) — DIRILIS 2026-11-30
 
 - **Fix widget "Tidak dapat memuat widget" (root cause)**: semua layout widget memakai `<View>` (`android.view.View`) yang TIDAK ber-annotasi `@RemoteView` → host inflate gagal (`Class not allowed to be inflated android.view.View`) di SEMUA varian. Diganti `<FrameLayout>`. Turut: per-variant capability flags di `WidgetUpdater` (hasArt/hasEq/hasCast/hasPrev) agar `setViewId` tak menunjuk id yang tak ada di layout varian tertentu.
 - **Poles widget**: ikon app jadi **bulat** (`serenade_icon_round.png` + ring `widget_icon_ring.xml`), tombol putar berdenyut saat memutar (alpha sinus RemoteViews), tick widget dipercepat (450→300 ms saat playing). Notifikasi media: `setCategory(CATEGORY_TRANSPORT)` + `FOREGROUND_SERVICE_IMMEDIATE` + `setShowWhen(false)` untuk kompat OEM (vivo OriginOS / Samsung Now Bar).
