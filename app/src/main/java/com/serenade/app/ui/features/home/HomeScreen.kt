@@ -178,7 +178,7 @@ fun HomeScreen(
                 val artist = remember { ArtistRotator.next() }
                 var artistSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
                 LaunchedEffect(artist) {
-                    artistSongs = InnerTube.searchSongs(artist).take(12)
+                    artistSongs = runCatching { InnerTube.searchSongs(artist) }.getOrDefault(emptyList()).take(12)
                 }
                 Column(Modifier.animateItem().animateContentSize()) {
                     SectionTitle("Lagu artis • $artist")
