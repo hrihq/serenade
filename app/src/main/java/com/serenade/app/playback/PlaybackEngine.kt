@@ -99,6 +99,8 @@ class PlaybackEngine(
     private var highlightJob: Job? = null
     private var consecutiveFailures = 0
     private var radioAppending = false
+    // URL stream pernah gagal I/O untuk lagu ini → sudah dicoba resolve ulang.
+    private var ioRetrySongId: String? = null
 
     /** Putar untuk recap/story: setelah lagu habis, BERHENTI (jangan lanjut radio). */
     private var highlightMode = false
@@ -119,6 +121,7 @@ class PlaybackEngine(
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
+                    ioRetrySongId = null
                     val d = player.duration
                     if (d > 0) _durationMs.value = d
                 }
@@ -146,6 +149,24 @@ class PlaybackEngine(
                             append('.').append(it.methodName).append(':').append(it.lineNumber)
                         }
                     }
+                }
+                // URL stream bisa kedaluwarsa/ditolak (EOF / IO error) walau
+                // masih di cache. Buang cache + resolve URL segar sekali.
+                val song = currentSong
+                val ioFailure = error.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+                if (ioFailure && song != null && ioRetrySongId != song.videoId &&
+                    !song.videoId.startsWith("ne:") && song.localUri.isBlank() &&
+                    offline.fileFor(song.videoId) == null
+                ) {
+                    ioRetrySongId = song.videoId
+                    StreamResolver.invalidate(song.videoId)
+                    player.playWhenReady = false
+                    _error.value = null
+                    playCurrent()
+                    return
                 }
                 _error.value = "Gagal memutar: ${error.errorCodeName} ($detail)"
                 consecutiveFailures++
@@ -187,6 +208,7 @@ class PlaybackEngine(
 
     fun playQueue(songs: List<Song>, startIndex: Int) {
         if (songs.isEmpty()) return
+        ioRetrySongId = null
         highlightMode = false
         _queue.value = songs
         _index.value = startIndex.coerceIn(0, songs.lastIndex)

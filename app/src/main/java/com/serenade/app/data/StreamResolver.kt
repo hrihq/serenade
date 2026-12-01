@@ -44,6 +44,12 @@ object StreamResolver {
         }
     }
 
+    /** Buang URL cache untuk videoId (dipakai saat URL lama ditolak server). */
+    fun invalidate(videoId: String) {
+        cache.remove(videoId)
+        cache.remove("$videoId:low")
+    }
+
     suspend fun resolve(videoId: String, lowBitrate: Boolean = false): ResolvedStream {
         val cacheKey = if (lowBitrate) "$videoId:low" else videoId
         cache.get(cacheKey)?.let {
