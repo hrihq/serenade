@@ -587,3 +587,12 @@ Authorization API + device-flow TV dua-duanya gagal di jaringan user
 - **Fix widget "Tidak dapat memuat widget" (root cause)**: semua layout widget memakai `<View>` (`android.view.View`) yang TIDAK ber-annotasi `@RemoteView` → host inflate gagal (`Class not allowed to be inflated android.view.View`) di SEMUA varian. Diganti `<FrameLayout>`. Turut: per-variant capability flags di `WidgetUpdater` (hasArt/hasEq/hasCast/hasPrev) agar `setViewId` tak menunjuk id yang tak ada di layout varian tertentu.
 - **Poles widget**: ikon app jadi **bulat** (`serenade_icon_round.png` + ring `widget_icon_ring.xml`), tombol putar berdenyut saat memutar (alpha sinus RemoteViews), tick widget dipercepat (450→300 ms saat playing). Notifikasi media: `setCategory(CATEGORY_TRANSPORT)` + `FOREGROUND_SERVICE_IMMEDIATE` + `setShowWhen(false)` untuk kompat OEM (vivo OriginOS / Samsung Now Bar).
 - **Dynamic Island iQOO/OriginOS**: bukan kapsul in-app, tapi media notification + MediaSession sistem. Di OriginOS aktifkan **设置 → 通知与状态栏 → 更多通知设置 → 显示原子随身听**. Selain itu wajib: izin notifikasi, autostart ON, dan battery "tanpa batas" (OriginOS agresif membunuh foreground service → MediaSession hilang → island tak muncul).
+
+## 2026-12-01 - v1.30 (versionCode 38) - DIRILIS 2026-12-01
+
+- **Fix playback EOF/IO**: laporan user "Gagal memutar: ERROR_CODE_IO_UNSPECIFIED (EOFException)" pada lagu NOAH. Akar: URL stream di cache `StreamResolver` bisa kedaluwarsa/ditolak server walau TTL cache belum habis. `StreamResolver.invalidate(videoId)` baru membuang cache normal + `:low`. `PlaybackEngine.onPlayerError` kini mendeteksi ERROR_CODE_IO_UNSPECIFIED/NETWORK_CONNECTION_FAILED/TIMEOUT/BAD_HTTP_STATUS, invalidate cache, lalu `playCurrent()` ulang SEKALI per lagu (guard `ioRetrySongId`, reset saat STATE_READY / `playQueue`). Dilewati untuk lagu `ne:` (NewPipe lokal), `localUri` lokal, dan file offline.
+- **CI**: GitHub Actions **46742614944 SUKSES** (17m10s) untuk commit `20c09e8`.
+- **Release publik**: `v1.30` https://github.com/hrihq/serenade-site/releases/tag/v1.30. Situs commit `9c93511`.
+  - `serenade-modern.apk`: 9.884.696 byte, SHA-256 `0C0FB444AEB270EE62125B6A48BE835CFABB70311478C3FC8FC666D6FAA425D9`.
+  - `serenade-legacy.apk`: 10.054.684 byte, SHA-256 `467561B162A3F3B2E353D7805363FCEFD8F788989DA811DE2544E621B777096F`.
+- **OTA**: `releases/latest/download/serenade-modern.apk` & `serenade-legacy.apk` terverifikasi HTTP 200 dengan ukuran benar.
