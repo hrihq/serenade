@@ -1,7 +1,7 @@
 # POS — Konteks Proyek Serenade
 
 Baca file ini dulu di session baru sebelum kerja apa pun di repo ini.
-Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. Versi kode mobile aktif: **1.30 / versionCode 38** (lihat changelog paling akhir). System overlay Dynamic Island di luar app (`SYSTEM_ALERT_WINDOW`), login YouTube Music & Spotify via WebView cookie (`SAPISID`, `sp_dc`), kartu tumpuk swipeable + dynamic expand di Home, FlowRow palet warna + animasi tema, transisi tab directional slide non-bounce, dan motion blur di navbar/island diimplementasikan. Desktop on hold.
+Instruksi tetap terbaru: JANGAN PERNAH build atau test lokal Android; selalu gunakan GitHub Actions. Equalizer tetap DIHAPUS. JANGAN RILIS (release/tag/situs) kecuali user bilang eksplisit "rilis"; build CI + commit kode boleh, publikasi tunggu perintah. Versi kode mobile aktif: **1.30 / versionCode 38** (lihat changelog paling akhir). System overlay Dynamic Island di luar app (`SYSTEM_ALERT_WINDOW`), login YouTube Music & Spotify via WebView cookie (`SAPISID`, `sp_dc`), kartu tumpuk swipeable + dynamic expand di Home, FlowRow palet warna + animasi tema, transisi tab directional slide non-bounce, dan motion blur di navbar/island diimplementasikan. Desktop on hold.
 Terakhir diperbarui: 2026-11-22. Lihat catatan paling akhir.
 
 ## Identitas
