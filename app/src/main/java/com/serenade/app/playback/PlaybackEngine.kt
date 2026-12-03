@@ -116,6 +116,9 @@ class PlaybackEngine(
     /** Putar untuk recap/story: setelah lagu habis, BERHENTI (jangan lanjut radio). */
     private var highlightMode = false
 
+    // Kacak song ID untuk retry saat error IO (direset saat player READY, di-set saat error).
+    private var ioRetrySongId: String? = null
+
     // Peralihan halus antar lagu (volume ramp), bisa dimatikan di Pengaturan → Audio.
     private val fadeOutMs = 3400L
     private val fadeInMs = 2400L
