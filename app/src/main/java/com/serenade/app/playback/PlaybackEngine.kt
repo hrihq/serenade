@@ -112,7 +112,6 @@ class PlaybackEngine(
     private var radioAppending = false
     private var pendingSeekMs: Long? = null
     // Posisi yang harus dilompati saat player pertama kali siap (lanjutkan sesi).
-    private var pendingSeekMs: Long? = null
 
     /** Putar untuk recap/story: setelah lagu habis, BERHENTI (jangan lanjut radio). */
     private var highlightMode = false
