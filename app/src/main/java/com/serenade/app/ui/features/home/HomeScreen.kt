@@ -21,8 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -45,19 +45,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.serenade.app.data.HomeShelf
 import com.serenade.app.data.InnerTube
-import com.serenade.app.data.LibraryStore
 import com.serenade.app.data.LocalPlaylist
-import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.PlaylistRef
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.Artwork
-import com.serenade.app.ui.components.SectionTitle
 import com.serenade.app.ui.components.ShimmerBox
 import com.serenade.app.ui.components.pressClickable
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -71,6 +71,20 @@ private object ArtistRotator {
     fun next(): String = names[i++ % names.size]
 }
 
+private val AuroraGradient = Brush.verticalGradient(
+    listOf(
+        Color(0xFF6366F9),
+        Color(0xFF8B5CF6),
+        Color(0xFFEC4899),
+        Color(0xFFF472B6),
+        Color(0xFFF87171),
+        Color(0xFFFB923C),
+        Color(0xFFEAB308),
+        Color(0xFF84CC16),
+    ),
+    tileMode = androidx.compose.foundation.layout.tileMode.Repeat,
+)
+
 private val MOODS = listOf(
     "Santai" to "lagu santai akustik indonesia",
     "Semangat" to "lagu semangat pop rock indonesia",
@@ -82,16 +96,15 @@ private val MOODS = listOf(
 
 enum class HomeFolder(val label: String) {
     ALL("Semua"),
-    MIXES("Koleksi Mix"),
+    MIXES("Mix"),
     MOODS("Suasana"),
-    ARTISTS("Artis Pilihan"),
+    ARTISTS("Artis"),
 }
 
 @Composable
 fun HomeScreen(
     state: HomeUiState,
     favoritesCount: Int,
-    events: List<PlayEvent>,
     onPlaySongs: (List<Song>, Int) -> Unit,
     onPlayFavorites: () -> Unit,
     onOpenPlaylist: (PlaylistRef) -> Unit,
@@ -100,9 +113,7 @@ fun HomeScreen(
     bottomPadding: Dp,
     topPadding: Dp = 0.dp,
     listState: LazyListState = rememberLazyListState(),
-    lastSession: LibraryStore.LastSession? = null,
     pinnedPlaylists: List<LocalPlaylist> = emptyList(),
-    onResumeSession: () -> Unit = {},
     onOpenLocalPlaylist: (LocalPlaylist) -> Unit = {},
 ) {
     var activeFolder by remember { mutableStateOf(HomeFolder.ALL) }
@@ -112,14 +123,34 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 20.dp),
     ) {
-        item(key = "greeting") { GreetingHeader() }
-        if (lastSession != null) {
-            item(key = "resume_session") {
+        item(key = "header") { HomeHeader() }
+
+        val feed = state.feed
+        if (!state.loading && state.error == null && feed != null && feed.shelves.isNotEmpty()) {
+            item(key = "hero") {
                 Box(Modifier.animateItem()) {
-                    ResumeSessionCard(lastSession, onResumeSession)
+                    val shelf = feed.shelves.first()
+                    val song = shelf.songs.firstOrNull()
+                    if (song != null) {
+                        HomeHero(shelf = shelf, song = song, onPlay = { onPlaySongs(shelf.songs, 0) })
+                    }
                 }
             }
         }
+
+        item(key = "quick") {
+            QuickTiles(
+                favoritesCount = favoritesCount,
+                onPlayFavorites = onPlayFavorites,
+                onShuffleAll = {
+                    val all = feed?.shelves.orEmpty().flatMap { it.songs }
+                        .distinctBy { it.videoId }
+                        .shuffled()
+                    if (all.isNotEmpty()) onPlaySongs(all, 0)
+                },
+            )
+        }
+
         if (pinnedPlaylists.isNotEmpty()) {
             item(key = "pinned_playlists") {
                 Box(Modifier.animateItem()) {
@@ -127,7 +158,7 @@ fun HomeScreen(
                 }
             }
         }
-        item(key = "streak_rewards") { Box(Modifier.animateItem()) { ListeningStreakRewardsCard(events) } }
+
         item(key = "folder_tabs") {
             FolderCategoryTabs(active = activeFolder, onSelect = { activeFolder = it })
         }
@@ -170,8 +201,6 @@ fun HomeScreen(
         }
         if (state.loading || state.error != null) return@LazyColumn
 
-        val feed = state.feed
-
         // ── Lagu artis: satu artis per buka aplikasi, bergilir ──
         if (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.ARTISTS) {
             item(key = "artist-shelf") {
@@ -181,11 +210,11 @@ fun HomeScreen(
                     artistSongs = runCatching { InnerTube.searchSongs(artist) }.getOrDefault(emptyList()).take(12)
                 }
                 Column(Modifier.animateItem().animateContentSize()) {
-                    SectionTitle("Lagu artis • $artist")
+                    ShelfHeading("Lagu artis", artist)
                     if (artistSongs.isNotEmpty()) {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             itemsIndexed(artistSongs, key = { _, s -> "as-${s.videoId}" }) { index, song ->
                                 SongCard(
@@ -201,40 +230,23 @@ fun HomeScreen(
             }
         }
 
-        // ── Mood discovery: chip mood → langsung putar mix ──
+        // ── Mood discovery ──
         if (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MOODS) {
             item(key = "moods") {
                 Column(Modifier.animateItem()) {
-                    SectionTitle("Mood discovery")
+                    ShelfHeading("Suasana")
                     LazyRow(
                         contentPadding = PaddingValues(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        itemsIndexed(MOODS, key = { i, m -> "mood-$i" }) { _, (label, query) ->
-                            Box(
-                                Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(MiuixTheme.colorScheme.surfaceContainer)
-                                    .pressClickable(onClick = { onMood(query) })
-                                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                            ) {
-                                Text(
-                                    label,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
+                        itemsIndexed(MOODS, key = { i, m -> "mood-$i" }) { index, (label, query) ->
+                            MoodCard(
+                                label = label,
+                                seed = index,
+                                onClick = { onMood(query) },
+                            )
                         }
                     }
-                }
-            }
-        }
-
-        if (favoritesCount > 0 && (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MIXES)) {
-            item(key = "fav-quick") {
-                Box(Modifier.animateItem()) {
-                    FavoritesQuickCard(count = favoritesCount, onClick = onPlayFavorites)
                 }
             }
         }
@@ -242,12 +254,11 @@ fun HomeScreen(
         if (feed != null && (activeFolder == HomeFolder.ALL || activeFolder == HomeFolder.MIXES)) {
             itemsIndexed(feed.shelves, key = { _, s -> "shelf-${s.title}" }) { index, shelf ->
                 Column(Modifier.animateItem()) {
-                    Spacer(Modifier.height(6.dp))
-                    SectionTitle(shelf.title)
+                    ShelfHeading(shelf.title, "${shelf.songs.size} lagu")
                     if (shelf.songs.isNotEmpty()) {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 20.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             itemsIndexed(shelf.songs, key = { _, s -> "s-${s.videoId}" }) { idx, song ->
                                 SongCard(
@@ -266,40 +277,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun FolderCategoryTabs(
-    active: HomeFolder,
-    onSelect: (HomeFolder) -> Unit,
-) {
-    LazyRow(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(HomeFolder.entries) { _, folder ->
-            val isSelected = active == folder
-            val colors = MiuixTheme.colorScheme
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 8.dp, bottomEnd = 8.dp))
-                    .background(if (isSelected) colors.primary else colors.surfaceContainer)
-                    .pressClickable(onClick = { onSelect(folder) })
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    folder.label,
-                    fontSize = 12.5.sp,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (isSelected) colors.onPrimary else colors.onSurface,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun GreetingHeader() {
+private fun HomeHeader() {
     val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     val greeting = when (hour) {
         in 4..10 -> "Selamat pagi"
@@ -307,72 +285,204 @@ private fun GreetingHeader() {
         in 15..18 -> "Selamat sore"
         else -> "Selamat malam"
     }
-    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 6.dp)) {
-        Text(
-            text = greeting,
-            fontSize = 13.sp,
-            letterSpacing = 0.4.sp,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .background(AuroraGradient)
+            .clip(RoundedCornerShape(32.dp))
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart),
+            verticalArrangement = Arrangement.End,
+            horizontalAlignment = Alignment.Start,
+        ) {
+            Text(
+                text = greeting.uppercase(),
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.6.sp,
+                color = Color.White.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Mau dengar\napa hari ini?",
+                fontSize = 30.sp,
+                lineHeight = 33.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.6).sp,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+@Composable
+private fun QuickTiles(
+    favoritesCount: Int,
+    onPlayFavorites: () -> Unit,
+    onShuffleAll: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        QuickTile(
+            title = "Favorit",
+            subtitle = if (favoritesCount > 0) "$favoritesCount lagu" else "Belum ada",
+            icon = Icons.Rounded.Favorite,
+            onClick = onPlayFavorites,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = "Mau dengar apa hari ini?",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = MiuixTheme.colorScheme.onSurface,
+        QuickTile(
+            title = "Acak semua",
+            subtitle = "Kejutan",
+            icon = Icons.Rounded.Shuffle,
+            onClick = onShuffleAll,
+            modifier = Modifier.weight(1f),
+            secondary = true,
         )
     }
 }
 
 @Composable
-private fun FavoritesQuickCard(count: Int, onClick: () -> Unit) {
+private fun QuickTile(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    secondary: Boolean = false,
+) {
+    val colors = MiuixTheme.colorScheme
+    val bg = if (secondary) {
+        Brush.linearGradient(listOf(colors.surfaceContainerHigh, colors.surfaceContainer))
+    } else {
+        Brush.linearGradient(listOf(colors.primaryContainer, colors.secondaryContainer))
+    }
+    val fg = if (secondary) colors.onSurface else colors.onPrimaryContainer
     Row(
-        modifier = Modifier
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .fillMaxWidth()
+        modifier = modifier
+            .height(66.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.horizontalGradient(
-                    listOf(
-                        MiuixTheme.colorScheme.primaryContainer,
-                        MiuixTheme.colorScheme.secondaryContainer,
-                    ),
-                ),
-            )
+            .background(bg)
             .pressClickable(onClick)
-            .padding(14.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
-            Modifier.size(46.dp).clip(CircleShape).background(MiuixTheme.colorScheme.primary),
+            Modifier.size(38.dp).clip(CircleShape).background(fg.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Rounded.PlayArrow,
-                contentDescription = null,
-                tint = MiuixTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(26.dp),
-            )
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
         }
         Column(Modifier.weight(1f)) {
+            Text(title, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(
-                "Favorit Anda",
-                color = MiuixTheme.colorScheme.onPrimaryContainer,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                "$count lagu • putar semua",
-                color = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
-                fontSize = 12.5.sp,
+                subtitle,
+                color = fg.copy(alpha = 0.7f),
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Icon(
-            Icons.Rounded.Favorite,
-            contentDescription = null,
-            tint = MiuixTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f),
-            modifier = Modifier.size(22.dp),
+    }
+}
+
+@Composable
+private fun FolderCategoryTabs(
+    active: HomeFolder,
+    onSelect: (HomeFolder) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .clip(RoundedCornerShape(50))
+            .background(colors.surfaceContainer)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        HomeFolder.entries.forEach { folder ->
+            val isSelected = active == folder
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSelected) colors.primary else Color.Transparent)
+                    .pressClickable(onClick = { onSelect(folder) })
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    folder.label,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) colors.onPrimary else colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShelfHeading(title: String, subtitle: String? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 22.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(
+            text = title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-0.2).sp,
+            color = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                modifier = Modifier.padding(start = 8.dp, bottom = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoodCard(label: String, seed: Int, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    val auroraPalettes = listOf(
+        listOf(Color(0xFF6366F9), Color(0xFF8B5CF6)),
+        listOf(Color(0xFFEC4899), Color(0xFFF472B6)),
+        listOf(Color(0xFFF87171), Color(0xFFFB923C)),
+        listOf(Color(0xFFEAB308), Color(0xFF84CC16)),
+    )
+    val palette = auroraPalettes[seed % auroraPalettes.size]
+    Box(
+        modifier = Modifier
+            .width(124.dp)
+            .height(80.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.linearGradient(palette))
+            .pressClickable(onClick),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.align(Alignment.BottomStart).padding(14.dp),
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
         )
     }
 }
@@ -387,28 +497,28 @@ private fun SongCard(
     // Kartu lagu: artwork dengan tinggi/radius bervariasi + teks rata kiri.
     val variant = (song.title.hashCode() + index) % 3
     val artH = when (variant) {
-        0 -> 150.dp
-        1 -> 132.dp
-        else -> 166.dp
+        0 -> 158.dp
+        1 -> 140.dp
+        else -> 174.dp
     }
     val corner = when (variant) {
-        0 -> 18.dp
-        1 -> 30.dp
-        else -> 24.dp
+        0 -> 20.dp
+        1 -> 32.dp
+        else -> 26.dp
     }
     Column(
         modifier = modifier
-            .width(150.dp)
+            .width(158.dp)
             .padding(bottom = 4.dp)
             .pressClickable(onClick),
     ) {
-        Artwork(song.thumbnail, 150.dp, corner = corner, height = artH)
+        Artwork(song.thumbnail, 158.dp, corner = corner, height = artH)
         Text(
             text = song.title,
-            modifier = Modifier.padding(top = 9.dp),
+            modifier = Modifier.padding(top = 10.dp),
             color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -424,26 +534,30 @@ private fun SongCard(
 
 @Composable
 private fun HomeShimmer() {
-    Column(
-        Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(start = 20.dp, top = 12.dp)) {
-            ShimmerBox(Modifier.width(110.dp).height(14.dp), corner = 7.dp)
-            Spacer(Modifier.height(8.dp))
-            ShimmerBox(Modifier.width(240.dp).height(26.dp), corner = 8.dp)
-        }
-        Spacer(Modifier.height(24.dp))
-        ShimmerBox(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(74.dp), corner = 20.dp)
-        Spacer(Modifier.height(24.dp))
-        ShimmerBox(Modifier.padding(start = 20.dp).width(140.dp).height(18.dp), corner = 8.dp)
-        Spacer(Modifier.height(12.dp))
+    Column(Modifier.fillMaxWidth()) {
+        ShimmerBox(
+            Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(216.dp),
+            corner = 28.dp,
+        )
+        Spacer(Modifier.height(16.dp))
         Row(
-            Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            repeat(2) {
+                ShimmerBox(Modifier.weight(1f).height(66.dp), corner = 20.dp)
+            }
+        }
+        Spacer(Modifier.height(28.dp))
+        ShimmerBox(Modifier.padding(start = 22.dp).width(140.dp).height(20.dp), corner = 8.dp)
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             repeat(3) {
                 Column {
-                    ShimmerBox(Modifier.size(150.dp), corner = 18.dp)
+                    ShimmerBox(Modifier.size(158.dp), corner = 22.dp)
                     Spacer(Modifier.height(8.dp))
                     ShimmerBox(Modifier.width(120.dp).height(12.dp), corner = 6.dp)
                     Spacer(Modifier.height(5.dp))
@@ -455,72 +569,12 @@ private fun HomeShimmer() {
 }
 
 @Composable
-private fun ResumeSessionCard(session: LibraryStore.LastSession, onResume: () -> Unit) {
-    val sec = (session.positionMs / 1000).toInt()
-    val timeStr = "${sec / 60}:${(sec % 60).toString().padStart(2, '0')}"
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainer)
-            .border(1.dp, MiuixTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(20.dp))
-            .pressClickable(onClick = onResume)
-            .padding(14.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Artwork(session.song.thumbnail, 48.dp, corner = 12.dp, height = 48.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Lanjutkan Mendengarkan",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MiuixTheme.colorScheme.primary,
-                )
-                Text(
-                    text = session.song.title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = "${session.song.artist} • Posisi $timeStr",
-                    fontSize = 12.sp,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(MiuixTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.PlayArrow,
-                    contentDescription = "Lanjutkan",
-                    tint = MiuixTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun PinnedPlaylistsShelf(
     playlists: List<LocalPlaylist>,
     onOpen: (LocalPlaylist) -> Unit,
 ) {
-    Column(Modifier.padding(bottom = 6.dp)) {
-        SectionTitle("Playlist Tersemat")
+    Column(Modifier.padding(bottom = 2.dp)) {
+        ShelfHeading("Playlist tersemat")
         LazyRow(
             contentPadding = PaddingValues(horizontal = 20.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -528,17 +582,17 @@ private fun PinnedPlaylistsShelf(
             items(playlists, key = { "pinned-${it.id}" }) { pl ->
                 Column(
                     modifier = Modifier
-                        .width(130.dp)
+                        .width(138.dp)
                         .pressClickable(onClick = { onOpen(pl) }),
                 ) {
                     val cover = pl.coverPath.ifBlank { pl.songs.firstOrNull()?.thumbnail.orEmpty() }
-                    Artwork(cover, 130.dp, corner = 18.dp, height = 130.dp)
+                    Artwork(cover, 138.dp, corner = 22.dp, height = 138.dp)
                     Text(
                         text = pl.name,
                         modifier = Modifier.padding(top = 8.dp),
                         color = MiuixTheme.colorScheme.onSurface,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

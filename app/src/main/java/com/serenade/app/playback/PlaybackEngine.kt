@@ -67,6 +67,17 @@ class PlaybackEngine(
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs
 
+    fun restoreSession() {
+        if (_queue.value.isNotEmpty()) return
+        val sess = library.lastSession.value ?: return
+        _queue.value = listOf(sess.song)
+        _index.value = 0
+        rebuildOrder(keepCurrent = true)
+        _positionMs.value = sess.positionMs.coerceAtLeast(0L)
+        _durationMs.value = if (sess.song.durationSec > 0) sess.song.durationSec * 1000L else 0L
+        pendingSeekMs = sess.positionMs
+    }
+
     private val _durationMs = MutableStateFlow(0L)
     val durationMs: StateFlow<Long> = _durationMs
 
@@ -99,8 +110,9 @@ class PlaybackEngine(
     private var highlightJob: Job? = null
     private var consecutiveFailures = 0
     private var radioAppending = false
-    // URL stream pernah gagal I/O untuk lagu ini → sudah dicoba resolve ulang.
-    private var ioRetrySongId: String? = null
+    private var pendingSeekMs: Long? = null
+    // Posisi yang harus dilompati saat player pertama kali siap (lanjutkan sesi).
+    private var pendingSeekMs: Long? = null
 
     /** Putar untuk recap/story: setelah lagu habis, BERHENTI (jangan lanjut radio). */
     private var highlightMode = false

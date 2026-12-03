@@ -522,7 +522,6 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                     Tab.HOME -> HomeScreen(
                                         state = home,
                                         favoritesCount = favorites.size,
-                                        events = events,
                                         topPadding = headerInset,
                                         onPlaySongs = playSongs,
                                         onPlayFavorites = { if (favorites.isNotEmpty()) engine.playQueue(favorites, 0) },
@@ -536,9 +535,7 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                                         },
                                         bottomPadding = bottomPad,
                                         listState = homeListState,
-                                        lastSession = lastSession,
                                         pinnedPlaylists = playlists.filter { it.id in pinnedPlaylists },
-                                        onResumeSession = engine::resumeLastSession,
                                         onOpenLocalPlaylist = { overlay = Overlay.LocalPlaylist(it.id) },
                                     )
                                     Tab.SEARCH -> SearchScreen(

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -65,6 +66,9 @@ fun LibraryScreen(
     onOpenNetEase: () -> Unit,
     onMore: (Song) -> Unit,
 ) {
+    val primary = MiuixTheme.colorScheme.primary
+    val colors = MiuixTheme.colorScheme
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = topPadding, bottom = bottomPadding + 20.dp),
@@ -84,7 +88,7 @@ fun LibraryScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
-                            Modifier
+                            modifier = Modifier
                                 .size(112.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(MiuixTheme.colorScheme.surfaceContainer),
@@ -113,7 +117,7 @@ fun LibraryScreen(
                             .pressClickable(onClick = { onOpenLocalPlaylist(pl.id) }),
                     ) {
                         Box(
-                            Modifier
+                            modifier = Modifier
                                 .size(112.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(MiuixTheme.colorScheme.primaryContainer),
@@ -179,49 +183,49 @@ fun LibraryScreen(
             }
         }
 
-        // ── Recap pendengaran ──
+        // ── Napak lagu party ──
         item(key = "recap-card") {
-            Row(
+            Box(
                 modifier = Modifier
                     .padding(horizontal = 20.dp, vertical = 10.dp)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                    .background(LiquidAurora.gradient.copy(alpha = 0.15f))
                     .pressClickable(onOpenRecap)
                     .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    Modifier
+                    modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                        .background(primary.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Rounded.BarChart,
                         contentDescription = null,
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = primary,
                         modifier = Modifier.size(24.dp),
                     )
                 }
                 Column(Modifier.weight(1f).padding(start = 14.dp)) {
                     Text(
-                        "Recap Anda",
+                        "Napak lagu party",
                         fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MiuixTheme.colorScheme.onSurface,
+                        color = primary,
                     )
                     Text(
-                        "Statistik dengar bulanan & tahunan",
+                        "Ringkasan progres & lagu favorit minggu ini",
                         fontSize = 12.sp,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        color = colors.onSurfaceVariantSummary,
                     )
                 }
                 Icon(
                     Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    tint = colors.onSurfaceVariantSummary,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -240,16 +244,16 @@ fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier
+                    modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                        .background(primary.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Rounded.Download,
                         contentDescription = null,
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = primary,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -288,7 +292,7 @@ fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier
+                    modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)),
@@ -336,16 +340,16 @@ fun LibraryScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    Modifier
+                    modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                        .background(primary.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Rounded.HighQuality,
                         contentDescription = null,
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = primary,
                         modifier = Modifier.size(24.dp),
                     )
                 }

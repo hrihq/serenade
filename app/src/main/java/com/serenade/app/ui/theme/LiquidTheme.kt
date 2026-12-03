@@ -68,6 +68,24 @@ object LiquidAccent {
     val highlight = MiuixBlueHighlight
 }
 
+/** Aurora gradient warna untuk Wrapped-style recap & tab highlights. */
+object LiquidAurora {
+    /** Gradient aurora dari deep purple ke pink ke orange ke yellow. */
+    val gradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF6366F9),      // indigo
+            Color(0xFF8B5CF6),      // violet
+            Color(0xFFEC4899),      // pink
+            Color(0xFFF472B6),      // pink light
+            Color(0xFFF87171),      // red
+            Color(0xFFFB923C),      // orange
+            Color(0xFFEAB308),      // yellow
+            Color(0xFF84CC16),      // lime
+        ),
+        tileMode = TileMode.Repeat,
+    )
+}
+
 /**
  * 全局圆角尺度。与 [LiquidShapes] 同源，供需要直接构造 `RoundedCornerShape` 的场景使用
  * （玻璃层、局部容器），避免散落魔法值。
