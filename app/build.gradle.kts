@@ -11,8 +11,8 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 38
-        versionName = "1.30"
+        versionCode = 39
+        versionName = "1.31"
         val socialUrl = providers.gradleProperty("SERENADE_SOCIAL_URL").orElse("").get()
         val socialKey = providers.gradleProperty("SERENADE_SOCIAL_KEY").orElse("").get()
         buildConfigField("String", "SOCIAL_URL", "\"${socialUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
@@ -94,7 +94,10 @@ android {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // Varian _nio wajib: konfigurasinya yang memuat retarget java.net.URLDecoder
+    // (decode(String, Charset) = API 33). Tanpa ini NewPipeExtractor crash
+    // NoSuchMethodError di Android 10-12.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     // ── miuix: komponen & tema MIUI / HyperOS ──
     implementation("top.yukonga.miuix.kmp:miuix-ui-android:0.9.4")
 
