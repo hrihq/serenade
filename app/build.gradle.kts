@@ -11,8 +11,8 @@ android {
         applicationId = "com.serenade.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 39
-        versionName = "1.31"
+        versionCode = 40
+        versionName = "1.32"
         val socialUrl = providers.gradleProperty("SERENADE_SOCIAL_URL").orElse("").get()
         val socialKey = providers.gradleProperty("SERENADE_SOCIAL_KEY").orElse("").get()
         buildConfigField("String", "SOCIAL_URL", "\"${socialUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")

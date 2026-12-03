@@ -50,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -395,42 +394,13 @@ private fun SummarySlide(
     Column(
         Modifier
             .fillMaxSize()
-            .padding(start = 22.dp, end = 22.dp, top = 82.dp, bottom = 16.dp)
+            .padding(start = 22.dp, end = 22.dp, top = 92.dp, bottom = 14.dp)
             .graphicsLayer { alpha = a },
     ) {
-        // Header ala story: siapa + periode.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AsyncImage(
-                model = hero?.thumbnail.orEmpty(),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f)),
-            )
-            Spacer(Modifier.width(9.dp))
-            Column {
-                Text("kamu", fontSize = 14.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text("wrapped $year", fontSize = 12.5.sp, color = StoryGray)
-            }
-            Spacer(Modifier.weight(1f))
-            Column(horizontalAlignment = Alignment.End) {
-                repeat(2) {
-                    Box(
-                        Modifier
-                            .padding(vertical = 2.dp)
-                            .width(18.dp)
-                            .height(1.5.dp)
-                            .background(Color.White.copy(alpha = 0.85f)),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
         // Sampul artis dengan halo aurora.
-        Box(Modifier.fillMaxWidth().height(206.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(224.dp), contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(250.dp).drawBehind {
+                Modifier.size(268.dp).drawBehind {
                     val c = Offset(size.width / 2f, size.height / 2f)
                     listOf(
                         Triple(Color(0xFF3BE08C), 0.42f, 0.55f),
@@ -453,11 +423,11 @@ private fun SummarySlide(
                 model = hero?.thumbnail.orEmpty(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(186.dp).clip(RoundedCornerShape(2.dp)),
+                modifier = Modifier.size(200.dp).clip(RoundedCornerShape(2.dp)),
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.weight(1f))
 
         // Dua kolom: artis & lagu teratas.
         Row(Modifier.fillMaxWidth()) {
@@ -535,8 +505,9 @@ private fun TopSongsSlide(topSongs: List<Pair<Song, Int>>) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(26.dp))
-        topSongs.forEachIndexed { i, (song, _) ->
+        Spacer(Modifier.height(18.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
+            topSongs.forEachIndexed { i, (song, _) ->
             val a by animateFloatAsState(
                 if (shown) 1f else 0f,
                 tween(420, delayMillis = i * 110),
@@ -585,8 +556,8 @@ private fun TopSongsSlide(topSongs: List<Pair<Song, Int>>) {
                     )
                 }
             }
+            }
         }
-        Spacer(Modifier.weight(1f))
         WrappedFooter(Stats.currentYear())
     }
 }
@@ -622,12 +593,13 @@ private fun TopArtistSlide(
             modifier = Modifier.fillMaxWidth(),
         )
         Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.weight(1f))
 
-        // Kartu: sampul bulat + pita WRAPPED.
+        // Kartu artis teratas.
         Box(
             Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .height(462.dp)
                 .graphicsLayer { alpha = a; translationY = (1f - a) * 24f }
                 .clip(RoundedCornerShape(26.dp))
                 .background(Color(0xFF141317)),
@@ -637,15 +609,44 @@ private fun TopArtistSlide(
                     Modifier
                         .weight(1f)
                         .fillMaxSize()
-                        .padding(start = 20.dp, end = 12.dp, top = 22.dp, bottom = 20.dp),
+                        .padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "ARTIS TERATAS KE-1",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Lavender.copy(alpha = 0.85f),
+                            letterSpacing = 1.2.sp,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xFF2E6BFF), Color(0xFF37C8D8), Color(0xFFFFD84D)),
+                                    ),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                "${year}WRAPPED",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF0C0C12),
+                                letterSpacing = 0.4.sp,
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
                     AsyncImage(
                         model = art,
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(186.dp)
+                            .size(198.dp)
                             .clip(CircleShape)
                             .background(Color(0xFF232228)),
                     )
@@ -671,46 +672,6 @@ private fun TopArtistSlide(
                             Text("TOTAL PUTARAN", fontSize = 9.5.sp, color = Color.White.copy(alpha = 0.6f), letterSpacing = 0.6.sp)
                             Text(plays.grouped(), fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color.White)
                         }
-                    }
-                }
-
-                // Pita vertikal bergradasi.
-                Box(
-                    Modifier
-                        .width(42.dp)
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color(0xFF2E6BFF),
-                                    Color(0xFF37C8D8),
-                                    Color(0xFFFFD84D),
-                                ),
-                            ),
-                        ),
-                ) {
-                    Box(Modifier.matchParentSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            "${year}WRAPPED",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFF0C0C12),
-                            letterSpacing = 0.5.sp,
-                            modifier = Modifier.rotate(90f),
-                        )
-                    }
-                    Box(
-                        Modifier.matchParentSize().padding(bottom = 16.dp),
-                        contentAlignment = Alignment.BottomCenter,
-                    ) {
-                        Text(
-                            "ARTIS TERATAS KE-1",
-                            fontSize = 7.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF0C0C12).copy(alpha = 0.75f),
-                            letterSpacing = 0.5.sp,
-                            modifier = Modifier.rotate(90f),
-                        )
                     }
                 }
             }

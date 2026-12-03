@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RadialGradient
 import android.graphics.RectF
+import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import com.serenade.app.data.PlayEvent
 import com.serenade.app.data.RecapPeriod
@@ -33,49 +35,81 @@ object RecapShareImage {
         val filtered = Stats.filter(events, period)
         val minutes = Stats.realMinutes(listenTotalMs, listenMonths, period)
         val top = Stats.topSongs(filtered, 5)
+        val artists = Stats.topArtists(filtered, 5)
         val bitmap = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val style = ShareCardStyle(accent)
         val numbers = NumberFormat.getIntegerInstance(Locale("id"))
-        style.background(canvas)
-        canvas.drawText("SERENADE / RECAP", 72f, 144f, style.text(28f, style.highlight, bold = true))
-        val periodPaint = style.text(30f, style.muted)
-        style.line(canvas, periodLabel(period), 72f, 206f, 936f, periodPaint)
-        canvas.drawText("Musikmu,", 66f, 354f, style.text(108f, bold = true))
-        canvas.drawText("ceritamu.", 66f, 470f, style.text(108f, style.highlight, bold = true))
-        val values = listOf(
-            numbers.format(Stats.totalPlays(filtered)) to "Kali diputar",
-            numbers.format(minutes) to "Menit didengar",
-            numbers.format(Stats.uniqueArtists(filtered)) to "Artis didengar",
-        )
-        values.forEachIndexed { index, (value, label) ->
-            val left = 72f + index * 320f
-            style.panel(canvas, RectF(left, 542f, left + 296f, 766f), 32f)
-            style.line(canvas, value, left + 24f, 650f, 248f, style.text(64f, bold = true))
-            canvas.drawText(label, left + 24f, 716f, style.text(25f, style.muted))
+        val year = Stats.currentYear()
+
+        val peach = 0xFFF5A9A0.toInt()
+        val peachDim = 0xFFE2908A.toInt()
+        val white = 0xFFFFFFFF.toInt()
+        val muted = ColorUtils.setAlphaComponent(white, 150)
+
+        // Latar gelap + aurora.
+        canvas.drawRect(0f, 0f, 1080f, 1920f, Paint().apply { color = 0xFF0B0B0F.toInt() })
+        fun blob(cx: Float, cy: Float, r: Float, color: Int, alpha: Float) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(
+                    cx, cy, r,
+                    ColorUtils.setAlphaComponent(color, (alpha * 255).toInt()),
+                    0x00000000,
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawCircle(cx, cy, r, paint)
         }
-        canvas.drawText("LAGU YANG MENEMANIMU", 72f, 860f, style.text(28f, style.highlight, bold = true))
-        if (top.isEmpty()) {
-            style.panel(canvas, RectF(72f, 920f, 1008f, 1250f))
-            canvas.drawText("Ceritamu baru dimulai.", 112f, 1040f, style.text(44f, bold = true))
-            canvas.drawText("Putar lagu favorit dan buat kenangan baru.", 112f, 1120f, style.text(30f, style.muted))
+        blob(120f, 40f, 620f, 0xFF3BE08C.toInt(), 0.55f)
+        blob(980f, 20f, 540f, 0xFF3AA0FF.toInt(), 0.5f)
+        blob(20f, 520f, 470f, 0xFFFF5F5F.toInt(), 0.4f)
+        blob(1060f, 760f, 520f, 0xFF9B5BFF.toInt(), 0.3f)
+        blob(540f, 1990f, 720f, 0xFFFFD84D.toInt(), 0.14f)
+
+        // Kepala.
+        canvas.drawText("SERENADE / WRAPPED $year", 72f, 132f, style.text(34f, peach, bold = true))
+        canvas.drawText(periodLabel(period), 72f, 192f, style.text(30f, muted))
+
+        // Sampul juara satu.
+        val hero = style.artwork(context, top.firstOrNull()?.first?.thumbnail.orEmpty(), 480)
+        style.cover(canvas, hero, RectF(300f, 250f, 780f, 730f), 8f)
+
+        // Dua kolom: artis & lagu.
+        val headerPaint = style.text(26f, peachDim, bold = true)
+        canvas.drawText("ARTIS TERATAS", 72f, 812f, headerPaint)
+        canvas.drawText("LAGU TERATAS", 560f, 812f, headerPaint)
+        val rankPaint = style.text(30f, peach, bold = true)
+        val namePaint = style.text(30f, white, bold = true)
+        artists.forEachIndexed { index, (name, _) ->
+            val baseline = 878f + index * 58f
+            canvas.drawText("${index + 1}", 72f, baseline, rankPaint)
+            style.line(canvas, name, 110f, baseline, 400f, namePaint)
         }
-        top.forEachIndexed { index, (song, count) ->
-            val rowTop = 912f + index * 148f
-            style.panel(canvas, RectF(72f, rowTop, 1008f, rowTop + 132f), 28f)
-            canvas.drawText((index + 1).toString().padStart(2, '0'), 96f, rowTop + 80f, style.text(30f, style.highlight, bold = true))
-            val artwork = style.artwork(context, song.thumbnail, 160)
-            style.cover(canvas, artwork, RectF(162f, rowTop + 16f, 262f, rowTop + 116f), 20f)
-            style.line(canvas, song.title, 288f, rowTop + 54f, 532f, style.text(34f, bold = true))
-            style.line(canvas, song.artist, 288f, rowTop + 98f, 532f, style.text(27f, style.muted))
-            val countPaint = style.text(26f, style.highlight)
-            val countText = "${numbers.format(count)}×"
-            style.line(canvas, countText, 850f, rowTop + 78f, 132f, countPaint)
+        top.forEachIndexed { index, (song, _) ->
+            val baseline = 878f + index * 58f
+            canvas.drawText("${index + 1}", 560f, baseline, rankPaint)
+            style.line(canvas, song.title, 598f, baseline, 410f, namePaint)
+            style.line(canvas, song.artist, 598f, baseline + 34f, 410f, style.text(23f, peachDim))
         }
-        val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ColorUtils.setAlphaComponent(style.highlight, 38); strokeWidth = 2f }
-        canvas.drawLine(72f, 1720f, 1008f, 1720f, divider)
-        canvas.drawText("Setiap nada punya cerita.", 72f, 1794f, style.text(38f, bold = true))
-        canvas.drawText("Ini cerita musikku. Bagaimana denganmu?", 72f, 1850f, style.text(28f, style.muted))
+
+        // Statistik besar.
+        val labelPaint = style.text(24f, peachDim)
+        canvas.drawText("MENIT MENDENGARKAN", 72f, 1252f, labelPaint)
+        canvas.drawText("TOTAL PUTAR", 560f, 1252f, labelPaint)
+        canvas.drawText(numbers.format(minutes), 72f, 1348f, style.text(76f, peach, bold = true))
+        canvas.drawText(numbers.format(Stats.totalPlays(filtered)), 560f, 1348f, style.text(76f, peach, bold = true))
+
+        // Kaki.
+        val divider = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.setAlphaComponent(white, 40)
+            strokeWidth = 2f
+        }
+        canvas.drawLine(72f, 1470f, 1008f, 1470f, divider)
+        canvas.drawText("Setiap nada punya cerita.", 72f, 1580f, style.text(40f, white, bold = true))
+        canvas.drawText("Bagaimana ceritamu?", 72f, 1640f, style.text(28f, muted))
+        val dot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = peach }
+        canvas.drawCircle(94f, 1812f, 24f, dot)
+        canvas.drawText("SERENADE / WRAPPED $year", 136f, 1824f, style.text(26f, peach, bold = true))
         bitmap
     }
 
