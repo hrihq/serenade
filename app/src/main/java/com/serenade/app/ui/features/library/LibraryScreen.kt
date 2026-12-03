@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.serenade.app.data.LocalPlaylist
+import com.serenade.app.ui.theme.LiquidAurora
 import com.serenade.app.data.Song
 import com.serenade.app.ui.components.EmptyState
 import com.serenade.app.ui.components.SectionTitle
