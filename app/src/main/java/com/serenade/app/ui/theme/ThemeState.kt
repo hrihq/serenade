@@ -38,6 +38,12 @@ class ThemeState(
     var bgImage by mutableStateOf(prefs.getString(KEY_BG, "").orEmpty())
         private set
 
+    /** Toggle Spotify Wrapped theme mode. */
+    var spotifyWrapped by mutableStateOf(
+        prefs.getBoolean(KEY_SPOTIFY_WRAPPED, false)
+    )
+        private set
+
     fun selectBgImage(path: String) {
         bgImage = path
         prefs.edit().putString(KEY_BG, path).apply()
@@ -67,5 +73,6 @@ class ThemeState(
         const val KEY_CUSTOM_COLOR = "custom_color"
         const val KEY_DARK = "dark"
         const val KEY_BG = "bg_image"
+        const val KEY_SPOTIFY_WRAPPED = "spotify_wrapped"
     }
 }

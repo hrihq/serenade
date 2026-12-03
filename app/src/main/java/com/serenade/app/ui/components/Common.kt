@@ -77,12 +77,13 @@ fun Artwork(
     modifier: Modifier = Modifier,
     corner: Dp = 12.dp,
     height: Dp = size,
+    bgBrush: Brush? = null,
 ) {
     Box(
         modifier = modifier
             .size(size, height)
             .clip(RoundedCornerShape(corner))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+            .background(bgBrush ?: MiuixTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
     ) {
         if (url.isNotBlank()) {

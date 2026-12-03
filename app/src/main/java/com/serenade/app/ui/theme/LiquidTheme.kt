@@ -79,6 +79,32 @@ object LiquidRadii {
     val extraLarge = 32.dp
 }
 
+/** Gradient Spotify Wrapped style — dari keunggulan ke pink/ungu. */
+object SpotifyWrapped {
+    /** Gradient dari deep purple → violet → pink → orange → amber. */
+    val gradient = Brush.verticalGradient(
+        listOf(
+            Color(0xFF6366F9), // indigo
+            Color(0xFF8B5CF6), // violet
+            Color(0xFFEC4899), // pink
+            Color(0xFFF472B6), // bright pink
+            Color(0xFFF87171), // red-orange
+            Color(0xFFFB923C), // orange
+            Color(0xFFEAB308), // amber
+        ),
+        tileMode = TileMode.Clamp,
+    )
+
+    /** Gradient horizontal untuk navbar/tab aktif. */
+    val horizontal = Brush.horizontalGradient(
+        listOf(
+            Color(0xFF6366F9),
+            Color(0xFFEC4899),
+        ),
+        tileMode = TileMode.Clamp,
+    )
+}
+
 /**
  * 全局间距尺度。命名按用途而非数值，调整时只改这一处。
  */
