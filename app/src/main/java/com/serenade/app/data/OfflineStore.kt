@@ -42,6 +42,7 @@ class OfflineStore(private val context: Context) {
 
     private val dir = File(context.filesDir, "offline").apply { mkdirs() }
     private val indexFile = File(context.filesDir, "offline.json")
+    private val indexLock = Any()
     private val oprefs = context.getSharedPreferences("serenade_offline", Context.MODE_PRIVATE)
     // Scope APPLICATION: unduhan tidak mati saat layar UI ditutup/dipindah.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -85,10 +86,24 @@ class OfflineStore(private val context: Context) {
     private var lastPublish = 0L
 
     init {
+        runCatching { load() }
+        // Validasi latar: unduhan lama yang terpotong/rusak dibuang supaya
+        // jumlah "lagu offline" sesuai dengan yang benar-benar bisa diputar.
+        scope.launch {
+            runCatching {
+                val broken = _saved.value.values
+                    .filter { !isPlayable(File(dir, it.fileName)) }
+                    .map { it.videoId }
+                if (broken.isNotEmpty()) delete(broken)
+            }
+        }
+    }
+
+    private fun load() {
+        val map = HashMap<String, Entry>()
         runCatching {
             if (indexFile.exists()) {
                 val arr = JSONArray(indexFile.readText())
-                val map = HashMap<String, Entry>()
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
                     val vid = o.optString("videoId")
@@ -99,9 +114,32 @@ class OfflineStore(private val context: Context) {
                     if (!f.exists() || f.length() < 50_000) { f.delete(); continue }
                     map[vid] = Entry(vid, name, o.optString("title"), o.optString("artist"), f.length(), o.optLong("atMs"), o.optBoolean("auto"))
                 }
-                _saved.value = map
             }
         }
+        // Adopsi berkas di disk yang tidak tercatat di indeks (indeks bisa
+        // tertinggal saat unduhan paralel terputus sebelumnya).
+        var adopted = false
+        dir.listFiles()?.forEach { f ->
+            if (!f.isFile) return@forEach
+            val name = f.name
+            if (name.endsWith(".part") || name.endsWith(".meta")) return@forEach
+            val vid = name.substringBeforeLast('.')
+            if (vid.isBlank() || map.containsKey(vid)) return@forEach
+            if (f.length() < 50_000 || !isPlayable(f)) { f.delete(); return@forEach }
+            val meta = readMeta(vid)
+            map[vid] = Entry(
+                videoId = vid,
+                fileName = name,
+                title = meta?.optString("title").orEmpty().ifBlank { vid },
+                artist = meta?.optString("artist").orEmpty(),
+                bytes = f.length(),
+                atMs = meta?.optLong("atMs")?.takeIf { it > 0 } ?: f.lastModified(),
+                auto = meta?.optBoolean("auto") ?: false,
+            )
+            adopted = true
+        }
+        _saved.value = map
+        if (adopted) persist()
     }
 
     /** File lokal siap putar, atau null bila belum diunduh. */
@@ -224,12 +262,17 @@ class OfflineStore(private val context: Context) {
     }
 
     fun delete(videoIds: Collection<String>) {
-        val map = _saved.value.toMutableMap()
-        videoIds.forEach { vid ->
-            map.remove(vid)?.let { File(dir, it.fileName).delete() }
+        synchronized(indexLock) {
+            val map = _saved.value.toMutableMap()
+            videoIds.forEach { vid ->
+                map.remove(vid)?.let {
+                    File(dir, it.fileName).delete()
+                    File(dir, "$vid.meta").delete()
+                }
+            }
+            _saved.value = map
+            persist()
         }
-        _saved.value = map
-        persist()
     }
 
     fun deleteAll() = delete(_saved.value.keys.toList())
@@ -254,6 +297,7 @@ class OfflineStore(private val context: Context) {
         val part = File(dir, "${song.videoId}.$ext.part")
         // Resume: bila ada .part dari percobaan sebelumnya, minta Range.
         var existing = if (part.exists()) part.length() else 0L
+        var expected = 0L
         val conn = URL(stream.url).openConnection() as HttpURLConnection
         try {
             conn.connectTimeout = 30_000
@@ -269,7 +313,20 @@ class OfflineStore(private val context: Context) {
             }
             if (code != 200 && code != 206) throw IllegalStateException("HTTP $code")
             val append = code == 206
+            // Resume hanya sah bila server benar-benar melanjutkan dari offset
+            // kita. Range yang meleset → file gabungan rusak; mulai ulang.
+            if (append && existing > 0) {
+                val start = conn.getHeaderField("Content-Range")
+                    ?.substringAfter("bytes ", "")
+                    ?.substringBefore('-')
+                    ?.toLongOrNull()
+                if (start != null && start != existing) {
+                    part.delete()
+                    return@withContext downloadOne(song, onFraction, auto, respectCancel)
+                }
+            }
             val fullSize = if (append) existing + conn.contentLengthLong else conn.contentLengthLong
+            expected = fullSize
             var written = existing
             conn.inputStream.use { input ->
                 java.io.FileOutputStream(part, append).use { out ->
@@ -292,27 +349,90 @@ class OfflineStore(private val context: Context) {
             part.delete()
             throw IllegalStateException("File terlalu kecil — stream ditolak")
         }
-        part.renameTo(target)
+        // Koneksi bisa putus tanpa exception (read mengembalikan -1) → tolak
+        // berkas yang tidak lengkap, jangan dicatat sebagai selesai.
+        if (expected > 0 && part.length() != expected) {
+            val got = part.length()
+            part.delete()
+            throw IllegalStateException("Unduhan tidak lengkap ($got/$expected byte)")
+        }
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) {
+            part.copyTo(target, overwrite = true)
+            part.delete()
+        }
+        if (!isPlayable(target)) {
+            target.delete()
+            throw IllegalStateException("Berkas hasil unduhan tidak bisa diputar")
+        }
         val entry = Entry(song.videoId, target.name, song.title, song.artist, target.length(), System.currentTimeMillis(), auto)
-        _saved.value = _saved.value + (song.videoId to entry)
+        writeMeta(entry)
+        put(entry)
+    }
+
+    /** Simpan ke indeks + tulis ulang offline.json secara atomik. */
+    private fun put(entry: Entry) = synchronized(indexLock) {
+        _saved.value = _saved.value + (entry.videoId to entry)
         persist()
     }
 
-    private fun persist() {
+    private fun readMeta(videoId: String): JSONObject? = runCatching {
+        File(dir, "$videoId.meta").takeIf { it.exists() }?.let { JSONObject(it.readText()) }
+    }.getOrNull()
+
+    private fun writeMeta(entry: Entry) {
         runCatching {
-            val arr = JSONArray()
-            _saved.value.values.forEach { e ->
-                arr.put(
-                    JSONObject()
-                        .put("videoId", e.videoId)
-                        .put("fileName", e.fileName)
-                        .put("title", e.title)
-                        .put("artist", e.artist)
-                        .put("atMs", e.atMs)
-                        .put("auto", e.auto),
-                )
+            File(dir, "${entry.videoId}.meta").writeText(
+                JSONObject()
+                    .put("title", entry.title)
+                    .put("artist", entry.artist)
+                    .put("atMs", entry.atMs)
+                    .put("auto", entry.auto)
+                    .toString(),
+            )
+        }
+    }
+
+    /** Berkas benar-benar berisi audio (bukan HTML galat / terpotong). */
+    private fun isPlayable(file: File): Boolean = runCatching {
+        val extractor = android.media.MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            var audioTracks = 0
+            for (i in 0 until extractor.trackCount) {
+                val mime = extractor.getTrackFormat(i).getString(android.media.MediaFormat.KEY_MIME)
+                if (mime?.startsWith("audio/") == true) audioTracks++
             }
-            indexFile.writeText(arr.toString())
+            audioTracks > 0
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }.getOrDefault(false)
+
+    private fun persist() {
+        synchronized(indexLock) {
+            runCatching {
+                val arr = JSONArray()
+                _saved.value.values.forEach { e ->
+                    arr.put(
+                        JSONObject()
+                            .put("videoId", e.videoId)
+                            .put("fileName", e.fileName)
+                            .put("title", e.title)
+                            .put("artist", e.artist)
+                            .put("atMs", e.atMs)
+                            .put("auto", e.auto),
+                    )
+                }
+                // Tulis ke file sementara lalu ganti: crash saat menulis tidak
+                // menghapus seluruh indeks.
+                val tmp = File(context.filesDir, "offline.json.tmp")
+                tmp.writeText(arr.toString())
+                if (!tmp.renameTo(indexFile)) {
+                    indexFile.writeText(arr.toString())
+                    tmp.delete()
+                }
+            }
         }
     }
 

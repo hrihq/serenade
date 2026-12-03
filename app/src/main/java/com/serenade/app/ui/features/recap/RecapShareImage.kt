@@ -86,10 +86,10 @@ object RecapShareImage {
             style.line(canvas, name, 110f, baseline, 400f, namePaint)
         }
         top.forEachIndexed { index, (song, _) ->
-            val baseline = 878f + index * 58f
+            val baseline = 878f + index * 76f
             canvas.drawText("${index + 1}", 560f, baseline, rankPaint)
             style.line(canvas, song.title, 598f, baseline, 410f, namePaint)
-            style.line(canvas, song.artist, 598f, baseline + 34f, 410f, style.text(23f, peachDim))
+            style.line(canvas, song.artist, 598f, baseline + 30f, 410f, style.text(22f, peachDim))
         }
 
         // Statistik besar.
