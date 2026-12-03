@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.layout.tileMode
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -527,6 +528,33 @@ private fun SongCard(
             text = song.artist,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun HomeHero(
+    shelf: com.serenade.app.data.HomeShelf,
+    song: Song,
+    onPlay: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Artwork(song.thumbnail, 200.dp, corner = 32.dp, height = 200.dp)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = song.title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Black,
+            color = MiuixTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = song.artist,
+            fontSize = 14.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
