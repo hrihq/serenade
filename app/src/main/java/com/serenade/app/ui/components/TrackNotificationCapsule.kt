@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -24,7 +25,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -63,10 +68,19 @@ fun TrackNotificationCapsule(
     isUpcoming: Boolean,
     secondsLeft: Int = 0,
     onClick: () -> Unit,
-    onSkip: (() -> Unit)? = null,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     containerModifier: Modifier = Modifier,
+    isPlaying: Boolean = false,
+    shuffle: Boolean = false,
+    repeat: Int = 0,
+    onTogglePlay: (() -> Unit)? = null,
+    onPrevious: (() -> Unit)? = null,
+    onNext: (() -> Unit)? = null,
+    onToggleShuffle: (() -> Unit)? = null,
+    onCycleRepeat: (() -> Unit)? = null,
+    onSkip: (() -> Unit)? = null,
+    progress: Float? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -159,11 +173,11 @@ fun TrackNotificationCapsule(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp)
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Artwork(url = song.thumbnail, size = 38.dp, corner = 12.dp)
-            Spacer(Modifier.width(10.dp))
+            Artwork(url = song.thumbnail, size = 36.dp, corner = 12.dp)
+            Spacer(Modifier.width(9.dp))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.Center,
@@ -204,18 +218,92 @@ fun TrackNotificationCapsule(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (isUpcoming && onSkip != null) {
-                IconButton(
-                    onClick = onSkip,
-                    modifier = Modifier.size(36.dp),
-                ) {
-                    Icon(
-                        Icons.Rounded.SkipNext,
-                        contentDescription = "Lewati sekarang",
-                        tint = colors.onSurface,
-                        modifier = Modifier.size(22.dp),
-                    )
+
+            if (isUpcoming) {
+                // Preview lagu berikutnya: satu tombol lompat.
+                if (onSkip != null || onNext != null) {
+                    IconButton(
+                        onClick = onSkip ?: onNext!!,
+                        modifier = Modifier.size(36.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.SkipNext,
+                            contentDescription = "Lewati sekarang",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
+            } else {
+                // Kontrol cepat: acak, sebelumnya, putar/jeda, berikutnya, ulangi.
+                if (onToggleShuffle != null) {
+                    IconButton(onClick = onToggleShuffle, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            Icons.Rounded.Shuffle,
+                            contentDescription = "Acak",
+                            tint = if (shuffle) colors.primary else colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+                if (onPrevious != null) {
+                    IconButton(onClick = onPrevious, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            Icons.Rounded.SkipPrevious,
+                            contentDescription = "Sebelumnya",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (onTogglePlay != null) {
+                    IconButton(onClick = onTogglePlay, modifier = Modifier.size(32.dp)) {
+                        PlayPauseIcon(
+                            isPlaying = isPlaying,
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                if (onNext != null) {
+                    IconButton(onClick = onNext, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            Icons.Rounded.SkipNext,
+                            contentDescription = "Berikutnya",
+                            tint = colors.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (onCycleRepeat != null) {
+                    IconButton(onClick = onCycleRepeat, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            imageVector = if (repeat == 2) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            contentDescription = "Ulangi",
+                            tint = if (repeat > 0) colors.primary else colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                }
+            }
+        }
+        if (progress != null && !isUpcoming) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = 20.dp, end = 20.dp, bottom = 3.dp)
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.onSurfaceVariantSummary.copy(alpha = 0.18f)),
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(50))
+                        .background(colors.primary),
+                )
             }
         }
     }

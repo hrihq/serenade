@@ -1115,7 +1115,16 @@ fun AppShell(app: SerenadeApp, themeState: ThemeState) {
                 TrackNotificationCapsule(
                     song = currentSong,
                     isUpcoming = false,
+                    isPlaying = isPlaying,
+                    shuffle = shuffle,
+                    repeat = repeat,
                     onClick = { overlay = Overlay.Player },
+                    onTogglePlay = { engine.togglePlay() },
+                    onPrevious = { engine.previous() },
+                    onNext = { engine.next() },
+                    onToggleShuffle = { engine.toggleShuffle() },
+                    onCycleRepeat = { engine.cycleRepeat() },
+                    progress = if (durationMs > 0L) positionMs.toFloat() / durationMs else null,
                     onDismiss = {
                         dismissedChangeSongId = currentSong.videoId
                         showTrackChangeNotif = false
